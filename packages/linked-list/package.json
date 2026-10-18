@@ -7,6 +7,16 @@
     "test": "node tests/LinkedList.test.js"
   },
   "dependencies": {
-    "balloc": "^1.0.0"
+    "balloc": "^1.0.1"
+  },
+  "devDependencies": {
+    "jest": "^30.5.2"
+  },
+  "overrides": {
+    "esbuild": "^0.28.1",
+    "sprintf-js": "^1.1.3",
+    "js-yaml": "^4.1.0",
+    "argparse": "^2.0.1",
+    "glob": "^13.0.6"
   }
 }

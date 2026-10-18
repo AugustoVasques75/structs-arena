@@ -3,5 +3,12 @@
   "private": true,
   "workspaces": [
     "packages/*"
-  ]
+  ],
+  "scripts": {
+    "new::package": "python create-new-package.py"
+  },
+  "devDependencies": {
+    "jest": "^30.5.2"
+  }
+
 }
