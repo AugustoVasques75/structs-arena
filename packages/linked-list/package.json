@@ -1,15 +1,16 @@
 {
-  "name": "@structs-arena/linked-list",
-  "version": "1.0.0",
-  "description": "Implementação de Linked List com alocação eficiente via balloc",
-  "main": "index.js",
-  "scripts": {
-    "test": "node tests/LinkedList.test.js"
-  },
-  "dependencies": {
-    "balloc": "^1.0.1"
-  },
-  "devDependencies": {
-    "jest": "^30.5.2"
-  }
+    "name": "@structs-arena/linked-list",
+    "version": "0.0.1",
+    "type": "module",
+    "main": "./src/index.js",
+    "license": "MIT",
+    "description": "",
+    "author": "",
+    "keywords": [],
+    "scripts": {
+        "test": "node --test"
+    },
+    "dependencies": {
+        "balloc": "^1.0.1"
+    }
 }
