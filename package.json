@@ -5,7 +5,9 @@
     "packages/*"
   ],
   "scripts": {
-    "new::package": "python create-new-package.py"
+    "new::package": "python create-new-package.py",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "test:cjs": "jest test/test.cjs"
   },
   "devDependencies": {
     "jest": "^30.5.2"
