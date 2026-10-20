@@ -13,91 +13,97 @@ export class LinkedList {
     #head = UNKNOWN;
     #tail = UNKNOWN;
     #current = UNKNOWN;
-    #capacity = 0;
-    #freeStack = [];  // Stack de índices reciclados
+    
 
-    constructor(memory, capacity, bucketSize = "32u", cyclic = false) {
-        this.memory = memory;
-        this.#capacity = capacity;
+    constructor(cyclic = false, memSize, bucketSize = "32u", metadataSize, memory = new Balloc(memSize, bucketSize, metadataSize)) {
+        this.data = memory;
+        this.idx = new Balloc(memory.size, "32u", memory.headerSize);
         this.#cyclic = cyclic;
         
-        this.value = this.memory.alloc(capacity, bucketSize);
-        this.next = this.memory.alloc(capacity, "32u");
+        this.value = this.memory.alloc();
+        this.next = this.idx.alloc();
+        this.freeStack = this.idx.alloc();
     }
 
-    #allocateNode(value) {
-        // Se há índices reciclados, reutiliza
-        if (this.#freeStack.length > 0) {
-            const idx = this.#freeStack.pop();
-            this.memory.set(this.value, idx, value);
+    // Se há índices reciclados, reutiliza senão retorna UNKNOWN
+    recycleNode() {        
+        if (this.idx.occupied(this.freeStack) > 0) {
+            const idx = this.idx.pop(this.freeStack);
             return idx;
         }
-        
-        // Senão, aloca novo
-        const idx = this.memory.push(this.value, value);
-        this.memory.push(this.next, UNKNOWN);
+        return UNKNOWN;
+    }
+
+    allocateNode(value) {
+        let idx = this.recycleNode();
+        if (idx === UNKNOWN) {
+            idx = this.idx.occupied(this.next);
+            this.data.push(this.value, value);
+            this.idx.push(this.next, UNKNOWN);            
+        } else {
+            this.data.push(this.value, idx, value);
+            this.idx.set(this.next, idx, UNKNOWN);   
+        }
         return idx;
     }
 
     insert(value) {
-        const idx = this.#allocateNode(value);
-        
+        this.allocateNode(value);        
         if (this.#head === UNKNOWN) {
-            this.#head = idx;
-            this.#tail = idx;
-            if (this.#cyclic) {
-                this.memory.set(this.next, idx, idx);
-            } else {
-                this.memory.set(this.next, idx, UNKNOWN);
-            }
-        } else {
-            this.memory.set(this.next, this.#tail, idx);
-            if (this.#cyclic) {
-                this.memory.set(this.next, idx, this.#head);
-            } else {
-                this.memory.set(this.next, idx, UNKNOWN);
-            }
-            this.#tail = idx;
-        }
+            this.#head = idx;            
+        } 
+        this.#tail = idx;
     }
 
     insertFirst(value) {
-        const idx = this.#allocateNode(value);
-        
         if (this.#head === UNKNOWN) {
-            this.#head = idx;
-            this.#tail = idx;
-            if (this.#cyclic) {
-                this.memory.set(this.next, idx, idx);
-            } else {
-                this.memory.set(this.next, idx, UNKNOWN);
-            }
+            insert(value);
+            return;
+        }
+
+        const idx = this.allocateNode(value);
+        this.idx.set(this.next, idx, this.#head); 
+        this.#head = idx;
+    }
+
+    delete() {
+        if (this.#current === UNKNOWN || this.#current === this.#tail) {
+            return;
+        }
+        const idx = this.idx.get(this.next, this.#current);
+        const nextIdx = this.idx.get(this.next, idx);
+        if ( idx !== this.idx.occupied(this.next) - 1) {
+            this.idx.push(this.freeStack, this.#current);
         } else {
-            this.memory.set(this.next, idx, this.#head);
-            if (this.#cyclic) {
-                this.memory.set(this.next, this.#tail, idx);
-            }
-            this.#head = idx;
+            this.data.pop(this.value);
+            this.idx.pop(this.next);
+        }        
+        this.idx.set(this.next, this.#current, nextIdx);  
+        if (nextIdx === null) {
+            this.#tail = this.#current;
         }
     }
 
-    delete(index) {
-        // Marca para reciclagem (valor é zeroed, próximo desvinculado)
-        this.memory.set(this.value, index, 0);
-        this.memory.set(this.next, index, UNKNOWN);
-        this.#freeStack.push(index);
-        
-        // Atualiza ponteiros se necessário
-        if (index === this.#head) this.#head = this.memory.get(this.next, index);
-        if (index === this.#tail) this.#tail = UNKNOWN;  // Você precisa buscar o anterior
-        if (index === this.#current) this.#current = this.#head;
-    }
-
     deleteFirst() {
-        if (this.#head === UNKNOWN) return;
-        
+        if (this.#head === UNKNOWN) {
+            return;
+        }
         const idx = this.#head;
-        const nextIdx = this.memory.get(this.next, idx);
+        const nextIdx = this.idx.get(this.next, idx);
+        if (nextIdx === null) {
+            this.data.pop(this.value);
+            this.idx.pop(this.next);
+            this.#head = UNKNOWN;
+            this.#tail = UNKNOWN;
+        } else {
+
+        }
+
+
+
+
+        
+       
         
         this.memory.set(this.value, idx, 0);
         this.memory.set(this.next, idx, UNKNOWN);
@@ -146,7 +152,7 @@ export default class LinkedListFactory {
      * @param {*} memSize - Tamanho inicial da memória em bytes.
      */
     constructor(memSize= 128, bucketSize="32u", metadataSize= 64) {
-        this.memory = new Balloc(memSize, bucketSize, metadataSize)
+        this.memory = new Balloc(memSize, bucketSize, metadataSize);
         
     }
 
