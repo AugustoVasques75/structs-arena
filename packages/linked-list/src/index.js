@@ -123,64 +123,90 @@ export class LinkedList {
      */
     delete() {
         if (this.#cursor === UNKNOWN || this.#cursor === this.#tail) return undefined;
-        const idx = this.idxs.get(this.next, this.#cursor);
-        const value = this.data.get(this.data, idx);
-        this.idxs.set(this.next, idx);
+
+        const idx = this.idxs.get(this.idxNext, this.#cursor);
+        const value = this.data.get(this.values, idx);
+        const next = this.idxs.get(this.idxNext, idx);
+
+        this.idxs.set(this.idxNext, this.#cursor, next);
 
         if (idx === this.idxs.occupied(this.idxNext) - 1) {
-            this.data.pop(this.data);
-            this.idxs.pop(this.next);            
+            this.data.pop(this.values);
+            this.idxs.pop(this.idxNext);
+
+            if (this.#tail === idx) this.#tail = this.#cursor;
         } else {
-            this.idxs.set(this.freeStack, idx);
+            this.idxs.push(this.freeStack, idx);
         }
 
         return value;
     }
 
+
     /**
      * Remove o primeiro nó da lista e retorna seu valor.
      *
-     * Avança o início para o sucessor. Se o nó removido também for o
-     * nó atual, reseta o cursor de iteração.
+     * Avança o head para o sucessor. Se o nó removido também for o
+     * cursor, cursor passa a ser UNKNOWN.
      *
      * @returns {*} Valor removido, ou undefined quando a lista estiver vazia.
      */
     deleteFirst() {
         if (this.#head === UNKNOWN) return undefined;
-        if (this.#cursor === this.#head) this.#cursor = UNKNOWN;
-        if (this.#tail === this.#head) return this.delete();
 
-        const idx =  this.#head;
+        const idx = this.#head;
         const value = this.data.get(this.values, idx);
-        this.#head = this.idxs.get(this.idxNext, idx);        
-        this.idxs.push(this.freeStack, idx);
+        const next = this.idxs.get(this.idxNext, idx);
+
+        if (idx === this.#tail) {
+            this.#head = this.#tail = UNKNOWN;
+            this.#cursor = UNKNOWN;
+        } else {
+            this.#head = next;
+            if (this.#cursor === idx) this.#cursor = UNKNOWN;
+        }
+
+        if (idx === this.idxs.occupied(this.idxNext) - 1) {
+            this.data.pop(this.values);
+            this.idxs.pop(this.idxNext);
+        } else {
+            this.idxs.push(this.freeStack, idx);
+        }
 
         return value;
     }
+
 
     /**
      * Avança o cursor de iteração e retorna o valor do nó alcançado.
      *
      * Começa no início quando o cursor for indefinido. Caso contrário, avança
-     * para o próximo nó. Em uma lista não cíclica, retorna undefined e reinicia
-     * o cursor quando a iteração chega ao fim. Em uma lista cíclica, a travessia
-     * continua do fim para o início.
+     * para o próximo nó. Em uma lista cíclica o cursor é retorna a head após alcançar
+     * tail. Em uma lista não cíclica ao chegar ao final da lista o cursor fixa em tail e
+     * retorna umdefined até ser reiniciado com reset.
      *
      * @returns {*} Valor atual após avançar, ou undefined no fim.
      */
     next() {
         if (this.#tail === this.#head && this.#head == UNKNOWN) return undefined;
 
-        if (this.#cursor === UNKNOWN) this.#cursor = this.#head;
-        else {
-            const next = this.idxs.get(this.idxNext, this.#cursor);
+        if (this.#cursor === UNKNOWN) {
+            this.#cursor = this.#head;
+        } else {     
+            if (this.#cyclic) {
+                if (this.#cursor === this.#tail) {
+                    this.#cursor = this.#head;
+                } else {
+                    this.#cursor = this.idxs.get(this.idxNext, this.#cursor);
+                }
+            } else {
+                if (this.#cursor === this.#tail) {
+                    return undefined;
+                } else {
+                    this.#cursor = this.idxs.get(this.idxNext, this.#cursor);
+                }                
 
-            if (next === this.#head && !this.#cyclic) {
-                this.#cursor = UNKNOWN;
-                return undefined;
             }
-
-            this.#cursor = next;
         }
 
         return this.data.get(this.values, this.#cursor);

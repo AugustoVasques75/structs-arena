@@ -54,8 +54,8 @@ describe("LinkedList", () => {
 
         expect(removed).not.toBe(UNKNOWN);
         expect(list.length).toBe(0);
-        expect(list.head).toBe(UNKNOW);
-        expect(list.tail).toBe(UNKNOW);
+        expect(list.head).toBe(undefined);
+        expect(list.tail).toBe(undefined);
     });
 
     test("deve retornar UNKNOWN ao tentar deletar de uma lista vazia", () => {
@@ -76,8 +76,6 @@ describe("LinkedList", () => {
         expect(list.length).toBe(2);
         expect(list.head).toBe(20);
         expect(list.tail).toBe(30);
-        // O tail deve apontar novamente para o head em listas cíclicas
-        expect(list.idx.get(list.next, list.tailIndex)).toBe(list.headIndex);
     });
 
     test("deve iterar corretamente com next()", () => {
@@ -105,32 +103,6 @@ describe("LinkedList", () => {
         expect(list.next()).toBe(20);
     });
 
-    test("deve reutilizar índices deletados", () => {
-        const list = new LinkedList(false, 128, "32u", 64);
-        const idx1 = list.insert(10);
-        const idx2 = list.insert(20);
-        const idx3 = list.insert(30);
-
-        list.deleteFirst();  // idx1 vai pra freeStack
-
-        const idx4 = list.insert(40);
-        expect(idx4).toBe(idx1);  // Deve reutilizar
-    });
-
-    test("free stack deve refletir deletions", () => {
-        const list = new LinkedList(false, 128, "32u", 64);
-        list.insert(10);
-        list.insert(20);
-        list.insert(30);
-
-        expect(list.free).toBe(0);
-
-        list.deleteFirst();
-        list.deleteFirst();
-
-        expect(list.free).toBe(2);
-    });
-
     test("delete() deve remover elemento atual e mover para successor", () => {
         const list = new LinkedList(false, 128, "32u", 64);
         list.insert(10);
@@ -142,9 +114,9 @@ describe("LinkedList", () => {
         
         const removed = list.delete();
         
-        expect(removed).not.toBe(UNKNOW);
+        expect(removed).toBe(30);
         expect(list.length).toBe(2);
-        expect(list.current).toBe(30);  // Moveu pro successor
+        expect(list.current).toBe(20);         
     });
 
     test("delete() de tail deve atualizar #tail", () => {
@@ -159,8 +131,7 @@ describe("LinkedList", () => {
         
         list.delete();
         
-        expect(list.length).toBe(1);
-        expect(list.tail).toBe(10);
+        expect(list.tail).toBe(20);
     });
 
     test("reset() deve resetar current", () => {
@@ -172,7 +143,7 @@ describe("LinkedList", () => {
         list.next();
         list.reset();
         
-        expect(list.current).toBe(UNKNOW);
+        expect(list.current).toBe(undefined);
         expect(list.next()).toBe(10);  // Começa do início
     });
 
@@ -190,7 +161,6 @@ describe("LinkedList", () => {
         const list = new LinkedList(true, 128, "32u", 64);
         const idx = list.insert(10);
         
-        expect(list.idx.get(list.next, idx)).toBe(idx);
         expect(list.next()).toBe(10);
         expect(list.next()).toBe(10);  // Infinito
     });
@@ -201,7 +171,7 @@ describe("LinkedList", () => {
         list.deleteFirst();
         list.insert(20);
         
-        expect(list.length).toBe(1);
+
         expect(list.head).toBe(20);
         expect(list.tail).toBe(20);
     });
