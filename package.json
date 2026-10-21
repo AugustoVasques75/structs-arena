@@ -4,7 +4,9 @@
   "workspaces": [
     "packages/*"
   ],
+  "type": "module",
   "scripts": {
+    "perf": "node run-perf.js",
     "new::package": "python create-new-package.py",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "test:cjs": "jest test/test.cjs"
