@@ -6,9 +6,8 @@ export class LinkedList {
     #cyclic = false;
     #head = UNKNOWN;
     #tail = UNKNOWN;
-    #current = UNKNOWN;
-    #length = 0;
-    #nextIndex = 0;
+    #cursor = UNKNOWN;
+    
 
     /**
      * Cria uma lista encadeada simples suportada por blocos de memória Balloc.
@@ -43,30 +42,6 @@ export class LinkedList {
      */
     #recycleNode() {
         return this.idxs.occupied(this.freeStack) > 0 ? this.idxs.pull(this.freeStack) : UNKNOWN;
-    }
-
-    /**
-     * Remove índices liberados que estão no final do intervalo de alocação interno.
-     *
-     * Começando no último índice abaixo de #nextIndex, verifica se esse índice
-     * está presente na pilha de reciclagem. Em caso afirmativo, remove a entrada da pilha
-     * e diminui #nextIndex. Para quando o último índice não estiver disponível para
-     * remoção ou o intervalo de alocação ficar vazio.
-     *
-     * @returns {void}
-     */
-    #trimTail() {
-        if (this.#nextIndex > 0) {
-            const candidate = this.#nextIndex - 1;
-
-            if (this.idxs.has(this.freeStack, candidate)) {
-                const idxs = this.idxs.pick(this.freeStack);
-                const idx = idxs.indexOf(candidate);
-                this.idxs.copyWithin(this.freeStack, idx,  idx + 1, UNKNOWN);
-                this.#nextIndex--;
-            }
-            
-        }
     }
 
     /**
@@ -137,117 +112,49 @@ export class LinkedList {
     }
 
     /**
-     * Remove o próximo nó após ao nó corrente. Se o nó atual for tail ou for desconhecido
-     * aborta a remoção e retorna undefinet;
-     *
-     *
+     * Remove o sucessor do nó atual e retorna seu valor. 
+     * 
+     * Se o nó atual for tail ou for desconhecido aborta a operação e retorna undefined.
+     * Caso o nó removido esteja no topo das pilhas de metadados de nós ele é removido de 
+     * ambas as pilhas, caso o nó removido não esteja no topo das pilhas de metadados ele só é
+     * lançado na pilha de reciclagem de nós.
+     *  
      * @returns {*} Valor do nó removido, ou undefined quando nenhum nó puder ser removido.
      */
     delete() {
-        if (this.#current === UNKNOWN || this.#current === this.#tail) return undefined;
-        const idx = this.idxs.get(this.next, this.#current);
+        if (this.#cursor === UNKNOWN || this.#cursor === this.#tail) return undefined;
+        const idx = this.idxs.get(this.next, this.#cursor);
+        const value = this.data.get(this.data, idx);
+        this.idxs.set(this.next, idx);
 
-
-
-if (this.#current === UNKNOWN || this.#current === this.#tail) {
-            return;
-        }
-        const idx = this.idx.get(this.next, this.#current);
-        const nextIdx = this.idx.get(this.next, idx);
-        if ( idx !== this.idx.occupied(this.next) - 1) {
-            this.idx.push(this.freeStack, this.#current);
+        if (idx === this.idxs.occupied(this.idxNext) - 1) {
+            this.data.pop(this.data);
+            this.idxs.pop(this.next);            
         } else {
-            this.data.pop(this.value);
-            this.idx.pop(this.next);
-        }        
-        this.idx.set(this.next, this.#current, nextIdx);  
-        if (nextIdx === null) {
-            this.#tail = this.#current;
+            this.idxs.set(this.freeStack, idx);
         }
 
-
-
-
-
-
-        if (this.#current === UNKNOWN || this.#length === 0) return undefined;
-
-        const removed = this.#current;
-        const value = this.data.get(this.values, removed);
-        let predecessor = UNKNOWN;
-        let node = this.#head;
-
-        while (node !== UNKNOWN && this.idxs.get(this.idxNext, node) !== removed) {
-            node = this.idxs.get(this.idxNext, node);
-            if (node === this.#head) break;
-        }
-
-        if (node !== UNKNOWN && node !== removed && this.idxs.get(this.idxNext, node) === removed) predecessor = node;
-
-        const successor = this.idxs.get(this.idxNext, removed);
-
-        if (this.#length === 1) {
-            this.#head = this.#tail = this.#current = UNKNOWN;
-            this.#nextIndex = 0;
-            this.idxs.clear(this.freeStack);
-        } else {
-            if (predecessor !== UNKNOWN) this.idxs.set(this.idxNext, predecessor, successor);
-            else this.#head = successor;
-
-            if (removed === this.#tail) {
-                this.#tail = predecessor;
-                this.#nextIndex--;
-                this.#trimTail();
-            } else {
-                this.idxs.push(this.freeStack, removed);
-            }
-
-            if (this.#cyclic) this.idxs.set(this.idxNext, this.#tail, this.#head);
-            this.#current = successor;
-        }
-
-        this.#length--;
         return value;
     }
 
     /**
-     * Remove o primeiro nó da lista.
+     * Remove o primeiro nó da lista e retorna seu valor.
      *
      * Avança o início para o sucessor. Se o nó removido também for o
-     * nó atual, avança o cursor de iteração para o sucessor.
-     * Limpa as referências da lista ao remover seu único nó.
-     *
-     * Para listas cíclicas, atualiza o link do fim para apontar para o novo início.
+     * nó atual, reseta o cursor de iteração.
      *
      * @returns {*} Valor removido, ou undefined quando a lista estiver vazia.
      */
     deleteFirst() {
-        if (this.#length === 0 || this.#head === UNKNOWN) return undefined;
+        if (this.#head === UNKNOWN) return undefined;
+        if (this.#cursor === this.#head) this.#cursor = UNKNOWN;
+        if (this.#tail === this.#head) return this.delete();
 
-        const removed = this.#head;
-        const value = this.data.get(this.values, removed);
-        const successor = this.idxs.get(this.idxNext, removed);
+        const idx =  this.#head;
+        const value = this.data.get(this.values, idx);
+        this.#head = this.idxs.get(this.idxNext, idx);        
+        this.idxs.push(this.freeStack, idx);
 
-        if (this.#length === 1) {
-            this.#head = this.#tail = this.#current = UNKNOWN;
-            this.#nextIndex = 0;
-            this.idxs.clear(this.freeStack);
-        } else {
-            this.#head = successor;
-
-            if (this.#current === removed) this.#current = successor;
-
-            if (this.#cyclic) this.idxs.set(this.idxNext, this.#tail, this.#head);
-
-            if (removed === this.#nextIndex - 1) {
-                this.#nextIndex--;
-                this.#trimTail();
-            } else {
-                this.idxs.push(this.freeStack, removed);
-            }
-        }
-
-        this.#length--;
         return value;
     }
 
@@ -263,21 +170,20 @@ if (this.#current === UNKNOWN || this.#current === this.#tail) {
      */
     next() {
         if (this.#tail === this.#head && this.#head == UNKNOWN) return undefined;
-        if (this.#length === 0) return undefined;
 
-        if (this.#current === UNKNOWN) this.#current = this.#head;
+        if (this.#cursor === UNKNOWN) this.#cursor = this.#head;
         else {
-            const next = this.idxs.get(this.idxNext, this.#current);
+            const next = this.idxs.get(this.idxNext, this.#cursor);
 
             if (next === this.#head && !this.#cyclic) {
-                this.#current = UNKNOWN;
+                this.#cursor = UNKNOWN;
                 return undefined;
             }
 
-            this.#current = next;
+            this.#cursor = next;
         }
 
-        return this.data.get(this.values, this.#current);
+        return this.data.get(this.values, this.#cursor);
     }
 
     /**
@@ -289,7 +195,7 @@ if (this.#current === UNKNOWN || this.#current === this.#tail) {
      * @returns {void}
      */
     reset() {
-        this.#current = UNKNOWN;
+        this.#cursor = UNKNOWN;
     }
 
     /**
@@ -298,7 +204,7 @@ if (this.#current === UNKNOWN || this.#current === this.#tail) {
      * @returns {*} Valor atual, ou undefined quando nenhum nó estiver selecionado.
      */
     get current() {
-        return this.#current === UNKNOWN ? undefined : this.data.get(this.values, this.#current);
+        return this.#cursor === UNKNOWN ? undefined : this.data.get(this.values, this.#cursor);
     }
 
     /**
@@ -334,7 +240,7 @@ if (this.#current === UNKNOWN || this.#current === this.#tail) {
      * @returns {number} Número de nós atualmente na lista.
      */
     get length() {
-        return this.idxs.occupied(this.idxNext) - this.idxs.occupied(this.freeStack);;
+        return this.idxs.occupied(this.idxNext) - this.idxs.occupied(this.freeStack);
     }
 
 }

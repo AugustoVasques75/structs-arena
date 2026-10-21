@@ -62,7 +62,7 @@ describe("LinkedList", () => {
         const list = new LinkedList(false, 128, "32u", 64);
         const removed = list.deleteFirst();
 
-        expect(removed).toBe(UNKNOWN);
+        expect(removed).toBe(undefined);
     });
 
     test("deve manter a integridade cíclica ao usar deleteFirst em lista cíclica", () => {
