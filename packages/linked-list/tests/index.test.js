@@ -178,7 +178,7 @@ describe("LinkedList", () => {
     });
 
      test("inserir e remover 100 elementos", () => {
-        const list = new LinkedList(false, 1024*1024, "32u", 1024);
+        const list = new LinkedList(false, 128, "32u", 64);
         for(let i=0; i < 100;i++){
             list.insert(i);
         }
@@ -187,16 +187,331 @@ describe("LinkedList", () => {
         }
     });
 
+    test("deve reutilizar nós removidos", () => {
+        const list = new LinkedList(false, 128, "32u", 64);
 
-    test("testando infraestrutura", () => {
-        const memory = new Balloc(1024*1024, "32u", 1024);
-        const block = memory.alloc(1024);
-        for(let i=0; i < 100;i++){
-            memory.push(block, i);
+        for (let i = 0; i < 10; i++) {
+            list.insert(i);
         }
-        for(let i=99; i >= 0;i--){
-            expect(memory.pop(block)).toBe(i);
+
+        for (let i = 0; i < 5; i++) {
+            expect(list.deleteFirst()).toBe(i);
+        }
+
+        expect(list.length).toBe(5);
+
+        for (let i = 10; i < 15; i++) {
+            list.insert(i);
+        }
+
+        expect(list.length).toBe(10);
+
+        list.reset();
+
+        for (let i = 5; i < 15; i++) {
+            expect(list.next()).toBe(i);
+        }
+
+        expect(list.next()).toBe(undefined);
+    });
+
+    test("deve reciclar nó removido do meio da lista", () => {
+        const list = new LinkedList(false, 128, "32u", 64);
+
+        list.insert(10);
+        list.insert(20);
+        list.insert(30);
+        list.insert(40);
+
+        list.next(); // 10
+        list.next(); // 20
+
+        expect(list.delete()).toBe(30);
+
+        expect(list.length).toBe(3);
+        expect(list.current).toBe(20);
+
+        list.insert(50);
+
+        list.reset();
+
+        expect(list.next()).toBe(10);
+        expect(list.next()).toBe(20);
+        expect(list.next()).toBe(40);
+        expect(list.next()).toBe(50);
+        expect(list.next()).toBe(undefined);
+    });
+
+    test("deve preservar a lista ao expandir a capacidade", () => {
+        const list = new LinkedList(false, 128, "32u", 64);
+
+        for (let i = 0; i < 100; i++) {
+            list.insert(i);
+        }
+
+        expect(list.length).toBe(100);
+        expect(list.head).toBe(0);
+        expect(list.tail).toBe(99);
+
+        list.reset();
+
+        for (let i = 0; i < 100; i++) {
+            expect(list.next()).toBe(i);
+        }
+
+        expect(list.next()).toBe(undefined);
+    });
+
+    test("deve expandir a freeStack ao reciclar muitos nós", () => {
+        const list = new LinkedList(false, 128, "32u", 64);
+
+        for (let i = 0; i < 32; i++) {
+            list.insert(i);
+        }
+
+        // Posiciona no início.
+        list.next();
+
+        // Remove sucessores repetidamente.
+        for (let i = 0; i < 16; i++) {
+            expect(list.delete()).not.toBe(undefined);
+        }
+
+        expect(list.length).toBe(16);
+
+        list.reset();
+
+        for (let i = 0; i < 16; i++) {
+            expect(list.next()).not.toBe(undefined);
         }
     });
+
+    test("reset() durante iteração após delete()", () => {
+        const list = new LinkedList(false, 128, "32u", 64);
+        
+        for (let i = 0; i < 5; i++) {
+            list.insert(i);
+        }
+        
+        list.reset();
+        list.next();
+        list.next();
+        list.delete();
+        
+        list.reset();
+        
+        expect(list.next()).toBe(0);
+    });
+
+    test("insert() após esvaziar com deleteFirst()", () => {
+        const list = new LinkedList(false, 128, "32u", 64);
+        list.insert(10);
+        
+        list.deleteFirst();
+        expect(list.head).toBe(undefined);
+        expect(list.tail).toBe(undefined);
+        
+        list.insert(20);
+        
+        expect(list.head).toBe(20);
+        expect(list.tail).toBe(20);
+        expect(list.length).toBe(1);
+    });
+
+    test("delete() quando lista tem 2 nós", () => {
+        const list = new LinkedList(false, 128, "32u", 64);
+        list.insert(10);
+        list.insert(20);
+        
+        list.reset();
+        list.next();  // cursor = 10
+        
+        const removed = list.delete();  // Remove 20
+        
+        expect(removed).toBe(20);
+        expect(list.tail).toBe(10);
+        expect(list.length).toBe(1);
+    });
+
+    test("next() após deleteFirst() da lista inteira", () => {
+        const list = new LinkedList(false, 128, "32u", 64);
+        list.insert(10);
+        
+        list.deleteFirst();
+        
+        expect(list.next()).toBe(undefined);
+    });
+
+    test("padrão FIFO: 500 inserts + 250 deletes + 250 inserts", () => {
+        const list = new LinkedList(false, 2048, "32u", 128);
+        
+        for (let i = 0; i < 500; i++) {
+            list.insert(i);
+        }
+        
+        for (let i = 0; i < 250; i++) {
+            expect(list.deleteFirst()).toBe(i);
+        }
+        
+        for (let i = 500; i < 750; i++) {
+            list.insert(i);
+        }
+        
+        expect(list.length).toBe(500);
+        
+        list.reset();
+        for (let i = 250; i < 750; i++) {
+            expect(list.next()).toBe(i);
+        }
+    });
+
+    test("delete() interleaved com next()", () => {
+        const list = new LinkedList(false, 128, "32u", 64);
+        
+        for (let i = 0; i < 20; i++) {
+            list.insert(i);
+        }
+        
+        list.reset();
+        let deletedCount = 0;
+        let val = list.next();
+        let step = 0;
+        
+        while (val !== undefined && step < 20) {
+            if (step % 3 === 0) {
+                list.delete();
+                deletedCount++;
+            }
+            val = list.next();
+            step++;
+        }
+        
+        expect(list.length).toBe(20 - deletedCount);
+    });
+
+    test("delete() em lista cíclica com 1 elemento", () => {
+        const list = new LinkedList(true, 128, "32u", 64);
+        list.insert(42);
+        
+        list.next();
+        const removed = list.delete();
+        
+        expect(removed).toBe(undefined);  // Não pode deletar successor
+        expect(list.length).toBe(1);
+    });
+
+    test("deleteFirst() preserva ciclo após múltiplas remoções", () => {
+        const list = new LinkedList(true, 128, "32u", 64);
+        
+        for (let i = 0; i < 5; i++) {
+            list.insert(i);
+        }
+        
+        for (let i = 0; i < 2; i++) {
+            list.deleteFirst();
+        }
+        
+        expect(list.length).toBe(3);
+        
+        list.reset();
+        const values = [];
+        for (let i = 0; i < 9; i++) {  // 3 nós * 3 voltas
+            values.push(list.next());
+        }
+        
+        expect(values).toEqual([2, 3, 4, 2, 3, 4, 2, 3, 4]);
+    });
+
+    test("insertFirst em lista cíclica mantém ciclo", () => {
+        const list = new LinkedList(true, 128, "32u", 64);
+        list.insert(10);
+        list.insert(20);
+        
+        list.insertFirst(5);
+        
+        list.reset();
+        const values = [];
+        for (let i = 0; i < 9; i++) {
+            values.push(list.next());
+        }
+        
+        expect(values).toEqual([5, 10, 20, 5, 10, 20, 5, 10, 20]);
+    });
+
+    test("delete() alternado (zigzag)", () => {
+        const list = new LinkedList(false, 128, "32u", 64);
+        
+        for (let i = 0; i < 10; i++) {
+            list.insert(i);
+        }
+        
+        list.reset();
+        list.next(); // cursor = 0
+        
+        // Deleta 1, 3, 5, 7, 9
+        for (let i = 0; i < 5; i++) {
+            list.delete();
+            list.next();
+        }
+      
+        expect(list.length).toBe(5);
+        
+        list.reset();
+        const remaining = [];
+        let val = list.next();
+        while (val !== undefined) {
+            remaining.push(val);
+            val = list.next();
+        }
+        
+        expect(remaining).toEqual([0, 2, 4, 6, 8]);
+    });
+
+    test("delete() quando current === tail", () => {
+        const list = new LinkedList(false, 128, "32u", 64);
+        list.insert(10);
+        list.insert(20);
+        list.insert(30);
+        
+        list.reset();
+        list.next();  // 10
+        list.next();  // 20
+        list.next();  // 30 (tail)
+        
+        const removed = list.delete();
+        
+        expect(removed).toBe(undefined);  // Não pode deletar successor de tail
+        expect(list.tail).toBe(30);
+        expect(list.length).toBe(3);
+    });
+
+    test("delete() no meio recicla e mantém estrutura", () => {
+        const list = new LinkedList(false, 128, "32u", 64);
+        
+        list.insert(10);
+        list.insert(20);
+        list.insert(30);
+        list.insert(40);
+        
+        list.reset();
+        list.next();  // 10
+        list.next();  // 20
+        
+        const removed = list.delete();  // Remove 30
+        expect(removed).toBe(30);
+        
+        list.insert(50);  // Recicla o índice de 30
+        
+        list.reset();
+        const values = [];
+        let val = list.next();
+        while (val !== undefined) {
+            values.push(val);
+            val = list.next();
+        }
+        
+        expect(values).toEqual([10, 20, 40, 50]);
+    });
+
 
 });

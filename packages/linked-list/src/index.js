@@ -63,7 +63,7 @@ export class LinkedList {
                 this.data.realloc(this.values);
                 this.idxs.realloc(this.idxNext);
             } 
-            idx = this.idxs.occupied(this.next);
+            idx = this.idxs.occupied(this.idxNext);
             this.data.push(this.values, value);
             this.idxs.push(this.idxNext, UNKNOWN);
         } else {            
