@@ -11,7 +11,6 @@ def validate_package_name(name):
     pattern = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
     return re.fullmatch(pattern, name) is not None
 
-
 def get_package_name():
     while True:
         name = input("Package name (lowercase, alphanumeric, hyphens allowed): ").strip()
@@ -25,18 +24,46 @@ def get_package_name():
             continue
 
         return name
+def create_vscode(vscode_dir):
+    launch_json_content = f"""\
+{{
+  "version": "0.2.0",
+  "configurations": [
+    {{
+      "type": "node",
+      "name": "vscode-jest-tests.v2.linked-list",
+      "request": "launch",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--experimental-vm-modules"],
+      "program": "${{workspaceFolder}}/node_modules/jest/bin/jest.js",
+      "args": [
+        "--runInBand",
+        "--watchAll=false",
+        "tests/index.test.js"
+      ],      
+      "cwd": "${{workspaceFolder}}",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen",
+      "disableOptimisticBPs": true
+    }}
+  ]
+}}
+"""
+
+    (vscode_dir / "launch.json").write_text(launch_json_content, encoding="utf-8")
 
 def create_tests(base_dir):
     tests_dir = base_dir / "tests"
     tests_dir.mkdir()
 
     (tests_dir / "index.test.js").touch()
+    (tests_dir / "index.perf.js").touch()
 
 def create_package_json(base_dir, package_name):
     package_json_content = f"""\
 {{
     "name": "{PACKAGE_SCOPE}/{package_name}",
-    "version": "0.0.1",
+    "version": "1.0.0",
     "type": "module",
     "main": "./src/index.js",
     "license": "MIT",
@@ -44,7 +71,8 @@ def create_package_json(base_dir, package_name):
     "author": "",
     "keywords": [],
     "scripts": {{
-        "test": "node --test"
+        "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js",
+         "test:debug": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js"
     }},
     "dependencies": {{
         "balloc": "^1.0.1"
@@ -97,15 +125,20 @@ def create_package(package_name):
     """Create a new package inside the monorepo."""
     base_dir = Path("packages") / package_name
     src_dir = base_dir / "src"
+    vscode_dir = base_dir / ".vscode"
 
     if base_dir.exists():
         raise FileExistsError(f"Package already exists: {base_dir}")
 
     base_dir.mkdir(parents=True)
+    vscode_dir.mkdir()
     src_dir.mkdir()
 
     create_package_json(base_dir, package_name)
     print("✓ package.json")
+
+    create_vscode(vscode_dir)
+    print("✓ .vscode/launch.json")
 
     create_src_index(src_dir)
     print("✓ src/index.js")
