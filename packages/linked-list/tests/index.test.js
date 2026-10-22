@@ -1,3 +1,4 @@
+import Balloc from "balloc";
 import {LinkedList} from "../src/index";
 
 const UNKNOWN = 0xFFFFFFFF >>> 0;
@@ -176,5 +177,26 @@ describe("LinkedList", () => {
         expect(list.tail).toBe(20);
     });
 
+     test("inserir e remover 100 elementos", () => {
+        const list = new LinkedList(false, 1024*1024, "32u", 1024);
+        for(let i=0; i < 100;i++){
+            list.insert(i);
+        }
+        for(let i=0; i < 100;i++){
+            expect(list.deleteFirst()).toBe(i);
+        }
+    });
+
+
+    test("testando infraestrutura", () => {
+        const memory = new Balloc(1024*1024, "32u", 1024);
+        const block = memory.alloc(1024);
+        for(let i=0; i < 100;i++){
+            memory.push(block, i);
+        }
+        for(let i=99; i >= 0;i--){
+            expect(memory.pop(block)).toBe(i);
+        }
+    });
 
 });

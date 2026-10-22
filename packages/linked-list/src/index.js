@@ -59,6 +59,10 @@ export class LinkedList {
     #allocateNode(value) {
         let idx = this.#recycleNode();
         if (idx === UNKNOWN) {
+            if (this.data.occupied(this.values) === this.data.length(this.values)) {
+                this.data.realloc(this.values);
+                this.idxs.realloc(this.idxNext);
+            } 
             idx = this.idxs.occupied(this.next);
             this.data.push(this.values, value);
             this.idxs.push(this.idxNext, UNKNOWN);
@@ -87,7 +91,6 @@ export class LinkedList {
             this.idxs.set(this.idxNext, this.#tail, idx);
             this.#tail = idx;
         }
-        //this.data.set(this.values, this.#tail, value);
         return value;
     }
 
@@ -136,6 +139,9 @@ export class LinkedList {
 
             if (this.#tail === idx) this.#tail = this.#cursor;
         } else {
+            if (this.idxs.occupied(this.freeStack) === this.idxs.length(this.freeStack)) {
+                this.idxs.realloc(this.freeStack);
+            } 
             this.idxs.push(this.freeStack, idx);
         }
 
@@ -170,6 +176,9 @@ export class LinkedList {
             this.data.pop(this.values);
             this.idxs.pop(this.idxNext);
         } else {
+            if (this.idxs.occupied(this.freeStack) === this.idxs.length(this.freeStack)) {
+                this.idxs.realloc(this.freeStack);
+            } 
             this.idxs.push(this.freeStack, idx);
         }
 

@@ -8,8 +8,8 @@
     "author": "",
     "keywords": [],
     "scripts": {
-        "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
-        "test:cjs": "jest test/test.cjs"
+        "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js",
+        "test:debug": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js"
     },
     "dependencies": {
         "balloc": "^1.0.1"

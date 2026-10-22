@@ -1,8 +1,8 @@
 import { LinkedList } from "../src/index.js";
 
 function runBenchmark() {
-    const iterations = 100_000;
-    const list = new LinkedList(false, 1024 * 1024, "32u", 64);
+    const iterations = 1_000_000;
+    const list = new LinkedList(false, 4 * 1024 * 1024, "32u", 1024 * 1024);
 
     console.log(`Iniciando teste de performance com ${iterations.toLocaleString()} operações...\n`);
 
@@ -14,6 +14,7 @@ function runBenchmark() {
     let duration = performance.now() - start;
     let opsPerSec = (iterations / (duration / 1000));
     let mOps = opsPerSec / 1_000_000;
+    console.log(list.length);
     console.log(`[insert] ${opsPerSec.toLocaleString(undefined, { maximumFractionDigits: 2 })} ops/sec (${mOps.toFixed(2)} MOps/s) - Tempo: ${duration.toFixed(2)}ms`);
 
     // Teste de remoção (deleteFirst)
@@ -24,6 +25,7 @@ function runBenchmark() {
     duration = performance.now() - start;
     opsPerSec = (iterations / (duration / 1000));
     mOps = opsPerSec / 1_000_000;
+    console.log(list.length);
     console.log(`[deleteFirst] ${opsPerSec.toLocaleString(undefined, { maximumFractionDigits: 2 })} ops/sec (${mOps.toFixed(2)} MOps/s) - Tempo: ${duration.toFixed(2)}ms`);
 }
 
