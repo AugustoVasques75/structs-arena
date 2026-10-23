@@ -7,51 +7,71 @@ export class LinkedList {
     #head = UNKNOWN;
     #tail = UNKNOWN;
     #cursor = UNKNOWN;
-    
 
     /**
-     * Cria uma lista encadeada simples suportada por blocos de memória Balloc.
+     * Cria uma lista encadeada simples armazenada em blocos de memória Balloc.
      *
-     * Os valores, os links dos nós e os índices de nós reutilizáveis são armazenados
-     * em alocações Balloc separadas. O nó atual é usado como o cursor de iteração.
+     * Os valores dos nós são armazenados em uma alocação de `data`, enquanto
+     * os índices dos sucessores e os índices de nós liberados são mantidos em
+     * alocações separadas de `idxs`.
      *
-     * Quando cyclic é verdadeiro, o último nó aponta de volta para o primeiro.
+     * A lista mantém três posições distintas:
+     * - `head`: primeiro nó da lista;
+     * - `tail`: último nó da lista;
+     * - `current`: valor associado ao nó atualmente selecionado pelo cursor.
      *
-     * @param {boolean} cyclic Indica se a lista é cíclica.
-     * @param {number} memSize Tamanho inicial da memória de valores.
-     * @param {string} bucketSize Configuração do bucket de memória de valores.
-     * @param {number} metadataSize Tamanho dos metadados para o alocador de valores.
-     * @param {Balloc} memory Instância opcional de Balloc para armazenar valores.
+     * O cursor é independente de `head` e `tail`. Ele é inicialmente inválido
+     * (`UNKNOWN`) e pode ser reposicionado por `next()` e `reset()`.
+     *
+     * Quando `cyclic` é verdadeiro, `next()` retorna ao `head` depois de
+     * alcançar `tail`, permitindo a travessia repetida da lista.
+     *
+     * @param {boolean} cyclic Define se `next()` deve reiniciar no `head`
+     *                         após alcançar `tail`.
+     * @param {number} memSize Tamanho inicial da alocação de memória usada
+     *                         para armazenar os valores dos nós.
+     * @param {string} bucketSize Configuração dos buckets usada pelo Balloc
+     *                            que armazena os valores.
+     * @param {number} metadataSize Tamanho dos metadados usados pelo Balloc
+     *                              que armazena os valores.
+     * @param {Balloc} memory Instância de Balloc usada para armazenar os valores.
+     *                         Quando omitida, uma nova instância é criada com
+     *                         `memSize`, `bucketSize` e `metadataSize`.
      */
     constructor(cyclic = false, memSize = 128, bucketSize = "32u", metadataSize = 64, memory = new Balloc(memSize, bucketSize, metadataSize)) {
-        this.data = memory;
-        this.idxs = new Balloc(memory.size, "32u", memory.headerSize);
+        this.dataBus = memory;
+        this.idxBus = new Balloc(memory.size, "32u", memory.headerSize);
         this.#cyclic = cyclic;
-        this.values = this.data.alloc();
-        this.idxNext = this.idxs.alloc();
-        this.freeStack = this.idxs.alloc();
+        this.values = this.dataBus.alloc();
+        this.idxNext = this.idxBus.alloc();
+        this.freeStack = this.idxBus.alloc();
+        this.cursorStack = this.idxBus.alloc();
+        this.idxBus.push(this.cursorStack, UNKNOWN);
     }
 
     /**
-     * Recupera um índice de nó previamente liberado da pilha de reciclagem.
+     * Obtém um índice de nó disponível para reutilização.
      *
-     * Remove e retorna o índice mais antigo da pilha.
-     * Retorna UNKNOWN quando nenhum índice reutilizável estiver disponível.
+     * Os índices de nós removidos que não podem ser recuperados diretamente
+     * do final das alocações são armazenados em `freeStack`. Esta operação
+     * remove um desses índices da pilha quando ela não está vazia.
      *
-     * @returns {number} Índice do nó reutilizável ou UNKNOWN.
+     * @returns {number} Índice de um nó reutilizável ou `UNKNOWN` quando
+     *                   não há nenhum índice disponível na pilha de reciclagem.
      */
     #recycleNode() {
-        return this.idxs.occupied(this.freeStack) > 0 ? this.idxs.pull(this.freeStack) : UNKNOWN;
+        return this.idxBus.occupied(this.freeStack) > 0 ? this.idxBus.pop(this.freeStack) : UNKNOWN;
     }
 
     /**
-     * Aloca um nó contendo o valor especificado.
+     * Aloca um nó para o valor especificado.
      *
-     * Tenta reutilizar um índice obtido da pilha de reciclagem e se
-     * bem-sucedido reseta o nó, caso contrário, empilha o metadados
-     * do novo nó em seus respectivos blocos. Termina retornando
-     * o índice do nó alocado.
+     * Primeiro tenta reutilizar um índice proveniente de `freeStack`.
+     * Quando nenhum índice pode ser reutilizado, expande as alocações de
+     * valores e sucessores quando necessário e cria um novo índice.
      *
+     * O nó alocado recebe o valor informado e seu sucessor é inicializado
+     * como `UNKNOWN`.
      *
      * @param {*} value Valor a ser armazenado no nó.
      * @returns {number} Índice interno do nó alocado.
@@ -59,110 +79,136 @@ export class LinkedList {
     #allocateNode(value) {
         let idx = this.#recycleNode();
         if (idx === UNKNOWN) {
-            if (this.data.occupied(this.values) === this.data.length(this.values)) {
-                this.data.realloc(this.values);
-                this.idxs.realloc(this.idxNext);
-            } 
-            idx = this.idxs.occupied(this.idxNext);
-            this.data.push(this.values, value);
-            this.idxs.push(this.idxNext, UNKNOWN);
-        } else {            
-            this.data.set(this.values, idx, value);
-            this.idxs.set(this.idxNext, idx, UNKNOWN);            
+            if (this.dataBus.occupied(this.values) === this.dataBus.length(this.values)) {
+                this.dataBus.realloc(this.values);
+                this.idxBus.realloc(this.idxNext);
+            }
+            idx = this.idxBus.occupied(this.idxNext);
+            this.dataBus.push(this.values, value);
+            this.idxBus.push(this.idxNext, UNKNOWN);
+        } else {
+            this.dataBus.set(this.values, idx, value);
+            this.idxBus.set(this.idxNext, idx, UNKNOWN);
         }
         return idx;
     }
 
     /**
-     * Adiciona um valor ao final da lista.
+     * Insere um valor no final da lista.
      *
-     * Se a lista estiver vazia, o novo nó se torna tanto o início quanto o fim.
-     * Caso contrário, o antigo fim é conectado ao novo nó, que se torna
-     * o novo fim. 
+     * Em uma lista vazia, o novo nó passa a ser simultaneamente `head` e
+     * `tail`. Caso contrário, o sucessor do `tail` anterior passa a apontar
+     * para o novo nó, que se torna o novo `tail`.
      *
-     * @param {*} value Valor a ser inserido.
-     * @returns {*} O valor inserido.
+     * A inserção não altera o cursor. Portanto, `current` permanece
+     * selecionando o mesmo nó, ou permanece `undefined` quando o cursor
+     * ainda não foi posicionado.
+     *
+     * @param {*} value Valor a ser armazenado no novo nó.
+     * @returns {*} O mesmo valor recebido em `value`.
      */
     insert(value) {
         const idx = this.#allocateNode(value);
         if (this.#head === UNKNOWN) {
             this.#head = this.#tail = idx;
         } else {
-            this.idxs.set(this.idxNext, this.#tail, idx);
+            this.idxBus.set(this.idxNext, this.#tail, idx);
             this.#tail = idx;
         }
         return value;
     }
 
     /**
-     * Adiciona um valor ao início da lista.
+     * Insere um valor no início da lista.
      *
-     * Se a lista estiver vazia, o novo nó se torna tanto o início quanto o fim.
-     * Caso contrário, o novo nó se conecta ao antigo início e se torna
-     * o novo início. Para listas cíclicas, o fim é conectado ao novo início.
+     * Em uma lista vazia, delega a inserção para `insert()`. Caso contrário,
+     * o novo nó passa a apontar para o `head` anterior e se torna o novo
+     * `head`.
      *
-     * @param {*} value Valor a ser inserido no início.
-     * @returns {*} O valor inserido.
+     * A inserção não altera o cursor. Consequentemente, `current` continua
+     * referenciando o mesmo nó anteriormente selecionado, quando houver um.
+     *
+     * @param {*} value Valor a ser armazenado no novo nó.
+     * @returns {*} O mesmo valor recebido em `value`.
      */
     insertFirst(value) {
         if (this.#head === UNKNOWN) {
             return this.insert(value);
         }
         const idx = this.#allocateNode(value);
-        this.idxs.set(this.idxNext, idx, this.#head);
+        this.idxBus.set(this.idxNext, idx, this.#head);
         this.#head = idx;
         return value;
     }
 
     /**
-     * Remove o sucessor do nó atual e retorna seu valor. 
-     * 
-     * Se o nó atual for tail ou for desconhecido aborta a operação e retorna undefined.
-     * Caso o nó removido esteja no topo das pilhas de metadados de nós ele é removido de 
-     * ambas as pilhas, caso o nó removido não esteja no topo das pilhas de metadados ele só é
-     * lançado na pilha de reciclagem de nós.
-     *  
-     * @returns {*} Valor do nó removido, ou undefined quando nenhum nó puder ser removido.
+     * Remove o nó imediatamente seguinte ao nó atualmente selecionado.
+     *
+     * A operação depende diretamente de `current`: quando não existe um nó
+     * selecionado ou quando `current` corresponde ao `tail`, nenhum nó pode
+     * ser removido e `undefined` é retornado.
+     *
+     * O nó removido é obtido pelo sucessor do cursor. O sucessor desse nó
+     * passa a ser o sucessor do cursor, desconectando efetivamente o nó
+     * removido da sequência.
+     *
+     * Quando o nó removido ocupa a última posição física da alocação, ele é
+     * removido diretamente de `values` e `idxNext`. Caso contrário, seu índice
+     * é colocado em `freeStack` para posterior reutilização.
+     *
+     * A operação não reposiciona o cursor: `current` continua representando
+     * o valor do nó que precede o nó removido.
+     *
+     * @returns {*} Valor do nó removido, ou `undefined` quando o cursor não
+     *              está selecionado ou quando `current` está no `tail`.
      */
     delete() {
         if (this.#cursor === UNKNOWN || this.#cursor === this.#tail) return undefined;
 
-        const idx = this.idxs.get(this.idxNext, this.#cursor);
-        const value = this.data.get(this.values, idx);
-        const next = this.idxs.get(this.idxNext, idx);
+        const idx = this.idxBus.get(this.idxNext, this.#cursor);
+        const value = this.dataBus.get(this.values, idx);
+        const next = this.idxBus.get(this.idxNext, idx);
 
-        this.idxs.set(this.idxNext, this.#cursor, next);
+        this.idxBus.set(this.idxNext, this.#cursor, next);
 
-        if (idx === this.idxs.occupied(this.idxNext) - 1) {
-            this.data.pop(this.values);
-            this.idxs.pop(this.idxNext);
+        if (idx === this.idxBus.occupied(this.idxNext) - 1) {
+            this.dataBus.pop(this.values);
+            this.idxBus.pop(this.idxNext);
 
             if (this.#tail === idx) this.#tail = this.#cursor;
         } else {
-            if (this.idxs.occupied(this.freeStack) === this.idxs.length(this.freeStack)) {
-                this.idxs.realloc(this.freeStack);
-            } 
-            this.idxs.push(this.freeStack, idx);
+            if (this.idxBus.occupied(this.freeStack) === this.idxBus.length(this.freeStack)) {
+                this.idxBus.realloc(this.freeStack);
+            }
+            this.idxBus.push(this.freeStack, idx);
         }
 
         return value;
     }
 
-
     /**
-     * Remove o primeiro nó da lista e retorna seu valor.
+     * Remove o primeiro nó da lista.
      *
-     * Avança o head para o sucessor. Se o nó removido também for o
-     * cursor, cursor passa a ser UNKNOWN.
+     * O `head` é avançado para o sucessor do nó removido. Se o nó removido
+     * também estiver selecionado pelo cursor, `current` deixa de selecionar
+     * qualquer nó e passa a ser `undefined`.
      *
-     * @returns {*} Valor removido, ou undefined quando a lista estiver vazia.
+     * Quando o primeiro nó também é o `tail`, a lista torna-se vazia e
+     * `head`, `tail` e `current` são invalidados.
+     *
+     * Assim como em `delete()`, o índice removido é retirado fisicamente
+     * quando ocupa a última posição da alocação; caso contrário, é colocado
+     * em `freeStack` para reutilização.
+     *
+     * @returns {*} Valor do primeiro nó removido, ou `undefined` quando
+     *              a lista está vazia.
      */
     deleteFirst() {
         if (this.#head === UNKNOWN) return undefined;
 
         const idx = this.#head;
-        const value = this.data.get(this.values, idx);
-        const next = this.idxs.get(this.idxNext, idx);
+        const value = this.dataBus.get(this.values, idx);
+        const next = this.idxBus.get(this.idxNext, idx);
 
         if (idx === this.#tail) {
             this.#head = this.#tail = UNKNOWN;
@@ -172,60 +218,88 @@ export class LinkedList {
             if (this.#cursor === idx) this.#cursor = UNKNOWN;
         }
 
-        if (idx === this.idxs.occupied(this.idxNext) - 1) {
-            this.data.pop(this.values);
-            this.idxs.pop(this.idxNext);
+        if (idx === this.idxBus.occupied(this.idxNext) - 1) {
+            this.dataBus.pop(this.values);
+            this.idxBus.pop(this.idxNext);
         } else {
-            if (this.idxs.occupied(this.freeStack) === this.idxs.length(this.freeStack)) {
-                this.idxs.realloc(this.freeStack);
-            } 
-            this.idxs.push(this.freeStack, idx);
+            if (this.idxBus.occupied(this.freeStack) === this.idxBus.length(this.freeStack)) {
+                this.idxBus.realloc(this.freeStack);
+            }
+            this.idxBus.push(this.freeStack, idx);
         }
 
         return value;
     }
 
-
     /**
-     * Avança o cursor de iteração e retorna o valor do nó alcançado.
+     * Avança o cursor e retorna o valor atualmente selecionado.
      *
-     * Começa no início quando o cursor for indefinido. Caso contrário, avança
-     * para o próximo nó. Em uma lista cíclica o cursor é retorna a head após alcançar
-     * tail. Em uma lista não cíclica ao chegar ao final da lista o cursor fixa em tail e
-     * retorna umdefined até ser reiniciado com reset.
+     * `current` é o estado observável mais diretamente associado a esta
+     * operação: após `next()` retornar, `current` contém exatamente o valor
+     * do nó para o qual o cursor foi movido.
      *
-     * @returns {*} Valor atual após avançar, ou undefined no fim.
+     * Quando o cursor está inicialmente inválido, `next()` o posiciona no
+     * `head`. Nas chamadas seguintes, avança para o sucessor do nó atual.
+     *
+     * Em uma lista cíclica, alcançar `tail` faz o cursor retornar ao `head`.
+     * Em uma lista não cíclica, alcançar `tail` faz `next()` retornar
+     * `undefined` sem alterar o cursor; portanto, `current` continua
+     * contendo o valor de `tail`.
+     *
+     * Quando a lista está vazia, retorna `undefined` e o cursor permanece
+     * inválido.
+     *
+     * @returns {*} Valor selecionado pelo cursor após o avanço, ou
+     *              `undefined` quando a lista está vazia ou quando uma
+     *              lista não cíclica já está posicionada em `tail`.
      */
     next() {
         if (this.#tail === this.#head && this.#head == UNKNOWN) return undefined;
 
         if (this.#cursor === UNKNOWN) {
             this.#cursor = this.#head;
-        } else {     
+        } else {
             if (this.#cyclic) {
                 if (this.#cursor === this.#tail) {
                     this.#cursor = this.#head;
                 } else {
-                    this.#cursor = this.idxs.get(this.idxNext, this.#cursor);
+                    this.#cursor = this.idxBus.get(this.idxNext, this.#cursor);
                 }
             } else {
                 if (this.#cursor === this.#tail) {
                     return undefined;
                 } else {
-                    this.#cursor = this.idxs.get(this.idxNext, this.#cursor);
-                }                
-
+                    this.#cursor = this.idxBus.get(this.idxNext, this.#cursor);
+                }
             }
         }
 
-        return this.data.get(this.values, this.#cursor);
+        return this.dataBus.get(this.values, this.#cursor);
     }
 
+    peek() {
+        if (this.#head === UNKNOWN) return undefined;
+
+        if (this.#cursor === UNKNOWN) {
+            return this.head;
+        }
+
+        if (this.#cursor === this.#tail) {
+            return this.#cyclic ? this.head : undefined;
+        }
+
+        const idx = this.idxBus.get(this.idxNext, this.#cursor);
+        return this.dataBus.get(this.values, idx);
+    }
+    
     /**
-     * Reinicia o cursor de iteração.
+     * Desseleciona o nó atualmente selecionado pelo cursor.
      *
-     * Não modifica valores de nós, links ou comprimento da lista. A próxima chamada para
-     * next() iniciará a travessia a partir do início.
+     * Depois de `reset()`, `current` passa a ser `undefined`. A próxima
+     * chamada a `next()` posicionará novamente o cursor no `head`.
+     *
+     * A operação não modifica os nós, seus valores, os links ou o
+     * comprimento lógico da lista.
      *
      * @returns {void}
      */
@@ -233,62 +307,131 @@ export class LinkedList {
         this.#cursor = UNKNOWN;
     }
 
+    createCursor() {
+        if (this.idxBus.occupied(this.cursorStack) === this.idxBus.length(this.cursorStack)) {
+            this.idxBus.realloc(this.cursorStack);
+        }
+
+    }
+
+    setCursor(cursor) {
+
+    }
+
+    deleteCursor(cursor) {
+
+    }
+
     /**
-     * Retorna o valor no cursor de iteração atual sem avançá-lo.
+     * Retorna o valor do nó atualmente selecionado pelo cursor sem avançá-lo.
      *
-     * @returns {*} Valor atual, ou undefined quando nenhum nó estiver selecionado.
+     * Esta é a propriedade que representa diretamente o estado atual da
+     * iteração: enquanto `next()` movimenta o cursor, `current` apenas
+     * observa o nó que ele está selecionando naquele momento.
+     *
+     * `current` não altera a posição do cursor e pode ser consultado
+     * repetidamente sem modificar o estado da lista.
+     *
+     * Após `reset()`, quando o cursor ainda não foi posicionado por
+     * `next()`, ou quando uma operação de remoção o invalida, `current`
+     * retorna `undefined`.
+     *
+     * @returns {*} Valor do nó atualmente selecionado, ou `undefined`
+     *              quando nenhum nó está selecionado.
      */
     get current() {
-        return this.#cursor === UNKNOWN ? undefined : this.data.get(this.values, this.#cursor);
+        return this.#cursor === UNKNOWN ? undefined : this.dataBus.get(this.values, this.#cursor);
     }
 
     /**
-     * Retorna o valor armazenado no nó inicial.
+     * Retorna o valor armazenado no primeiro nó da lista.
      *
-     * @returns {*} Valor inicial, ou undefined quando a lista estiver vazia.
+     * `head` representa o início estrutural da lista e não depende da
+     * posição do cursor. Portanto, consultar `head` não altera nem substitui
+     * o valor exposto por `current`.
+     *
+     * @returns {*} Valor do primeiro nó, ou `undefined` quando a lista está vazia.
      */
     get head() {
-        return this.#head === UNKNOWN ? undefined : this.data.get(this.values, this.#head);
+        return this.#head === UNKNOWN ? undefined : this.dataBus.get(this.values, this.#head);
     }
 
     /**
-     * Retorna o valor armazenado no nó final.
+     * Retorna o valor armazenado no último nó da lista.
      *
-     * @returns {*} Valor final, ou undefined quando a lista estiver vazia.
+     * `tail` representa o fim estrutural da lista e não depende da posição
+     * do cursor. A consulta não altera `current`.
+     *
+     * @returns {*} Valor do último nó, ou `undefined` quando a lista está vazia.
      */
     get tail() {
-        return this.#tail === UNKNOWN ? undefined : this.data.get(this.values, this.#tail);
+        return this.#tail === UNKNOWN ? undefined : this.dataBus.get(this.values, this.#tail);
     }
 
     /**
-     * Indica se a lista está configurada para travessia cíclica.
+     * Indica se `next()` utiliza travessia cíclica.
      *
-     * @returns {boolean} True se for cíclica, caso contrário false.
+     * Quando verdadeiro, alcançar `tail` faz a próxima movimentação retornar
+     * ao `head`. Quando falso, `next()` permanece em `tail` depois de atingir
+     * o fim e passa a retornar `undefined`.
+     *
+     * @returns {boolean} `true` quando a travessia é cíclica; caso contrário,
+     *                    `false`.
      */
     get isCyclic() {
         return this.#cyclic;
     }
 
     /**
-     * Retorna o número lógico atual de nós na lista.
+     * Retorna o número lógico de nós atualmente presentes na lista.
      *
-     * @returns {number} Número de nós atualmente na lista.
+     * O valor é calculado pela quantidade de índices ocupados em `idxNext`
+     * menos a quantidade de índices mantidos em `freeStack`.
+     *
+     * A propriedade representa a quantidade de nós, não a posição do cursor:
+     * alterar `current`, chamar `next()` ou chamar `reset()` não altera
+     * `length`.
+     *
+     * @returns {number} Número lógico de nós presentes na lista.
      */
     get length() {
-        return this.idxs.occupied(this.idxNext) - this.idxs.occupied(this.freeStack);
+        return this.idxBus.occupied(this.idxNext) - this.idxBus.occupied(this.freeStack);
     }
-
 }
 
 export default class LinkedListFactory {
 
     /**
-     * @param {*} memSize Tamanho inicial da memória em bytes.
+     * Cria uma fábrica que mantém uma instância compartilhada de Balloc.
+     *
+     * A instância é armazenada em `memory` e posteriormente pode ser
+     * utilizada na criação de listas.
+     *
+     * @param {number} memSize Tamanho inicial da memória do Balloc em bytes.
+     * @param {string} bucketSize Configuração dos buckets do Balloc.
+     * @param {number} metadataSize Tamanho dos metadados do Balloc.
      */
     constructor(memSize = 128, bucketSize = "32u", metadataSize = 64) {
         this.memory = new Balloc(memSize, bucketSize, metadataSize);
     }
 
+    /**
+     * Cria uma instância de `LinkedList`.
+     *
+     * Os argumentos são encaminhados à posição correspondente do construtor
+     * de `LinkedList`. A implementação atual passa `this.memory` como primeiro
+     * argumento e `size` como segundo argumento.
+     *
+     * Consequentemente, esses argumentos são interpretados pelo construtor
+     * de `LinkedList` como `cyclic` e `memSize`, respectivamente.
+     *
+     * @param {number} size Valor encaminhado como segundo argumento ao
+     *                      construtor de `LinkedList`.
+     * @param {boolean} cyclic Parâmetro declarado pela API da fábrica.
+     *                         A implementação atual não o encaminha ao
+     *                         construtor de `LinkedList`.
+     * @returns {LinkedList} Nova instância de `LinkedList`.
+     */
     createLinkedList(size, cyclic = false) {
         return new LinkedList(this.memory, size);
     }
