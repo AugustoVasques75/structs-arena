@@ -7,6 +7,7 @@ export class LinkedList {
     #head = UNKNOWN;
     #tail = UNKNOWN;
     #cursor = UNKNOWN;
+    #cursorIdx = 0;
 
     /**
      * Cria uma lista encadeada simples armazenada em blocos de memória Balloc.
@@ -93,6 +94,14 @@ export class LinkedList {
         return idx;
     }
 
+    #updateCursors(idx, newIdx){
+        const cursors = this.idxBus.pick(this.cursorStack);
+        for (let i = 0; i < cursors.length; i++) {
+            if (cursors[i] === idx) cursors[i] = newIdx;
+        }
+        this.idxBus.put(this.cursorStack, cursors);
+    }
+
     /**
      * Insere um valor no final da lista.
      *
@@ -169,6 +178,8 @@ export class LinkedList {
         const value = this.dataBus.get(this.values, idx);
         const next = this.idxBus.get(this.idxNext, idx);
 
+        this.#updateCursors(idx, this.#cyclic && (next === this.#tail)? this.#head : next);
+
         this.idxBus.set(this.idxNext, this.#cursor, next);
 
         if (idx === this.idxBus.occupied(this.idxNext) - 1) {
@@ -209,6 +220,8 @@ export class LinkedList {
         const idx = this.#head;
         const value = this.dataBus.get(this.values, idx);
         const next = this.idxBus.get(this.idxNext, idx);
+
+        this.#updateCursors(idx, this.#cyclic && (next === this.#tail)? this.#head : next);
 
         if (idx === this.#tail) {
             this.#head = this.#tail = UNKNOWN;
@@ -277,6 +290,26 @@ export class LinkedList {
         return this.dataBus.get(this.values, this.#cursor);
     }
 
+    /**
+     * Retorna o valor que seria selecionado pela próxima chamada a `next()`,
+     * sem alterar a posição do cursor.
+     *
+     * `peek()` observa a próxima posição de navegação sem produzir qualquer
+     * efeito sobre `current`. Quando o cursor ainda não foi posicionado,
+     * `peek()` retorna o valor de `head`, pois essa é a posição que `next()`
+     * selecionaria em seguida.
+     *
+     * Em uma lista não cíclica, quando `current` está em `tail`, não existe
+     * próximo nó e `peek()` retorna `undefined`.
+     *
+     * Em uma lista cíclica, quando `current` está em `tail`, a próxima posição
+     * é `head` e `peek()` retorna o valor do primeiro nó.
+     *
+     * Quando a lista está vazia, retorna `undefined`.
+     *
+     * @returns {*} Valor do nó que seria selecionado pela próxima chamada a
+     *              `next()`, ou `undefined` quando não existe próxima posição.
+     */
     peek() {
         if (this.#head === UNKNOWN) return undefined;
 
@@ -307,20 +340,60 @@ export class LinkedList {
         this.#cursor = UNKNOWN;
     }
 
+    /**
+     * Cria um novo cursor independente para a lista.
+     *
+     * O novo cursor é criado em estado não posicionado. Seu `current` é
+     * inicialmente `undefined` e sua primeira chamada a `next()` o posicionará
+     * no `head`, seguindo as mesmas regras de navegação do cursor padrão.
+     *
+     * A criação de um cursor não altera o cursor atualmente selecionado, nem
+     * modifica os nós, seus valores ou os limites da lista.
+     *
+     * O identificador retornado é usado posteriormente por `setCursor()` para
+     * selecionar o cursor sobre o qual `current`, `next()`, `peek()`, `reset()`
+     * e as operações de mutação dependentes do cursor atuarão.
+     *
+     * @returns {number} Identificador do novo cursor.
+     */
     createCursor() {
         if (this.idxBus.occupied(this.cursorStack) === this.idxBus.length(this.cursorStack)) {
             this.idxBus.realloc(this.cursorStack);
         }
-
+        const cursor = this.idxBus.occupied(this.cursorStack);
+        this.idxBus.push(this.cursorStack, UNKNOWN);
+        return cursor;
     }
 
+    /**
+     * Seleciona o cursor que passará a ser utilizado pelas operações dependentes
+     * de navegação.
+     *
+     * A seleção altera apenas qual estado de cursor é considerado ativo. O
+     * posicionamento armazenado no cursor selecionado é preservado, permitindo
+     * alternar entre cursores sem perder seus respectivos `current`.
+     *
+     * O cursor padrão possui identificador `0` e existe desde a criação da
+     * lista.
+     *
+     * Quando o identificador informado não corresponde a um cursor existente,
+     * a operação não altera o cursor atualmente selecionado e retorna `false`.
+     *
+     * @param {number} cursor Identificador do cursor a selecionar.
+     * @returns {boolean} `true` quando o cursor foi selecionado; `false` quando
+     *                    o identificador não corresponde a um cursor existente.
+     */
     setCursor(cursor) {
+        this.idxBus.set(this.cursorStack, this.#cursorIdx, this.#cursor);
 
+        if (cursor >= this.idxBus.occupied(this.cursorStack)) return false;
+        
+        this.#cursorIdx = cursor;
+        this.#cursor = this.idxBus.get(this.cursorStack, cursor);
+
+        return true;
     }
 
-    deleteCursor(cursor) {
-
-    }
 
     /**
      * Retorna o valor do nó atualmente selecionado pelo cursor sem avançá-lo.
@@ -432,7 +505,7 @@ export default class LinkedListFactory {
      *                         construtor de `LinkedList`.
      * @returns {LinkedList} Nova instância de `LinkedList`.
      */
-    createLinkedList(size, cyclic = false) {
-        return new LinkedList(this.memory, size);
+    createLinkedList(cyclic = false) {
+        return new LinkedList(cyclic, null, null, null, this.memory);
     }
 }
