@@ -542,7 +542,7 @@ export class LinkedList {
     }
 }
 
-export default class LinkedListFactory {
+export class LinkedListFactory {
 
     /**
      * Cria uma fábrica que mantém uma instância compartilhada de Balloc.

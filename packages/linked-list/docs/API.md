@@ -4,6 +4,19 @@
 
 Lista encadeada implementada sobre a memória gerenciada por `Balloc`. A navegação é controlada por um cursor ativo. A lista pode operar em modo cíclico ou não cíclico.
 
+Balloc é um alocador de memória baseado em bump allocation e pode encontrado em mais detalhes em:
+📦 **[Balloc NPM Package](https://www.npmjs.com/package/balloc)** | 🔗 **[Repositório Balloc no GitHub](https://github.com/AugustoVasques75/balloc)**
+
+A API Balloc pode ser encontrada em:
+| Idioma | Link |
+|---|---|
+| Arabic | [./docs/API — balloc.ar.md](https://github.com/AugustoVasques75/balloc/blob/main/docs/API%20%E2%80%94%20balloc.ar.md) |
+| Chinese | [./docs/API — balloc.zh.md](https://github.com/AugustoVasques75/balloc/blob/main/docs/API%20%E2%80%94%20balloc.zh.md) |
+| Spanish | [./docs/API — balloc.es.md](https://github.com/AugustoVasques75/balloc/blob/main/docs/API%20%E2%80%94%20balloc.es.md) |
+| English | [./docs/API — balloc.en.md](https://github.com/AugustoVasques75/balloc/blob/main/docs/API%20%E2%80%94%20balloc.en.md) |
+| Japanese | [./docs/API — balloc.ja.md](https://github.com/AugustoVasques75/balloc/blob/main/docs/API%20%E2%80%94%20balloc.ja.md) |
+| Portuguese | [./docs/API — balloc.pt.md](https://github.com/AugustoVasques75/balloc/blob/main/docs/API%20%E2%80%94%20balloc.pt.md) |
+
 ### Construtor
 
 ```js
