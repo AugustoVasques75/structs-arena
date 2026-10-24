@@ -100,8 +100,8 @@ export class LinkedList {
         const length = this.idxBus.occupied(this.cursorStack);
         for (let i = 0; i < length; i++) {
             const value = this.idxBus.get(this.cursorStack, i);
-            if (value == DISABLED) continue;
-            if (value === idx) this.idxBus.get(this.cursorStack, i, newIdx);
+            if (value === DISABLED) continue;
+            if (value === idx) this.idxBus.set(this.cursorStack, i, newIdx);
         }
     }
 
@@ -360,30 +360,38 @@ export class LinkedList {
      * @returns {number} Identificador do novo cursor.
      */
     createCursor() {
-        let cursor = this.idxBus.occupied(this.cursorStack);
-        if (cursor === this.idxBus.length(this.cursorStack)) {
-            this.idxBus.realloc(this.cursorStack);
-        }
-
         if (this.idxBus.occupied(this.cursorFreeStack) > 0) {
-            cursor = this.idxBus.pop(this.cursorFreeStack);
+            const cursor = this.idxBus.pop(this.cursorFreeStack);
             this.idxBus.set(this.cursorStack, cursor, UNKNOWN);
-        } else {
-            cursor = this.idxBus.occupied(this.cursorStack);
-            this.idxBus.push(this.cursorStack, UNKNOWN);
-        }        
+            return cursor;
+        } else 
+
+        const cursor = this.idxBus.occupied(this.cursorStack);
+        if (cursor === this.idxBus.length(this.cursorStack)) this.idxBus.realloc(this.cursorStack);
+        this.idxBus.push(this.cursorStack, UNKNOWN);
         return cursor;
     }
 
     deleteCursor(cursor) {
         const length = this.idxBus.occupied(this.cursorStack);
-        if (cursor === 0 || cursor >= length || this.idxBus.has(this.cursorFreeStack, cursor)) return false;
+        if (!Number.isInteger(cursor) || cursor <= 0 || cursor >= length || this.idxBus.has(this.cursorFreeStack, cursor)) return false;
+
         this.idxBus.set(this.cursorStack, cursor, DISABLED);
-        if (cursor == length - 1)  {
+
+        if (this.#cursorIdx === cursor) {
+            this.#cursorIdx = 0;
+            this.#cursor = this.idxBus.get(this.cursorStack, 0);
+        }
+
+        if (cursor === length - 1) {
             this.idxBus.pop(this.cursorStack);
         } else {
+            if (this.idxBus.occupied(this.cursorFreeStack) === this.idxBus.length(this.cursorFreeStack)) {
+                this.idxBus.realloc(this.cursorFreeStack);
+            }
             this.idxBus.push(this.cursorFreeStack, cursor);
         }
+
         return true;
     }
 
@@ -406,10 +414,10 @@ export class LinkedList {
      *                    o identificador não corresponde a um cursor existente.
      */
     setCursor(cursor) {
-        this.idxBus.set(this.cursorStack, this.#cursorIdx, this.#cursor);
+        const length = this.idxBus.occupied(this.cursorStack);
+        if (!Number.isInteger(cursor) || cursor < 0 || cursor >= length) return false;
 
-        if (cursor >= this.idxBus.occupied(this.cursorStack)) return false;
-        
+        this.idxBus.set(this.cursorStack, this.#cursorIdx, this.#cursor);
         this.#cursorIdx = cursor;
         this.#cursor = this.idxBus.get(this.cursorStack, cursor);
 
