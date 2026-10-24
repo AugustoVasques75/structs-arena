@@ -390,24 +390,24 @@ export class LinkedList {
         return cursor;
     }
 
-   /**
-     * Remove um cursor independente da lista.
-     *
-     * O cursor padrão, identificado por `0`, não pode ser removido. Quando o
-     * identificador não corresponde a um cursor válido ou o cursor já foi
-     * removido, a operação não produz qualquer alteração e retorna `false`.
-     *
-     * Quando o cursor removido é o cursor atualmente selecionado, o cursor
-     * padrão passa a ser automaticamente o cursor ativo. O estado de navegação
-     * mantido pelo cursor padrão é preservado.
-     *
-     * A remoção de um cursor não altera a posição, o estado ou a validade dos
-     * demais cursores.
-     *
-     * @param {number} cursor Identificador do cursor a remover.
-     * @returns {boolean} `true` quando o cursor foi removido; `false` quando
-     *                    o identificador não corresponde a um cursor removível.
-     */
+    /**
+      * Remove um cursor independente da lista.
+      *
+      * O cursor padrão, identificado por `0`, não pode ser removido. Quando o
+      * identificador não corresponde a um cursor válido ou o cursor já foi
+      * removido, a operação não produz qualquer alteração e retorna `false`.
+      *
+      * Quando o cursor removido é o cursor atualmente selecionado, o cursor
+      * padrão passa a ser automaticamente o cursor ativo. O estado de navegação
+      * mantido pelo cursor padrão é preservado.
+      *
+      * A remoção de um cursor não altera a posição, o estado ou a validade dos
+      * demais cursores.
+      *
+      * @param {number} cursor Identificador do cursor a remover.
+      * @returns {boolean} `true` quando o cursor foi removido; `false` quando
+      *                    o identificador não corresponde a um cursor removível.
+      */
     deleteCursor(cursor) {
         const length = this.idxBus.occupied(this.cursorStack);
         if (!Number.isInteger(cursor) || cursor <= 0 || cursor >= length) return false;
@@ -559,20 +559,11 @@ export default class LinkedListFactory {
     }
 
     /**
-     * Cria uma instância de `LinkedList`.
+     * Cria uma instância de `LinkedList` utilizando a memória compartilhada
+     * mantida pela fábrica.
      *
-     * Os argumentos são encaminhados à posição correspondente do construtor
-     * de `LinkedList`. A implementação atual passa `this.memory` como primeiro
-     * argumento e `size` como segundo argumento.
-     *
-     * Consequentemente, esses argumentos são interpretados pelo construtor
-     * de `LinkedList` como `cyclic` e `memSize`, respectivamente.
-     *
-     * @param {number} size Valor encaminhado como segundo argumento ao
-     *                      construtor de `LinkedList`.
-     * @param {boolean} cyclic Parâmetro declarado pela API da fábrica.
-     *                         A implementação atual não o encaminha ao
-     *                         construtor de `LinkedList`.
+     * @param {boolean} cyclic Define se a navegação deve ser cíclica.
+     *                         Padrão: `false`.
      * @returns {LinkedList} Nova instância de `LinkedList`.
      */
     createLinkedList(cyclic = false) {
