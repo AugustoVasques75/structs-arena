@@ -1,6 +1,7 @@
 import Balloc from "balloc";
 
 const UNKNOWN = 0xFFFFFFFF >>> 0;
+const DISABLED = 0xFFFFFFFE >>> 0;
 
 export class LinkedList {
     #cyclic = false;
@@ -47,6 +48,7 @@ export class LinkedList {
         this.idxNext = this.idxBus.alloc();
         this.freeStack = this.idxBus.alloc();
         this.cursorStack = this.idxBus.alloc();
+        this.cursorFreeStack = this.idxBus.alloc();
         this.idxBus.push(this.cursorStack, UNKNOWN);
     }
 
@@ -94,12 +96,13 @@ export class LinkedList {
         return idx;
     }
 
-    #updateCursors(idx, newIdx){
-        const cursors = this.idxBus.pick(this.cursorStack);
-        for (let i = 0; i < cursors.length; i++) {
-            if (cursors[i] === idx) cursors[i] = newIdx;
+    #updateCursors(idx, newIdx) {
+        const length = this.idxBus.occupied(this.cursorStack);
+        for (let i = 0; i < length; i++) {
+            const value = this.idxBus.get(this.cursorStack, i);
+            if (value == DISABLED) continue;
+            if (value === idx) this.idxBus.get(this.cursorStack, i, newIdx);
         }
-        this.idxBus.put(this.cursorStack, cursors);
     }
 
     /**
@@ -363,6 +366,13 @@ export class LinkedList {
         const cursor = this.idxBus.occupied(this.cursorStack);
         this.idxBus.push(this.cursorStack, UNKNOWN);
         return cursor;
+    }
+
+    deleteCursor(cursor) {
+        if (cursor === 0 || cursor >= this.idxBus.occupied(this.cursorStack) || this.idxBus.has(this.cursorFreeStack, cursor)) return false;
+        this.idxBus.set(this.cursorStack, cursor, DISABLED);
+
+        return true;
     }
 
     /**
