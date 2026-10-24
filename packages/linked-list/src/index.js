@@ -360,18 +360,30 @@ export class LinkedList {
      * @returns {number} Identificador do novo cursor.
      */
     createCursor() {
-        if (this.idxBus.occupied(this.cursorStack) === this.idxBus.length(this.cursorStack)) {
+        let cursor = this.idxBus.occupied(this.cursorStack);
+        if (cursor === this.idxBus.length(this.cursorStack)) {
             this.idxBus.realloc(this.cursorStack);
         }
-        const cursor = this.idxBus.occupied(this.cursorStack);
-        this.idxBus.push(this.cursorStack, UNKNOWN);
+
+        if (this.idxBus.occupied(this.cursorFreeStack) > 0) {
+            cursor = this.idxBus.pop(this.cursorFreeStack);
+            this.idxBus.set(this.cursorStack, cursor, UNKNOWN);
+        } else {
+            cursor = this.idxBus.occupied(this.cursorStack);
+            this.idxBus.push(this.cursorStack, UNKNOWN);
+        }        
         return cursor;
     }
 
     deleteCursor(cursor) {
-        if (cursor === 0 || cursor >= this.idxBus.occupied(this.cursorStack) || this.idxBus.has(this.cursorFreeStack, cursor)) return false;
+        const length = this.idxBus.occupied(this.cursorStack);
+        if (cursor === 0 || cursor >= length || this.idxBus.has(this.cursorFreeStack, cursor)) return false;
         this.idxBus.set(this.cursorStack, cursor, DISABLED);
-
+        if (cursor == length - 1)  {
+            this.idxBus.pop(this.cursorStack);
+        } else {
+            this.idxBus.push(this.cursorFreeStack, cursor);
+        }
         return true;
     }
 
