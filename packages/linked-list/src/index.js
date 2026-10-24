@@ -96,12 +96,30 @@ export class LinkedList {
         return idx;
     }
 
+    /**
+     * Atualiza a posição dos cursores que estão selecionando um determinado nó.
+     *
+     * Todos os cursores que atualmente selecionam o nó identificado por `idx`
+     * passam a selecionar o nó identificado por `newIdx`.
+     *
+     * A operação não altera cursores que estejam selecionando outros nós e não
+     * modifica a seleção, a posição ou o estado dos demais cursores.
+     *
+     * `newIdx` pode representar uma posição válida ou `UNKNOWN`, permitindo que
+     * a posição de um cursor seja invalidada quando não houver uma posição
+     * subsequente válida.
+     *
+     * @param {number} idx Identificador do nó cuja posição deve ser atualizada.
+     * @param {number} newIdx Identificador do novo nó selecionado pelos cursores
+     *                         que atualmente selecionam `idx`.
+     * @returns {void}
+     */
     #updateCursors(idx, newIdx) {
         const length = this.idxBus.occupied(this.cursorStack);
         for (let i = 0; i < length; i++) {
-            const value = this.idxBus.get(this.cursorStack, i);
-            if (value === DISABLED) continue;
-            if (value === idx) this.idxBus.set(this.cursorStack, i, newIdx);
+            const cursor = this.idxBus.get(this.cursorStack, i);
+            if (cursor === DISABLED) continue;
+            if (cursor === idx) this.idxBus.set(this.cursorStack, i, newIdx);
         }
     }
 
@@ -181,7 +199,7 @@ export class LinkedList {
         const value = this.dataBus.get(this.values, idx);
         const next = this.idxBus.get(this.idxNext, idx);
 
-        this.#updateCursors(idx, this.#cyclic && (next === this.#tail)? this.#head : next);
+        this.#updateCursors(idx, this.#cyclic && (next === this.#tail) ? this.#head : next);
 
         this.idxBus.set(this.idxNext, this.#cursor, next);
 
@@ -224,7 +242,7 @@ export class LinkedList {
         const value = this.dataBus.get(this.values, idx);
         const next = this.idxBus.get(this.idxNext, idx);
 
-        this.#updateCursors(idx, this.#cyclic && (next === this.#tail)? this.#head : next);
+        this.#updateCursors(idx, this.#cyclic && (next === this.#tail) ? this.#head : next);
 
         if (idx === this.#tail) {
             this.#head = this.#tail = UNKNOWN;
@@ -327,7 +345,7 @@ export class LinkedList {
         const idx = this.idxBus.get(this.idxNext, this.#cursor);
         return this.dataBus.get(this.values, idx);
     }
-    
+
     /**
      * Desseleciona o nó atualmente selecionado pelo cursor.
      *
@@ -364,7 +382,7 @@ export class LinkedList {
             const cursor = this.idxBus.pop(this.cursorFreeStack);
             this.idxBus.set(this.cursorStack, cursor, UNKNOWN);
             return cursor;
-        } else 
+        }
 
         const cursor = this.idxBus.occupied(this.cursorStack);
         if (cursor === this.idxBus.length(this.cursorStack)) this.idxBus.realloc(this.cursorStack);
@@ -372,9 +390,28 @@ export class LinkedList {
         return cursor;
     }
 
+   /**
+     * Remove um cursor independente da lista.
+     *
+     * O cursor padrão, identificado por `0`, não pode ser removido. Quando o
+     * identificador não corresponde a um cursor válido ou o cursor já foi
+     * removido, a operação não produz qualquer alteração e retorna `false`.
+     *
+     * Quando o cursor removido é o cursor atualmente selecionado, o cursor
+     * padrão passa a ser automaticamente o cursor ativo. O estado de navegação
+     * mantido pelo cursor padrão é preservado.
+     *
+     * A remoção de um cursor não altera a posição, o estado ou a validade dos
+     * demais cursores.
+     *
+     * @param {number} cursor Identificador do cursor a remover.
+     * @returns {boolean} `true` quando o cursor foi removido; `false` quando
+     *                    o identificador não corresponde a um cursor removível.
+     */
     deleteCursor(cursor) {
         const length = this.idxBus.occupied(this.cursorStack);
-        if (!Number.isInteger(cursor) || cursor <= 0 || cursor >= length || this.idxBus.has(this.cursorFreeStack, cursor)) return false;
+        if (!Number.isInteger(cursor) || cursor <= 0 || cursor >= length) return false;
+        if (this.idxBus.get(this.cursorStack, cursor) === DISABLED) return false;
 
         this.idxBus.set(this.cursorStack, cursor, DISABLED);
 
@@ -417,9 +454,12 @@ export class LinkedList {
         const length = this.idxBus.occupied(this.cursorStack);
         if (!Number.isInteger(cursor) || cursor < 0 || cursor >= length) return false;
 
+        const state = this.idxBus.get(this.cursorStack, cursor);
+        if (state === DISABLED) return false;
+
         this.idxBus.set(this.cursorStack, this.#cursorIdx, this.#cursor);
         this.#cursorIdx = cursor;
-        this.#cursor = this.idxBus.get(this.cursorStack, cursor);
+        this.#cursor = state;
 
         return true;
     }
