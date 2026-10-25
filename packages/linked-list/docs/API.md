@@ -235,9 +235,7 @@ O pacote contém:
 - Pilha de índices livres.
 - Quando `options.cursors` é verdadeiro, dados dos cursores, da pilha de cursores e da pilha de identificadores livres.
 
-Quando a opção de cursores está desativada, o índice do cursor ativo é serializado como `0`, e as pilhas de cursores são omitidas do pacote.
-
-A serialização utiliza `encode` do pacote `cbor-x`.
+Quando a opção de cursores está desativada, o índice do cursor ativo é serializado como `0`, e as pilhas de cursores são omitidas do pacote. q
 
 **Retorno:** `Uint8Array` — pacote binário que pode ser utilizado por `LinkedList.load()`.
 

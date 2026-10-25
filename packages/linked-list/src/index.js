@@ -74,12 +74,12 @@ export class LinkedList {
             this.freeStack = this.idxBus.load(pack.indexes.freeStack);
             this.cursorStack = cursors ? this.idxBus.load(pack.indexes.cursorStack) : this.idxBus.alloc();
             this.cursorFreeStack = cursors ? this.idxBus.load(pack.indexes.cursorFreeStack) : this.idxBus.alloc();
-            if (!cursors) this.idxBus.push(this.cursorStack, UNKNOWN);            
+            if (!cursors) this.idxBus.push(this.cursorStack, UNKNOWN);
             return;
         } else {
             this.dataBus = arg5 ??= new Balloc(arg2 ??= 128, arg3 ??= "32u", arg4 ??= 64);;
             this.idxBus = new Balloc(arg5.size, "32u", arg5.headerSize);
-            this.#cyclic = arg1??false;
+            this.#cyclic = arg1 ?? false;
             this.values = this.dataBus.alloc();
             this.idxNext = this.idxBus.alloc();
             this.freeStack = this.idxBus.alloc();
@@ -230,25 +230,37 @@ export class LinkedList {
      *              está selecionado ou quando `current` está no `tail`.
      */
     delete() {
-        if (this.#cursor === UNKNOWN || this.#cursor === this.#tail) return undefined;
+        if (this.#cursor === UNKNOWN || this.#cursor === this.#tail) {
+            return undefined;
+        }
 
         const idx = this.idxBus.get(this.idxNext, this.#cursor);
         const value = this.dataBus.get(this.values, idx);
         const next = this.idxBus.get(this.idxNext, idx);
 
-        this.#updateCursors(idx, this.#cyclic && (next === this.#tail) ? this.#head : next);
+        this.#updateCursors(
+            idx,
+            this.#cyclic && next === this.#tail ? this.#head : next
+        );
 
         this.idxBus.set(this.idxNext, this.#cursor, next);
+
+        // Atualiza a cauda independentemente de como o nó será liberado.
+        if (this.#tail === idx) {
+            this.#tail = this.#cursor;
+        }
 
         if (idx === this.idxBus.occupied(this.idxNext) - 1) {
             this.dataBus.pop(this.values);
             this.idxBus.pop(this.idxNext);
-
-            if (this.#tail === idx) this.#tail = this.#cursor;
         } else {
-            if (this.idxBus.occupied(this.freeStack) === this.idxBus.length(this.freeStack)) {
+            if (
+                this.idxBus.occupied(this.freeStack) ===
+                this.idxBus.length(this.freeStack)
+            ) {
                 this.idxBus.realloc(this.freeStack);
             }
+
             this.idxBus.push(this.freeStack, idx);
         }
 
@@ -273,29 +285,40 @@ export class LinkedList {
      *              a lista está vazia.
      */
     deleteFirst() {
-        if (this.#head === UNKNOWN) return undefined;
+        if (this.#head === UNKNOWN) {
+            return undefined;
+        }
 
         const idx = this.#head;
         const value = this.dataBus.get(this.values, idx);
         const next = this.idxBus.get(this.idxNext, idx);
 
-        this.#updateCursors(idx, this.#cyclic && (next === this.#tail) ? this.#head : next);
+        // Os cursores que apontavam para o nó removido passam para o sucessor.
+        this.#updateCursors(idx, next);
 
         if (idx === this.#tail) {
-            this.#head = this.#tail = UNKNOWN;
+            this.#head = UNKNOWN;
+            this.#tail = UNKNOWN;
             this.#cursor = UNKNOWN;
         } else {
             this.#head = next;
-            if (this.#cursor === idx) this.#cursor = UNKNOWN;
+
+            if (this.#cursor === idx) {
+                this.#cursor = UNKNOWN;
+            }
         }
 
         if (idx === this.idxBus.occupied(this.idxNext) - 1) {
             this.dataBus.pop(this.values);
             this.idxBus.pop(this.idxNext);
         } else {
-            if (this.idxBus.occupied(this.freeStack) === this.idxBus.length(this.freeStack)) {
+            if (
+                this.idxBus.occupied(this.freeStack) ===
+                this.idxBus.length(this.freeStack)
+            ) {
                 this.idxBus.realloc(this.freeStack);
             }
+
             this.idxBus.push(this.freeStack, idx);
         }
 

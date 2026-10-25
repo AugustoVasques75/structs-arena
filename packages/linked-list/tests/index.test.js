@@ -898,13 +898,1250 @@ describe("LinkedListFactory", () => {
 
         });
     });
- 
-    describe("LinkedList serialização", () => {
-        test("dump() retorna um payload serializado tal que load() possa restaurar", () => {
-            const list = new LinkedList();
-            const restored = LinkedList.load(list.dump());
+
+    describe("LinkedList", () => {
+        describe("constructor e getters", () => {
+            test("inicia vazia", () => {
+                const list = new LinkedList();
+
+                expect(list.length).toBe(0);
+                expect(list.head).toBeUndefined();
+                expect(list.tail).toBeUndefined();
+                expect(list.current).toBeUndefined();
+                expect(list.isCyclic).toBe(false);
+            });
+
+            test("configura a ciclicidade inicial", () => {
+                expect(new LinkedList(true).isCyclic).toBe(true);
+                expect(new LinkedList(false).isCyclic).toBe(false);
+            });
+
+            test("head, tail e length refletem inserções", () => {
+                const list = new LinkedList();
+
+                list.insert(10);
+                expect(list.head).toBe(10);
+                expect(list.tail).toBe(10);
+                expect(list.length).toBe(1);
+
+                list.insert(20);
+                list.insert(30);
+
+                expect(list.head).toBe(10);
+                expect(list.tail).toBe(30);
+                expect(list.length).toBe(3);
+            });
+        });
+
+        describe("insert e insertFirst", () => {
+            test("insert retorna o valor e acrescenta ao final", () => {
+                const list = new LinkedList();
+
+                expect(list.insert(10)).toBe(10);
+                expect(list.insert(20)).toBe(20);
+                expect(list.insert(30)).toBe(30);
+
+                expect(list.head).toBe(10);
+                expect(list.tail).toBe(30);
+                expect(list.length).toBe(3);
+            });
+
+            test("insertFirst retorna o valor e acrescenta no início", () => {
+                const list = new LinkedList();
+
+                list.insert(20);
+                list.insert(30);
+
+                expect(list.insertFirst(10)).toBe(10);
+                expect(list.head).toBe(10);
+                expect(list.tail).toBe(30);
+                expect(list.length).toBe(3);
+
+                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(20);
+                expect(list.next()).toBe(30);
+            });
+
+            test("inserções não reposicionam um cursor já posicionado", () => {
+                const list = new LinkedList();
+
+                list.insert(10);
+                list.insert(20);
+                list.next();
+
+                expect(list.current).toBe(10);
+
+                list.insert(30);
+                expect(list.current).toBe(10);
+
+                list.insertFirst(5);
+                expect(list.current).toBe(10);
+            });
+        });
+
+        describe("next, peek e reset", () => {
+            test("next percorre a lista não cíclica", () => {
+                const list = new LinkedList();
+
+                list.insert(10);
+                list.insert(20);
+                list.insert(30);
+
+                expect(list.next()).toBe(10);
+                expect(list.current).toBe(10);
+                expect(list.next()).toBe(20);
+                expect(list.current).toBe(20);
+                expect(list.next()).toBe(30);
+                expect(list.current).toBe(30);
+                expect(list.next()).toBeUndefined();
+                expect(list.current).toBe(30);
+            });
+
+            test("next em lista vazia retorna undefined", () => {
+                const list = new LinkedList();
+
+                expect(list.next()).toBeUndefined();
+                expect(list.current).toBeUndefined();
+            });
+
+            test("peek consulta o próximo valor sem mover o cursor", () => {
+                const list = new LinkedList();
+
+                list.insert(10);
+                list.insert(20);
+
+                expect(list.peek()).toBe(10);
+                expect(list.current).toBeUndefined();
+
+                expect(list.next()).toBe(10);
+                expect(list.peek()).toBe(20);
+                expect(list.current).toBe(10);
+            });
+
+            test("peek no final de lista não cíclica retorna undefined", () => {
+                const list = new LinkedList();
+
+                list.insert(10);
+                list.next();
+
+                expect(list.peek()).toBeUndefined();
+                expect(list.current).toBe(10);
+            });
+
+            test("reset invalida o cursor sem remover elementos", () => {
+                const list = new LinkedList();
+
+                list.insert(10);
+                list.insert(20);
+                list.next();
+
+                list.reset();
+
+                expect(list.current).toBeUndefined();
+                expect(list.length).toBe(2);
+                expect(list.next()).toBe(10);
+            });
+
+            test("lista cíclica retorna ao head após o tail", () => {
+                const list = new LinkedList(true);
+
+                list.insert(10);
+                list.insert(20);
+
+                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(20);
+                expect(list.next()).toBe(10);
+                expect(list.current).toBe(10);
+            });
+
+            test("peek no tail de lista cíclica retorna o head", () => {
+                const list = new LinkedList(true);
+
+                list.insert(10);
+                list.insert(20);
+
+                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(20);
+
+                expect(list.peek()).toBe(10);
+                expect(list.current).toBe(20);
+            });
+
+            test("lista cíclica com um elemento permanece nesse elemento", () => {
+                const list = new LinkedList(true);
+                list.insert(42);
+
+                expect(list.next()).toBe(42);
+                expect(list.next()).toBe(42);
+                expect(list.peek()).toBe(42);
+                expect(list.length).toBe(1);
+            });
+        });
+
+        describe("delete", () => {
+            test("remove o elemento imediatamente após o cursor", () => {
+                const list = new LinkedList();
+
+                list.insert(10);
+                list.insert(20);
+                list.insert(30);
+
+                expect(list.next()).toBe(10);
+                expect(list.delete()).toBe(20);
+
+                expect(list.current).toBe(10);
+                expect(list.length).toBe(2);
+                expect(list.next()).toBe(30);
+                expect(list.next()).toBeUndefined();
+            });
+
+            test("retorna undefined quando o cursor não está posicionado", () => {
+                const list = new LinkedList();
+
+                list.insert(10);
+                list.insert(20);
+
+                expect(list.delete()).toBeUndefined();
+                expect(list.length).toBe(2);
+            });
+
+            test("retorna undefined quando o cursor está no tail", () => {
+                const list = new LinkedList();
+
+                list.insert(10);
+                list.insert(20);
+
+                list.next();
+                list.next();
+
+                expect(list.delete()).toBeUndefined();
+                expect(list.current).toBe(20);
+                expect(list.length).toBe(2);
+            });
+
+            test("remove o tail quando ele é o sucessor do cursor", () => {
+                const list = new LinkedList();
+
+                list.insert(10);
+                list.insert(20);
+                list.next();
+
+                expect(list.delete()).toBe(20);
+                expect(list.head).toBe(10);
+                expect(list.tail).toBe(10);
+                expect(list.length).toBe(1);
+                expect(list.current).toBe(10);
+            });
+
+            test("remove o único sucessor restante", () => {
+                const list = new LinkedList();
+
+                list.insert(10);
+                list.insert(20);
+                list.next();
+
+                expect(list.delete()).toBe(20);
+                expect(list.length).toBe(1);
+                expect(list.head).toBe(10);
+                expect(list.tail).toBe(10);
+            });
+        });
+
+        describe("deleteFirst", () => {
+            test("remove e retorna o head", () => {
+                const list = new LinkedList();
+
+                list.insert(10);
+                list.insert(20);
+                list.insert(30);
+
+                expect(list.deleteFirst()).toBe(10);
+                expect(list.head).toBe(20);
+                expect(list.tail).toBe(30);
+                expect(list.length).toBe(2);
+
+                expect(list.next()).toBe(20);
+                expect(list.next()).toBe(30);
+            });
+
+            test("retorna undefined quando a lista está vazia", () => {
+                const list = new LinkedList();
+
+                expect(list.deleteFirst()).toBeUndefined();
+                expect(list.length).toBe(0);
+            });
+
+            test("remove o único elemento e limpa head e tail", () => {
+                const list = new LinkedList();
+                list.insert(10);
+
+                expect(list.deleteFirst()).toBe(10);
+                expect(list.length).toBe(0);
+                expect(list.head).toBeUndefined();
+                expect(list.tail).toBeUndefined();
+                expect(list.current).toBeUndefined();
+            });
+
+            test("invalida o cursor ativo se ele apontava para o head removido", () => {
+                const list = new LinkedList();
+
+                list.insert(10);
+                list.insert(20);
+                list.next();
+
+                expect(list.deleteFirst()).toBe(10);
+                expect(list.current).toBeUndefined();
+                expect(list.next()).toBe(20);
+            });
+        });
+
+        describe("clear", () => {
+            test("limpa a lista e reinicializa o estado observável", () => {
+                const list = new LinkedList();
+
+                list.insert(10);
+                list.insert(20);
+                list.next();
+                list.clear();
+
+                expect(list.length).toBe(0);
+                expect(list.head).toBeUndefined();
+                expect(list.tail).toBeUndefined();
+                expect(list.current).toBeUndefined();
+                expect(list.next()).toBeUndefined();
+            });
+
+            test("altera a ciclicidade quando recebe argumento", () => {
+                const list = new LinkedList(false);
+                list.insert(10);
+
+                list.clear(true);
+
+                expect(list.isCyclic).toBe(true);
+                expect(list.length).toBe(0);
+
+                list.insert(10);
+                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(10);
+            });
+
+            test("sem argumento preserva a ciclicidade atual", () => {
+                const list = new LinkedList(true);
+
+                list.insert(10);
+                list.clear();
+
+                expect(list.isCyclic).toBe(true);
+                expect(list.length).toBe(0);
+            });
+        });
+
+        describe("cursores", () => {
+            test("createCursor cria cursor independente inicialmente não posicionado", () => {
+                const list = new LinkedList();
+
+                list.insert(10);
+                list.insert(20);
+                list.next();
+
+                const cursor = list.createCursor();
+
+                expect(cursor).toBeGreaterThan(0);
+                expect(list.current).toBe(10);
+
+                expect(list.setCursor(cursor)).toBe(true);
+                expect(list.current).toBeUndefined();
+                expect(list.next()).toBe(10);
+            });
+
+            test("setCursor restaura a posição previamente salva", () => {
+                const list = new LinkedList();
+
+                list.insert(10);
+                list.insert(20);
+                list.insert(30);
+
+                const cursor = list.createCursor();
+
+                list.next();
+                list.next();
+
+                expect(list.setCursor(cursor)).toBe(true);
+                expect(list.next()).toBe(10);
+
+                expect(list.setCursor(0)).toBe(true);
+                expect(list.current).toBe(20);
+            });
+
+            test("setCursor rejeita identificadores inválidos", () => {
+                const list = new LinkedList();
+
+                expect(list.setCursor(-1)).toBe(false);
+                expect(list.setCursor(1.5)).toBe(false);
+                expect(list.setCursor(999)).toBe(false);
+                expect(list.setCursor("1")).toBe(false);
+            });
+
+            test("deleteCursor não permite excluir o cursor padrão", () => {
+                const list = new LinkedList();
+
+                expect(list.deleteCursor(0)).toBe(false);
+                expect(list.setCursor(0)).toBe(true);
+            });
+
+            test("deleteCursor remove cursor válido e rejeita repetição", () => {
+                const list = new LinkedList();
+                const cursor = list.createCursor();
+
+                expect(list.deleteCursor(cursor)).toBe(true);
+                expect(list.deleteCursor(cursor)).toBe(false);
+                expect(list.setCursor(cursor)).toBe(false);
+            });
+
+            test("excluir cursor ativo seleciona o cursor padrão", () => {
+                const list = new LinkedList();
+
+                list.insert(10);
+                list.insert(20);
+
+                const cursor = list.createCursor();
+                list.setCursor(cursor);
+                list.next();
+
+                expect(list.current).toBe(10);
+                expect(list.deleteCursor(cursor)).toBe(true);
+
+                expect(list.current).toBeUndefined();
+                expect(list.next()).toBe(10);
+            });
+
+            test("cloneCursor copia a posição do cursor de origem", () => {
+                const list = new LinkedList();
+
+                list.insert(10);
+                list.insert(20);
+                list.insert(30);
+
+                list.next();
+                list.next();
+
+                const clone = list.cloneCursor(0);
+
+                expect(clone).toBeGreaterThan(0);
+                expect(list.current).toBe(20);
+
+                expect(list.setCursor(clone)).toBe(true);
+                expect(list.current).toBe(20);
+                expect(list.next()).toBe(30);
+            });
+
+            test("cloneCursor copia estado não posicionado", () => {
+                const list = new LinkedList();
+                list.insert(10);
+
+                const clone = list.cloneCursor(0);
+
+                expect(list.setCursor(clone)).toBe(true);
+                expect(list.current).toBeUndefined();
+                expect(list.next()).toBe(10);
+            });
+
+            test("cloneCursor retorna undefined para cursor inexistente", () => {
+                const list = new LinkedList();
+
+                expect(list.cloneCursor(999)).toBeUndefined();
+            });
+
+            test("IDs de cursores removidos podem ser reutilizados", () => {
+                const list = new LinkedList();
+                const first = list.createCursor();
+
+                expect(list.deleteCursor(first)).toBe(true);
+
+                const second = list.createCursor();
+                expect(second).toBe(first);
+            });
+
+            test("reset afeta somente o cursor ativo", () => {
+                const list = new LinkedList();
+
+                list.insert(10);
+                list.insert(20);
+
+                list.next();
+
+                const other = list.createCursor();
+                list.setCursor(other);
+                list.next();
+
+                list.reset();
+
+                expect(list.current).toBeUndefined();
+
+                list.setCursor(0);
+                expect(list.current).toBe(10);
+            });
+        });
+
+        describe("dump e load", () => {
+            test("dump retorna Uint8Array", () => {
+                const list = new LinkedList();
+                list.insert(10);
+
+                expect(list.dump()).toBeInstanceOf(Uint8Array);
+            });
+
+            test("dump e load preservam conteúdo e ciclicidade", () => {
+                const list = new LinkedList(true);
+
+                list.insert(10);
+                list.insert(20);
+                list.insert(30);
+
+                const restored = LinkedList.load(list.dump());
+
+                expect(restored).toBeInstanceOf(LinkedList);
+                expect(restored.isCyclic).toBe(true);
+                expect(restored.length).toBe(3);
+                expect(restored.head).toBe(10);
+                expect(restored.tail).toBe(30);
+
+                expect(restored.next()).toBe(10);
+                expect(restored.next()).toBe(20);
+                expect(restored.next()).toBe(30);
+                expect(restored.next()).toBe(10);
+            });
+
+            test("dump e load preservam posição quando cursors está habilitado", () => {
+                const list = new LinkedList();
+
+                list.insert(10);
+                list.insert(20);
+                list.insert(30);
+
+                list.next();
+                list.next();
+
+                const restored = LinkedList.load(
+                    list.dump({ cursors: true }),
+                    { cursors: true }
+                );
+
+                expect(restored.current).toBe(20);
+                expect(restored.next()).toBe(30);
+            });
+
+            test("sem dados de cursores, load começa com cursor padrão não posicionado", () => {
+                const list = new LinkedList();
+
+                list.insert(10);
+                list.insert(20);
+                list.next();
+
+                const restored = LinkedList.load(list.dump(), { cursors: false });
+
+                expect(restored.current).toBeUndefined();
+                expect(restored.next()).toBe(10);
+            });
+
+            test("load aceita Buffer", () => {
+                const list = new LinkedList();
+
+                list.insert(10);
+                list.insert(20);
+
+                const restored = LinkedList.load(Buffer.from(list.dump()));
+
+                expect(restored.length).toBe(2);
+                expect(restored.next()).toBe(10);
+                expect(restored.next()).toBe(20);
+            });
+
+            test("load rejeita pacote inválido", () => {
+                expect(() => LinkedList.load(new Uint8Array())).toThrow(Error);
+                expect(() => LinkedList.load(new Uint8Array([1, 2, 3]))).toThrow(Error);
+            });
+
+            test("serialização preserva conteúdo após remoções", () => {
+                const list = new LinkedList();
+
+                list.insert(10);
+                list.insert(20);
+                list.insert(30);
+
+                list.next();
+                expect(list.delete()).toBe(20);
+                list.insert(40);
+
+                const restored = LinkedList.load(list.dump());
+
+                expect(restored.length).toBe(3);
+                expect(restored.next()).toBe(10);
+                expect(restored.next()).toBe(30);
+                expect(restored.next()).toBe(40);
+            });
+
+            test("serialização preserva lista vazia", () => {
+                const restored = LinkedList.load(new LinkedList().dump());
+
+                expect(restored.length).toBe(0);
+                expect(restored.head).toBeUndefined();
+                expect(restored.tail).toBeUndefined();
+                expect(restored.next()).toBeUndefined();
+            });
+        });
+    });
+
+    describe("LinkedListFactory", () => {
+        test("expõe a instância de memória compartilhada", () => {
+            const factory = new LinkedListFactory();
+
+            expect(factory.memory).toBeDefined();
+        });
+
+        test("createLinkedList cria uma lista vazia", () => {
+            const factory = new LinkedListFactory();
+            const list = factory.createLinkedList();
+
+            expect(list).toBeInstanceOf(LinkedList);
+            expect(list.length).toBe(0);
+            expect(list.head).toBeUndefined();
+            expect(list.tail).toBeUndefined();
+            expect(list.isCyclic).toBe(false);
+        });
+
+        test("createLinkedList respeita o modo cíclico", () => {
+            const factory = new LinkedListFactory();
+
+            expect(factory.createLinkedList(true).isCyclic).toBe(true);
+            expect(factory.createLinkedList(false).isCyclic).toBe(false);
+        });
+
+        test("listas da mesma fábrica mantêm conteúdos lógicos independentes", () => {
+            const factory = new LinkedListFactory();
+
+            const first = factory.createLinkedList();
+            const second = factory.createLinkedList();
+
+            first.insert(10);
+            first.insert(20);
+            second.insert(90);
+
+            expect(first.length).toBe(2);
+            expect(second.length).toBe(1);
+
+            expect(first.next()).toBe(10);
+            expect(first.next()).toBe(20);
+            expect(second.next()).toBe(90);
+        });
+
+        test("loadLinkedList restaura conteúdo e ciclicidade", () => {
+            const factory = new LinkedListFactory();
+            const original = factory.createLinkedList(true);
+
+            original.insert(10);
+            original.insert(20);
+
+            const restored = factory.loadLinkedList(original.dump());
 
             expect(restored).toBeInstanceOf(LinkedList);
+            expect(restored.isCyclic).toBe(true);
+            expect(restored.length).toBe(2);
+            expect(restored.next()).toBe(10);
+            expect(restored.next()).toBe(20);
+            expect(restored.next()).toBe(10);
+        });
+
+        test("loadLinkedList encaminha opções de restauração de cursores", () => {
+            const factory = new LinkedListFactory();
+            const original = factory.createLinkedList();
+
+            original.insert(10);
+            original.insert(20);
+            original.next();
+            original.next();
+
+            const restored = factory.loadLinkedList(
+                original.dump({ cursors: true }),
+                { cursors: true }
+            );
+
+            expect(restored.current).toBe(20);
+            expect(restored.next()).toBeUndefined();
+        });
+    });
+
+    describe("LinkedList: regressões estruturais", () => {
+        test("delete atualiza tail ao remover um nó reciclado que é o último lógico", () => {
+            const list = new LinkedList(false, 128, "32u", 64);
+
+            list.insert(10);
+            list.insert(20);
+            list.insert(30);
+
+            // Índices físicos iniciais:
+            // 0 -> 1 -> 2
+            // 10 -> 20 -> 30
+            expect(list.next()).toBe(10);
+            expect(list.delete()).toBe(20);
+
+            // O índice físico 1 fica livre.
+            // A inserção de 40 reutiliza esse índice.
+            // Sequência lógica: 10 -> 30 -> 40
+            list.insert(40);
+            expect(list.tail).toBe(40);
+            expect(list.length).toBe(3);
+
+            // O cursor está em 10; avança para 30.
+            expect(list.next()).toBe(30);
+
+            // Remove o sucessor de 30: o nó 40.
+            expect(list.delete()).toBe(40);
+
+            // A sequência lógica agora é 10 -> 30.
+            expect(list.length).toBe(2);
+            expect(list.tail).toBe(30);
+        });
+        test("deleteFirst reposiciona cursor independente cujo nó foi removido", () => {
+            const list = new LinkedList(true, 128, "32u", 64);
+
+            list.insert(10);
+            list.insert(20);
+
+            const cursor = list.createCursor();
+
+            expect(list.setCursor(cursor)).toBe(true);
+            expect(list.next()).toBe(10);
+
+            // Salva a posição do cursor independente e ativa o cursor padrão.
+            expect(list.setCursor(0)).toBe(true);
+
+            expect(list.deleteFirst()).toBe(10);
+
+            expect(list.head).toBe(20);
+            expect(list.tail).toBe(20);
+            expect(list.length).toBe(1);
+
+            expect(list.setCursor(cursor)).toBe(true);
+            expect(list.current).toBe(20);
+        });
+    });
+
+
+    function readLogicalValues(list) {
+        const length = list.length;
+        const cursor = list.createCursor();
+
+        expect(list.setCursor(cursor)).toBe(true);
+
+        const values = [];
+        for (let i = 0; i < length; i++) {
+            values.push(list.next());
+        }
+
+        expect(list.setCursor(0)).toBe(true);
+        expect(list.deleteCursor(cursor)).toBe(true);
+
+        return values;
+    }
+
+    function createRandom(seed) {
+        let state = seed >>> 0;
+
+        return function random(max) {
+            state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+            return state % max;
+        };
+    }
+
+    describe("LinkedList — testes adversariais", () => {
+        describe("Reciclagem de índices físicos", () => {
+            test("preserva a ordem lógica ao reutilizar um índice intermediário", () => {
+                const list = new LinkedList(false, 128, "32u", 64);
+
+                list.insert(10);
+                list.insert(20);
+                list.insert(30);
+
+                expect(list.next()).toBe(10);
+                expect(list.delete()).toBe(20);
+
+                list.insert(40);
+
+                expect(readLogicalValues(list)).toEqual([10, 30, 40]);
+                expect(list.head).toBe(10);
+                expect(list.tail).toBe(40);
+                expect(list.length).toBe(3);
+
+                expect(list.next()).toBe(30);
+                expect(list.delete()).toBe(40);
+
+                expect(readLogicalValues(list)).toEqual([10, 30]);
+                expect(list.head).toBe(10);
+                expect(list.tail).toBe(30);
+                expect(list.length).toBe(2);
+            });
+
+            test("mantém a estrutura após reciclar índices em ordem diferente da inserção", () => {
+                const list = new LinkedList(false, 128, "32u", 64);
+
+                for (const value of [10, 20, 30, 40, 50, 60]) {
+                    list.insert(value);
+                }
+
+                expect(list.next()).toBe(10);
+                expect(list.delete()).toBe(20);
+                expect(list.delete()).toBe(30);
+
+                list.insert(70);
+                list.insert(80);
+
+                expect(readLogicalValues(list)).toEqual([
+                    10, 40, 50, 60, 70, 80
+                ]);
+
+                list.reset();
+                expect(list.next()).toBe(10);
+                expect(list.delete()).toBe(40);
+                expect(list.delete()).toBe(50);
+
+                list.insertFirst(5);
+                list.insert(90);
+
+                expect(readLogicalValues(list)).toEqual([
+                    5, 10, 60, 70, 80, 90
+                ]);
+
+                expect(list.head).toBe(5);
+                expect(list.tail).toBe(90);
+                expect(list.length).toBe(6);
+            });
+
+            test("mantém head e tail após alternar remoções e inserções", () => {
+                const list = new LinkedList(false, 128, "32u", 64);
+
+                list.insert(10);
+                list.insert(20);
+                list.insert(30);
+                list.insert(40);
+
+                expect(list.next()).toBe(10);
+                expect(list.delete()).toBe(20);
+
+                expect(list.deleteFirst()).toBe(10);
+                expect(list.insertFirst(5)).toBe(5);
+                expect(list.insert(50)).toBe(50);
+
+                expect(readLogicalValues(list)).toEqual([5, 30, 40, 50]);
+                expect(list.head).toBe(5);
+                expect(list.tail).toBe(50);
+                expect(list.length).toBe(4);
+            });
+        });
+
+        describe("Transições de estado e remoção", () => {
+            test("permite esvaziar e reutilizar a lista após reciclagem", () => {
+                const list = new LinkedList(false, 128, "32u", 64);
+
+                for (const value of [10, 20, 30, 40, 50]) {
+                    list.insert(value);
+                }
+
+                expect(list.next()).toBe(10);
+                expect(list.delete()).toBe(20);
+                expect(list.delete()).toBe(30);
+
+                expect(list.deleteFirst()).toBe(10);
+                expect(list.deleteFirst()).toBe(40);
+                expect(list.deleteFirst()).toBe(50);
+
+                expect(list.length).toBe(0);
+                expect(list.head).toBeUndefined();
+                expect(list.tail).toBeUndefined();
+                expect(list.next()).toBeUndefined();
+                expect(list.deleteFirst()).toBeUndefined();
+
+                list.insert(100);
+                list.insertFirst(90);
+                list.insert(110);
+
+                expect(readLogicalValues(list)).toEqual([90, 100, 110]);
+                expect(list.head).toBe(90);
+                expect(list.tail).toBe(110);
+                expect(list.length).toBe(3);
+            });
+
+            test("atualiza tail somente quando o último nó lógico é removido", () => {
+                const list = new LinkedList(false, 128, "32u", 64);
+
+                for (let value = 10; value <= 100; value += 10) {
+                    list.insert(value);
+                }
+
+                expect(list.next()).toBe(10);
+
+                for (let value = 20; value <= 100; value += 10) {
+                    expect(list.delete()).toBe(value);
+                    expect(list.current).toBe(10);
+                    expect(list.head).toBe(10);
+
+                    const expectedTail = value === 100 ? 10 : 100;
+                    expect(list.tail).toBe(expectedTail);
+                    expect(list.length).toBe((100 - value) / 10 + 1);
+                }
+
+                expect(list.length).toBe(1);
+                expect(list.head).toBe(10);
+                expect(list.tail).toBe(10);
+                expect(list.delete()).toBeUndefined();
+            });
+
+            test("preserva o cursor ativo quando delete remove outro nó", () => {
+                const list = new LinkedList(false, 128, "32u", 64);
+
+                for (const value of [10, 20, 30, 40]) {
+                    list.insert(value);
+                }
+
+                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(20);
+
+                expect(list.delete()).toBe(30);
+                expect(list.current).toBe(20);
+                expect(list.next()).toBe(40);
+
+                expect(readLogicalValues(list)).toEqual([10, 20, 40]);
+            });
+        });
+
+        describe("Cursores independentes", () => {
+            test("reposiciona cursores que apontam para a cabeça removida", () => {
+                const list = new LinkedList(false, 128, "32u", 64);
+
+                list.insert(10);
+                list.insert(20);
+                list.insert(30);
+
+                const cursor = list.createCursor();
+
+                expect(list.setCursor(cursor)).toBe(true);
+                expect(list.next()).toBe(10);
+
+                expect(list.setCursor(0)).toBe(true);
+                expect(list.deleteFirst()).toBe(10);
+
+                expect(list.setCursor(cursor)).toBe(true);
+                expect(list.current).toBe(20);
+
+                expect(readLogicalValues(list)).toEqual([20, 30]);
+                expect(list.deleteCursor(cursor)).toBe(true);
+            });
+
+            test("não deixa um cursor apontar para um valor novo após reciclagem", () => {
+                const list = new LinkedList(false, 128, "32u", 64);
+
+                list.insert(10);
+                list.insert(20);
+                list.insert(30);
+                list.insert(40);
+
+                const cursor = list.createCursor();
+
+                expect(list.setCursor(cursor)).toBe(true);
+                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(20);
+
+                expect(list.setCursor(0)).toBe(true);
+                expect(list.next()).toBe(10);
+                expect(list.delete()).toBe(20);
+
+                list.insert(50);
+
+                expect(list.setCursor(cursor)).toBe(true);
+                expect(list.current).toBe(30);
+
+                expect(list.deleteCursor(cursor)).toBe(true);
+                expect(readLogicalValues(list)).toEqual([10, 30, 40, 50]);
+            });
+
+            test("mantém posições independentes durante remoções e inserções", () => {
+                const list = new LinkedList(false, 128, "32u", 64);
+
+                for (const value of [10, 20, 30, 40, 50]) {
+                    list.insert(value);
+                }
+
+                const cursorA = list.createCursor();
+                const cursorB = list.createCursor();
+
+                expect(list.setCursor(cursorA)).toBe(true);
+                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(20);
+
+                expect(list.setCursor(cursorB)).toBe(true);
+                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(20);
+                expect(list.next()).toBe(30);
+
+                expect(list.setCursor(0)).toBe(true);
+                expect(list.next()).toBe(10);
+                expect(list.delete()).toBe(20);
+                list.insert(60);
+
+                expect(list.setCursor(cursorA)).toBe(true);
+                expect(list.current).toBe(30);
+
+                expect(list.setCursor(cursorB)).toBe(true);
+                expect(list.current).toBe(30);
+
+                expect(readLogicalValues(list)).toEqual([
+                    10, 30, 40, 50, 60
+                ]);
+
+                expect(list.deleteCursor(cursorA)).toBe(true);
+                expect(list.deleteCursor(cursorB)).toBe(true);
+            });
+        });
+
+        describe("Listas cíclicas", () => {
+            test("preserva a ordem cíclica após remover e reciclar nós", () => {
+                const list = new LinkedList(true, 128, "32u", 64);
+
+                for (const value of [10, 20, 30, 40]) {
+                    list.insert(value);
+                }
+
+                expect(list.next()).toBe(10);
+                expect(list.delete()).toBe(20);
+
+                list.insert(50);
+
+                expect(readLogicalValues(list)).toEqual([10, 30, 40, 50]);
+                expect(list.head).toBe(10);
+                expect(list.tail).toBe(50);
+
+                list.reset();
+
+                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(30);
+                expect(list.next()).toBe(40);
+                expect(list.next()).toBe(50);
+                expect(list.next()).toBe(10);
+
+                expect(list.deleteFirst()).toBe(10);
+
+                expect(readLogicalValues(list)).toEqual([30, 40, 50]);
+                expect(list.head).toBe(30);
+                expect(list.tail).toBe(50);
+            });
+
+            test("mantém a lista cíclica reutilizável depois de esvaziá-la", () => {
+                const list = new LinkedList(true, 128, "32u", 64);
+
+                list.insert(10);
+                list.insert(20);
+
+                expect(list.deleteFirst()).toBe(10);
+                expect(list.deleteFirst()).toBe(20);
+
+                expect(list.length).toBe(0);
+                expect(list.next()).toBeUndefined();
+
+                list.insert(30);
+                list.insertFirst(20);
+                list.insert(40);
+
+                expect(readLogicalValues(list)).toEqual([20, 30, 40]);
+
+                list.reset();
+                expect(list.next()).toBe(20);
+                expect(list.next()).toBe(30);
+                expect(list.next()).toBe(40);
+                expect(list.next()).toBe(20);
+            });
+        });
+
+        describe("Dump e load após operações adversariais", () => {
+            test("restaura a ordem lógica após reciclar índices", () => {
+                const list = new LinkedList(false, 128, "32u", 64);
+
+                for (const value of [10, 20, 30, 40, 50, 60]) {
+                    list.insert(value);
+                }
+
+                expect(list.next()).toBe(10);
+                expect(list.delete()).toBe(20);
+                expect(list.delete()).toBe(30);
+                list.insert(70);
+                list.insertFirst(5);
+
+                const before = readLogicalValues(list);
+                const restored = LinkedList.load(list.dump());
+
+                expect(readLogicalValues(restored)).toEqual(before);
+                expect(restored.head).toBe(5);
+                expect(restored.tail).toBe(70);
+                expect(restored.length).toBe(before.length);
+            });
+
+            test("preserva a estrutura cíclica após dump e load", () => {
+                const list = new LinkedList(true, 128, "32u", 64);
+
+                for (const value of [10, 20, 30, 40]) {
+                    list.insert(value);
+                }
+
+                expect(list.next()).toBe(10);
+                expect(list.delete()).toBe(20);
+                list.insert(50);
+
+                const restored = LinkedList.load(list.dump());
+
+                expect(restored.isCyclic).toBe(true);
+                expect(readLogicalValues(restored)).toEqual([10, 30, 40, 50]);
+
+                restored.reset();
+                expect(restored.next()).toBe(10);
+                expect(restored.next()).toBe(30);
+                expect(restored.next()).toBe(40);
+                expect(restored.next()).toBe(50);
+                expect(restored.next()).toBe(10);
+            });
+        });
+
+        describe("Teste diferencial determinístico", () => {
+            test.each([false, true])(
+                "compara 1.500 operações contra um modelo de referência (cyclic=%s)",
+                cyclic => {
+                    const list = new LinkedList(cyclic, 128, "32u", 64);
+                    const model = [];
+                    const random = createRandom(cyclic ? 0xC1C1C : 0xA11CE);
+
+                    let cursor;
+                    let nextValue = 1;
+
+                    for (let step = 0; step < 1500; step++) {
+                        let operation = random(8);
+
+                        if (model.length > 40) {
+                            operation = 5; // Evita crescimento ilimitado.
+                        }
+
+                        switch (operation) {
+                            case 0: {
+                                const value = nextValue++;
+                                expect(list.insert(value)).toBe(value);
+                                model.push(value);
+                                break;
+                            }
+
+                            case 1: {
+                                const value = nextValue++;
+                                expect(list.insertFirst(value)).toBe(value);
+                                model.unshift(value);
+                                break;
+                            }
+
+                            case 2: {
+                                let expected;
+
+                                if (model.length === 0) {
+                                    expected = undefined;
+                                } else if (cursor === undefined) {
+                                    cursor = model[0];
+                                    expected = cursor;
+                                } else {
+                                    const index = model.indexOf(cursor);
+
+                                    if (index === model.length - 1) {
+                                        if (cyclic) {
+                                            cursor = model[0];
+                                            expected = cursor;
+                                        } else {
+                                            expected = undefined;
+                                        }
+                                    } else {
+                                        cursor = model[index + 1];
+                                        expected = cursor;
+                                    }
+                                }
+
+                                expect(list.next()).toBe(expected);
+                                break;
+                            }
+
+                            case 3: {
+                                let expected;
+
+                                if (model.length === 0) {
+                                    expected = undefined;
+                                } else if (cursor === undefined) {
+                                    expected = model[0];
+                                } else {
+                                    const index = model.indexOf(cursor);
+
+                                    expected =
+                                        index === model.length - 1
+                                            ? (cyclic ? model[0] : undefined)
+                                            : model[index + 1];
+                                }
+
+                                expect(list.peek()).toBe(expected);
+                                break;
+                            }
+
+                            case 4: {
+                                let expected;
+
+                                if (
+                                    cursor === undefined ||
+                                    cursor === model[model.length - 1]
+                                ) {
+                                    expected = undefined;
+                                } else {
+                                    const index = model.indexOf(cursor);
+                                    expected = model.splice(index + 1, 1)[0];
+                                }
+
+                                expect(list.delete()).toBe(expected);
+                                break;
+                            }
+
+                            case 5: {
+                                const expected = model.shift();
+
+                                expect(list.deleteFirst()).toBe(expected);
+
+                                if (cursor === expected) {
+                                    cursor = undefined;
+                                }
+
+                                break;
+                            }
+
+                            case 6: {
+                                list.reset();
+                                cursor = undefined;
+                                break;
+                            }
+
+                            case 7: {
+                                list.clear(cyclic);
+                                model.length = 0;
+                                cursor = undefined;
+                                break;
+                            }
+                        }
+
+                        // Verifica os invariantes públicos depois de cada operação.
+                        expect(list.length).toBe(model.length);
+                        expect(list.head).toBe(model[0]);
+                        expect(list.tail).toBe(model[model.length - 1]);
+                        expect(list.current).toBe(cursor);
+                        expect(readLogicalValues(list)).toEqual(model);
+                    }
+                }
+            );
         });
     });
 });
