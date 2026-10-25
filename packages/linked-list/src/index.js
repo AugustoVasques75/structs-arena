@@ -60,7 +60,10 @@ export class LinkedList {
             this.#cyclic = pack.cyclic;
             this.#head = pack.head;
             this.#tail = pack.tail;
+
             const cursors = !pack.cursors ? false : arg3.cursors;
+
+            this.#cursor = cursors ? pack.cursor : UNKNOWN;
             this.#cursorIdx = cursors ? pack.cursorIdx : 0;
 
             this.dataBus = arg4 ?? new Balloc(128, pack.type, 64);
@@ -71,13 +74,12 @@ export class LinkedList {
             this.freeStack = this.idxBus.load(pack.indexes.freeStack);
             this.cursorStack = cursors ? this.idxBus.load(pack.indexes.cursorStack) : this.idxBus.alloc();
             this.cursorFreeStack = cursors ? this.idxBus.load(pack.indexes.cursorFreeStack) : this.idxBus.alloc();
-
-            this.#cursor = this.idxBus.get(this.cursorStack, this.#cursorIdx);
+            if (!cursors) this.idxBus.push(this.cursorStack, UNKNOWN);            
             return;
         } else {
             this.dataBus = arg5 ??= new Balloc(arg2 ??= 128, arg3 ??= "32u", arg4 ??= 64);;
             this.idxBus = new Balloc(arg5.size, "32u", arg5.headerSize);
-            this.#cyclic = arg1;
+            this.#cyclic = arg1??false;
             this.values = this.dataBus.alloc();
             this.idxNext = this.idxBus.alloc();
             this.freeStack = this.idxBus.alloc();
@@ -591,6 +593,7 @@ export class LinkedList {
             tail: this.#tail,
             cursors: options.cursors,
             cursorIdx: options.cursors ? this.#cursorIdx : 0,
+            cursor: this.#cursor,
             data: {
                 values: this.dataBus.dump(this.values)
             },
