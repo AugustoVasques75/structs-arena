@@ -14,46 +14,43 @@ export class LinkedList {
 
     /**
      * Cria uma lista encadeada simples armazenada em blocos de memória Balloc.
-     *
-     * Os valores dos nós são armazenados em uma alocação de `data`, enquanto
-     * os índices dos sucessores e os índices de nós liberados são mantidos em
-     * alocações separadas de `idxs`.
-     *
-     * A lista mantém três posições distintas:
-     * - `head`: primeiro nó da lista;
-     * - `tail`: último nó da lista;
-     * - `current`: valor associado ao nó atualmente selecionado pelo cursor.
-     *
-     * O cursor é independente de `head` e `tail`. Ele é inicialmente inválido
-     * (`UNKNOWN`) e pode ser reposicionado por `next()` e `reset()`.
-     *
-     * Quando `cyclic` é verdadeiro, `next()` retorna ao `head` depois de
-     * alcançar `tail`, permitindo a travessia repetida da lista.
-     * @overload
-     * @param {boolean} cyclic Define se `next()` deve reiniciar no `head`
-     *                         após alcançar `tail`.
-     * @param {number} memSize Tamanho inicial da alocação de memória usada
-     *                         para armazenar os valores dos nós.
-     * @param {string} bucketSize Configuração dos buckets usada pelo Balloc
-     *                            que armazena os valores.
-     * @param {number} metadataSize Tamanho dos metadados usados pelo Balloc
-     *                              que armazena os valores.
-     * @param {Balloc} memory Instância de Balloc usada para armazenar os valores.
-     *                         Quando omitida, uma nova instância é criada com
-     *                         `memSize`, `bucketSize` e `metadataSize`.
-     */
-    /**
-     * Constructor privado para uso interno.
      * 
      * @overload
-     * @param {symbol} token Token privado que permite acessar as propriedades
-     *                       privadas da instância.
+     * Cria os blocos necessários para armazenar os valores dos nós, 
+     * os índices dos sucessores e as pilhas auxiliares.
+     * Quando uma instância de Balloc é fornecida, ela é utilizada como memória
+     * compartilhada para os valores dos nós, enquanto os índices são mantidos
+     * em uma instância independente de Balloc.
      * 
-     * @param {Buffer | Uint8Array} datapack Um pacote de dados para ser carregado no objeto.
+     * @param {boolean} [cyclic=false] Define se a navegação por `next()` é
+     *                                 cíclica.
+     * @param {number} [memSize=128] Tamanho inicial da memória do Balloc
+     *                               utilizado para armazenar os valores.
+     * @param {string} [bucketSize="32u"] Configuração dos buckets do Balloc
+     *                                    utilizado para armazenar os valores.
+     * @param {number} [metadataSize=64] Tamanho dos metadados do Balloc
+     *                                   utilizado para armazenar os valores.
+     * @param {Balloc} [memory] Instância de Balloc compartilhada para armazenar
+     *                          os valores. Quando omitida, uma nova instância
+     *                          é criada com os parâmetros de memória.
+     *
+     * @overload
      * 
-     * @param {Balloc} memory Instância de Balloc usada para armazenar os valores.
-     *                         Quando omitida, uma nova instância é criada com
-     *                         `memSize`, `bucketSize` e `metadataSize`.
+     * Também permite restaurar uma lista a partir de um pacote serializado
+     * produzido por `dump()`, utilizando o token privado da classe. Essa forma
+     * de construção é destinada ao uso interno por `LinkedList.load()`.
+     * 
+     * @param {symbol} token Token privado da classe que autoriza a restauração.
+     * @param {Buffer | Uint8Array} datapack Pacote serializado por `dump()`.
+     * @param {{cursors?: boolean}} [options={cursors:false}] Define se os dados
+     *        dos cursores presentes no pacote devem ser restaurados.
+     * @param {Balloc} [memory] Instância de Balloc utilizada para armazenar os
+     *                          valores restaurados. Quando omitida, uma nova
+     *                          instância é criada com os parâmetros de memória
+     *                          padrão.
+     *
+     * @throws {TypeError} Quando o pacote serializado não possui o formato
+     *                     ou a versão esperados.
      */
     constructor(arg1, arg2, arg3, arg4, arg5) {
         if (arg1 === LinkedList.#token) {
@@ -63,21 +60,22 @@ export class LinkedList {
             this.#cyclic = pack.cyclic;
             this.#head = pack.head;
             this.#tail = pack.tail;
-            this.#cursorIdx = pack.cursorIdx;
+            const cursors = !pack.cursors ? false : arg3.cursors;
+            this.#cursorIdx = cursors ? pack.cursorIdx : 0;
 
-            this.dataBus = arg3 !== null ? arg3: new Balloc(128, pack.type, 64);
+            this.dataBus = arg4 ?? new Balloc(128, pack.type, 64);
             this.values = this.dataBus.load(pack.data.values);
 
             this.idxBus = new Balloc(128, "32u", 64);
             this.idxNext = this.idxBus.load(pack.indexes.idxNext);
             this.freeStack = this.idxBus.load(pack.indexes.freeStack);
-            this.cursorStack = this.idxBus.load(pack.indexes.cursorStack);
-            this.cursorFreeStack = this.idxBus.load(pack.indexes.cursorFreeStack);
+            this.cursorStack = cursors ? this.idxBus.load(pack.indexes.cursorStack) : this.idxBus.alloc();
+            this.cursorFreeStack = cursors ? this.idxBus.load(pack.indexes.cursorFreeStack) : this.idxBus.alloc();
 
             this.#cursor = this.idxBus.get(this.cursorStack, this.#cursorIdx);
             return;
         } else {
-            this.dataBus = arg5??= new Balloc(arg2??=128, arg3??="32u", arg4??=64);;
+            this.dataBus = arg5 ??= new Balloc(arg2 ??= 128, arg3 ??= "32u", arg4 ??= 64);;
             this.idxBus = new Balloc(arg5.size, "32u", arg5.headerSize);
             this.#cyclic = arg1;
             this.values = this.dataBus.alloc();
@@ -399,6 +397,40 @@ export class LinkedList {
     }
 
     /**
+     * Remove todos os nós e reinicializa os blocos utilizados pela lista.
+     *
+     * Libera as alocações atuais, executa a coleta de lixo dos alocadores
+     * e cria novos blocos vazios para os valores, sucessores e cursores.
+     * O cursor ativo retorna ao cursor padrão, identificado por `0`.
+     *
+     * @param {boolean} [cyclic=this.#cyclic] Define o modo de navegação
+     *                                        da lista após a limpeza.
+     * @returns {void}
+     */
+    clear(cyclic = this.#cyclic) {
+        this.#cyclic = cyclic;
+        this.#head = UNKNOWN;
+        this.#tail = UNKNOWN;
+        this.#cursor = UNKNOWN;
+        this.#cursorIdx = 0;
+        this.dataBus.free(this.values);
+        this.idxBus.free(this.idxNext);
+        this.idxBus.free(this.freeStack);
+        this.idxBus.free(this.cursorStack);
+        this.idxBus.free(this.cursorFreeStack);
+
+        this.dataBus.gc();
+        this.idxBus.gc();
+
+        this.values = this.dataBus.alloc();
+        this.idxNext = this.idxBus.alloc();
+        this.freeStack = this.idxBus.alloc();
+        this.cursorStack = this.idxBus.alloc();
+        this.cursorFreeStack = this.idxBus.alloc();
+        this.idxBus.push(this.cursorStack, UNKNOWN);
+    }
+
+    /**
      * Cria um novo cursor independente para a lista.
      *
      * O novo cursor é criado em estado não posicionado. Seu `current` é
@@ -501,52 +533,99 @@ export class LinkedList {
         return true;
     }
 
-    clear(cyclic= this.#cyclic) {
-        this.#cyclic = cyclic;
-        this.#head = UNKNOWN;
-        this.#tail = UNKNOWN;
-        this.#cursor = UNKNOWN;
-        this.#cursorIdx = 0;
-        this.dataBus.free(this.values );
-        this.idxBus.free(this.idxNext);
-        this.idxBus.free(this.freeStack);
-        this.idxBus.free(this.cursorStack);
-        this.idxBus.free(this.cursorFreeStack);
+    /**
+     * Cria um novo cursor independente copiando a posição de outro cursor.
+     *
+     * O cursor de origem não é alterado. O novo cursor recebe uma cópia do
+     * estado de navegação da origem, preservando sua posição atual ou seu
+     * estado não posicionado, caso ainda não tenha selecionado um nó.
+     *
+     * Quando a origem corresponde ao cursor ativo, sua posição é obtida de
+     * `#cursor`, que mantém o estado efetivo da navegação. Para cursores
+     * inativos, a posição é obtida de `cursorStack`.
+     *
+     * O novo cursor é criado por `createCursor()`, podendo reutilizar um
+     * identificador previamente liberado. A operação não altera qual cursor
+     * está ativo nem modifica os nós ou os links da lista.
+     *
+     * Identificadores inválidos, inexistentes ou pertencentes a cursores
+     * removidos são rejeitados sem modificar a lista.
+     *
+     * @param {number} cursor Identificador do cursor cuja posição será copiada.
+     * @returns {number | undefined} Identificador do novo cursor ou `undefined`
+     *                               quando o cursor de origem é inválido.
+     */
+    cloneCursor(cursor) {
+        const length = this.idxBus.occupied(this.cursorStack);
+        if (!Number.isInteger(cursor) || cursor < 0 || cursor >= length) return undefined;
+        if (this.idxBus.get(this.cursorStack, cursor) === DISABLED) return undefined;
 
-        this.dataBus.gc();
-        this.idxBus.gc();
-
-        this.values = this.dataBus.alloc();
-        this.idxNext = this.idxBus.alloc();
-        this.freeStack = this.idxBus.alloc();
-        this.cursorStack = this.idxBus.alloc();
-        this.cursorFreeStack = this.idxBus.alloc();
-        this.idxBus.push(this.cursorStack, UNKNOWN);
+        const state = cursor === this.#cursorIdx ? this.#cursor : this.idxBus.get(this.cursorStack, cursor);
+        const clone = this.createCursor();
+        this.idxBus.set(this.cursorStack, clone, state);
+        return clone;
     }
 
-    dump() {
+
+    /**
+     * Serializa o estado da lista.
+     *
+     * O pacote contém a versão do formato, o modo de navegação, os limites
+     * da lista, o índice do cursor ativo e os dados serializados dos blocos
+     * de valores, sucessores e pilhas auxiliares.
+     *
+     * O pacote pode ser utilizado por `LinkedList.load()` para restaurar
+     * uma instância da lista.
+     *
+     * @param {{cursors?: boolean}} [options={cursors:false}] Define se os
+     *        dados dos cursores e de suas pilhas auxiliares devem ser incluídos.
+     * @returns {Uint8Array} Pacote binário com o estado serializado da lista.
+     */
+    dump(options = { cursors: false, }) {
         return encode({
             format: "LinkedList",
             version: 1,
             cyclic: this.#cyclic,
-            type: this.dataBus.bucketType,
+            type: this.dataBus.wordType,
             head: this.#head,
             tail: this.#tail,
-            cursorIdx: this.#cursorIdx,
+            cursors: options.cursors,
+            cursorIdx: options.cursors ? this.#cursorIdx : 0,
             data: {
                 values: this.dataBus.dump(this.values)
             },
             indexes: {
                 idxNext: this.idxBus.dump(this.idxNext),
                 freeStack: this.idxBus.dump(this.freeStack),
-                cursorStack: this.idxBus.dump(this.cursorStack),
-                cursorFreeStack: this.idxBus.dump(this.cursorFreeStack)
+                ...(options.cursors && {
+                    cursorStack: this.idxBus.dump(this.cursorStack),
+                    cursorFreeStack: this.idxBus.dump(this.cursorFreeStack)
+                })
             }
         });
     }
 
-    static load(data, memory) {
-        return new LinkedList(LinkedList.#token, data, memory);
+    /**
+     * Restaura uma lista encadeada a partir de um pacote binário.
+     *
+     * Decodifica os dados produzidos por `dump()` e constrói uma nova
+     * instância de `LinkedList`, restaurando os blocos e o estado lógico
+     * da lista.
+     *
+     * Os dados dos cursores são restaurados somente quando estão presentes
+     * no pacote e `options.cursors` é `true`.
+     *
+     * @param {Buffer | Uint8Array} data Pacote serializado produzido por `dump()`.
+     * @param {{cursors?: boolean}} [options={cursors:false}] Define se os dados
+     *        de cursores presentes no pacote devem ser restaurados.
+     * @param {Balloc} [memory] Instância de Balloc utilizada para restaurar
+     *                          os valores. Quando omitida, uma nova instância
+     *                          é criada.
+     * @returns {LinkedList} Nova lista restaurada.
+     * @throws {TypeError} Quando o formato ou a versão do pacote são inválidos.
+     */
+    static load(data, options = { cursors: false, }, memory) {
+        return new LinkedList(LinkedList.#token, data, options, memory);
     }
 
     /**
@@ -644,7 +723,7 @@ export class LinkedListFactory {
 
     /**
      * Cria uma instância de `LinkedList` utilizando a memória compartilhada
-     * mantida pela fábrica.
+     * mantida pela factory.
      *
      * @param {boolean} cyclic Define se a navegação deve ser cíclica.
      *                         Padrão: `false`.
@@ -654,7 +733,16 @@ export class LinkedListFactory {
         return new LinkedList(cyclic, null, null, null, this.memory);
     }
 
-    loadLinkedList(cyclic = false) {
-        return LinkedList.load(data, this.memory);
+    /**
+     * Restaura uma lista encadeada a partir de um pacote serializado,
+     * utilizando a memória compartilhada da fábrica.
+     *
+     * @param {Buffer | Uint8Array} data Pacote produzido por `LinkedList.dump()`.
+     * @param {{cursors?: boolean}} [options={cursors:false}] Define se os dados
+     *        de cursores presentes no pacote devem ser restaurados.
+     * @returns {LinkedList} Nova lista restaurada.
+     */
+    loadLinkedList(data, options = { cursors: false, }) {
+        return LinkedList.load(data, options, this.memory);
     }
 }

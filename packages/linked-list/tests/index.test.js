@@ -898,4 +898,13 @@ describe("LinkedListFactory", () => {
 
         });
     });
+ 
+    describe("LinkedList serialização", () => {
+        test("dump() retorna um payload serializado tal que load() possa restaurar", () => {
+            const list = new LinkedList();
+            const restored = LinkedList.load(list.dump());
+
+            expect(restored).toBeInstanceOf(LinkedList);
+        });
+    });
 });
