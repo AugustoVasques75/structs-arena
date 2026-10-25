@@ -876,6 +876,26 @@ describe("LinkedListFactory", () => {
                 expect(b.next()).toBe(8);
                 expect(a.next()).toBe(1);
             });
+            test("listas distintas devem se manter independentes", () => {
+                const factory = new LinkedListFactory(128, "32u", 64);
+                const a = factory.createLinkedList();
+                const b = factory.createLinkedList();
+
+                for (const value of [1, 2, 3]) a.insert(value);
+                for (const value of [7, 8, 9]) b.insert(value);
+
+                expect(a.next()).toBe(1);
+                expect(a.next()).toBe(2);
+                expect(b.next()).toBe(7);
+
+                a.clear();
+
+                expect(a.current).toBeUndefined();
+                expect(b.current).toBe(7);
+                expect(b.next()).toBe(8);
+                expect(a.next()).toBeUndefined();
+            });
+
         });
     });
 });

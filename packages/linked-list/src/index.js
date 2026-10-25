@@ -1,4 +1,5 @@
 import Balloc from "balloc";
+import { decode, encode } from 'cbor-x';
 
 const UNKNOWN = 0xFFFFFFFF >>> 0;
 const DISABLED = 0xFFFFFFFE >>> 0;
@@ -9,6 +10,7 @@ export class LinkedList {
     #tail = UNKNOWN;
     #cursor = UNKNOWN;
     #cursorIdx = 0;
+    static #token = Symbol("SingledLinkedList");
 
     /**
      * Cria uma lista encadeada simples armazenada em blocos de memória Balloc.
@@ -27,7 +29,7 @@ export class LinkedList {
      *
      * Quando `cyclic` é verdadeiro, `next()` retorna ao `head` depois de
      * alcançar `tail`, permitindo a travessia repetida da lista.
-     *
+     * @overload
      * @param {boolean} cyclic Define se `next()` deve reiniciar no `head`
      *                         após alcançar `tail`.
      * @param {number} memSize Tamanho inicial da alocação de memória usada
@@ -40,16 +42,51 @@ export class LinkedList {
      *                         Quando omitida, uma nova instância é criada com
      *                         `memSize`, `bucketSize` e `metadataSize`.
      */
-    constructor(cyclic = false, memSize = 128, bucketSize = "32u", metadataSize = 64, memory = new Balloc(memSize, bucketSize, metadataSize)) {
-        this.dataBus = memory;
-        this.idxBus = new Balloc(memory.size, "32u", memory.headerSize);
-        this.#cyclic = cyclic;
-        this.values = this.dataBus.alloc();
-        this.idxNext = this.idxBus.alloc();
-        this.freeStack = this.idxBus.alloc();
-        this.cursorStack = this.idxBus.alloc();
-        this.cursorFreeStack = this.idxBus.alloc();
-        this.idxBus.push(this.cursorStack, UNKNOWN);
+    /**
+     * Constructor privado para uso interno.
+     * 
+     * @overload
+     * @param {symbol} token Token privado que permite acessar as propriedades
+     *                       privadas da instância.
+     * 
+     * @param {Buffer | Uint8Array} datapack Um pacote de dados para ser carregado no objeto.
+     * 
+     * @param {Balloc} memory Instância de Balloc usada para armazenar os valores.
+     *                         Quando omitida, uma nova instância é criada com
+     *                         `memSize`, `bucketSize` e `metadataSize`.
+     */
+    constructor(arg1, arg2, arg3, arg4, arg5) {
+        if (arg1 === LinkedList.#token) {
+            const pack = decode(arg2);
+            if (pack.format !== "LinkedList" || pack.version !== 1) throw new TypeError("Formato de dump inválido.");
+
+            this.#cyclic = pack.cyclic;
+            this.#head = pack.head;
+            this.#tail = pack.tail;
+            this.#cursorIdx = pack.cursorIdx;
+
+            this.dataBus = arg3 !== null ? arg3: new Balloc(128, pack.type, 64);
+            this.values = this.dataBus.load(pack.data.values);
+
+            this.idxBus = new Balloc(128, "32u", 64);
+            this.idxNext = this.idxBus.load(pack.indexes.idxNext);
+            this.freeStack = this.idxBus.load(pack.indexes.freeStack);
+            this.cursorStack = this.idxBus.load(pack.indexes.cursorStack);
+            this.cursorFreeStack = this.idxBus.load(pack.indexes.cursorFreeStack);
+
+            this.#cursor = this.idxBus.get(this.cursorStack, this.#cursorIdx);
+            return;
+        } else {
+            this.dataBus = arg5??= new Balloc(arg2??=128, arg3??="32u", arg4??=64);;
+            this.idxBus = new Balloc(arg5.size, "32u", arg5.headerSize);
+            this.#cyclic = arg1;
+            this.values = this.dataBus.alloc();
+            this.idxNext = this.idxBus.alloc();
+            this.freeStack = this.idxBus.alloc();
+            this.cursorStack = this.idxBus.alloc();
+            this.cursorFreeStack = this.idxBus.alloc();
+            this.idxBus.push(this.cursorStack, UNKNOWN);
+        }
     }
 
     /**
@@ -464,6 +501,53 @@ export class LinkedList {
         return true;
     }
 
+    clear(cyclic= this.#cyclic) {
+        this.#cyclic = cyclic;
+        this.#head = UNKNOWN;
+        this.#tail = UNKNOWN;
+        this.#cursor = UNKNOWN;
+        this.#cursorIdx = 0;
+        this.dataBus.free(this.values );
+        this.idxBus.free(this.idxNext);
+        this.idxBus.free(this.freeStack);
+        this.idxBus.free(this.cursorStack);
+        this.idxBus.free(this.cursorFreeStack);
+
+        this.dataBus.gc();
+        this.idxBus.gc();
+
+        this.values = this.dataBus.alloc();
+        this.idxNext = this.idxBus.alloc();
+        this.freeStack = this.idxBus.alloc();
+        this.cursorStack = this.idxBus.alloc();
+        this.cursorFreeStack = this.idxBus.alloc();
+        this.idxBus.push(this.cursorStack, UNKNOWN);
+    }
+
+    dump() {
+        return encode({
+            format: "LinkedList",
+            version: 1,
+            cyclic: this.#cyclic,
+            type: this.dataBus.bucketType,
+            head: this.#head,
+            tail: this.#tail,
+            cursorIdx: this.#cursorIdx,
+            data: {
+                values: this.dataBus.dump(this.values)
+            },
+            indexes: {
+                idxNext: this.idxBus.dump(this.idxNext),
+                freeStack: this.idxBus.dump(this.freeStack),
+                cursorStack: this.idxBus.dump(this.cursorStack),
+                cursorFreeStack: this.idxBus.dump(this.cursorFreeStack)
+            }
+        });
+    }
+
+    static load(data, memory) {
+        return new LinkedList(LinkedList.#token, data, memory);
+    }
 
     /**
      * Retorna o valor do nó atualmente selecionado pelo cursor sem avançá-lo.
@@ -568,5 +652,9 @@ export class LinkedListFactory {
      */
     createLinkedList(cyclic = false) {
         return new LinkedList(cyclic, null, null, null, this.memory);
+    }
+
+    loadLinkedList(cyclic = false) {
+        return LinkedList.load(data, this.memory);
     }
 }
