@@ -5,6 +5,9 @@
 		},
 		{
 			"path": "./packages/linked-list"
+		},
+		{
+			"path": "./packages/hased-linked-list"
 		}
 	],
 	"settings": {}
