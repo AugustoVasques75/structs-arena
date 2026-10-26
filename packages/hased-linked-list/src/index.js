@@ -4,6 +4,8 @@ import { decode, encode } from 'cbor-x';
 const UNKNOWN = 0xFFFFFFFF >>> 0;
 const DISABLED = 0xFFFFFFFE >>> 0;
 
+const _factoryToken =  Symbol("HashedSingledLinkedListFactory");
+
 export class HashedLinkedList {
     #cyclic = false;
     #head = UNKNOWN;
@@ -66,6 +68,16 @@ export class HashedLinkedList {
             this.cursorFreeStack = cursors ? this.dataBus.load(pack.indexes.cursorFreeStack) : this.dataBus.alloc();
             if (!cursors) this.dataBus.push(this.cursorStack, UNKNOWN);
             return;
+        } else if (arg1 === _factoryToken) {
+            this.dataBus = arg3;
+            this.hashTable = new Map();
+            this.#cyclic = arg2 ?? false;
+            this.values = this.dataBus.alloc();
+            this.idxNext = this.dataBus.alloc();
+            this.freeStack = this.dataBus.alloc();
+            this.cursorStack = this.dataBus.alloc();
+            this.cursorFreeStack = this.dataBus.alloc();
+            this.dataBus.push(this.cursorStack, UNKNOWN);
         } else {
             this.dataBus = new Balloc(128, "32u", 64);
             this.hashTable = new Map();
@@ -725,11 +737,10 @@ export class HashedLinkedListFactory {
      * utilizada na criação de listas.
      *
      * @param {number} memSize Tamanho inicial da memória do Balloc em bytes.
-     * @param {string} bucketSize Configuração dos buckets do Balloc.
      * @param {number} metadataSize Tamanho dos metadados do Balloc.
      */
-    constructor(memSize = 128, bucketSize = "32u", metadataSize = 64) {
-        this.memory = new Balloc(memSize, bucketSize, metadataSize);
+    constructor(memSize = 128, metadataSize = 64) {
+        this.memory = new Balloc(memSize, "32u", metadataSize);
     }
 
     /**
@@ -741,7 +752,7 @@ export class HashedLinkedListFactory {
      * @returns {HashedLinkedList} Nova instância de `LinkedList`.
      */
     createHashedLinkedList(cyclic = false) {
-        return new HashedLinkedList(cyclic, null, null, null, this.memory);
+        return new HashedLinkedList(_factoryToken, cyclic, this.memory);
     }
 
     /**

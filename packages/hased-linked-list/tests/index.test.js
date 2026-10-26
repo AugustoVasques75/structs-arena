@@ -4,7 +4,7 @@ import { HashedLinkedList, HashedLinkedListFactory } from "../src/index";
 
 const UNKNOWN = 0xFFFFFFFF >>> 0;
 
-describe("LinkedList", () => {
+describe("HashedLinkedList", () => {
     const createList = (cyclic = false) => new HashedLinkedList(cyclic, 128, "32u", 64);
 
     describe("Construtor e getters", () => {
@@ -421,15 +421,15 @@ describe("LinkedList", () => {
     });
 });
 
-describe("LinkedListFactory", () => {
+describe("HashedLinkedListFactory", () => {
     test("deve manter uma instância de Balloc", () => {
-        const factory = new HashedLinkedListFactory(128, "32u", 64);
+        const factory = new HashedLinkedListFactory(128, 64);
 
         expect(factory.memory).toBeInstanceOf(Balloc);
     });
 
     test("deve criar listas distintas com a mesma memória compartilhada", () => {
-        const factory = new HashedLinkedListFactory(128, "32u", 64);
+        const factory = new HashedLinkedListFactory(128, 64);
         const first = factory.createHashedLinkedList();
         const second = factory.createHashedLinkedList();
 
@@ -440,7 +440,7 @@ describe("LinkedListFactory", () => {
     });
 
     test("deve respeitar o parâmetro cyclic", () => {
-        const factory = new HashedLinkedListFactory(128, "32u", 64);
+        const factory = new HashedLinkedListFactory(128, 64);
         const linear = factory.createHashedLinkedList();
         const cyclic = factory.createHashedLinkedList(true);
 
@@ -449,7 +449,7 @@ describe("LinkedListFactory", () => {
     });
 
     test("listas criadas pela fábrica devem manter estados lógicos independentes", () => {
-        const factory = new HashedLinkedListFactory(128, "32u", 64);
+        const factory = new HashedLinkedListFactory(128, 64);
         const first = factory.createHashedLinkedList();
         const second = factory.createHashedLinkedList();
 
@@ -465,7 +465,7 @@ describe("LinkedListFactory", () => {
         expect(second.tail).toBe(99);
     });
 
-    describe("LinkedList — testes adversariais cegos", () => {
+    describe("HashedLinkedList — testes adversariais cegos", () => {
         const createList = (cyclic = false) => new HashedLinkedList(cyclic, 128, "32u", 64);
         describe("Invariantes estruturais", () => {
             test("deve preservar a ordem após 10.000 inserções e travessia completa", () => {
@@ -818,9 +818,9 @@ describe("LinkedListFactory", () => {
             });
         });
 
-        describe("LinkedListFactory — isolamento sob uso intercalado", () => {
+        describe("HashedLinkedListFactory — isolamento sob uso intercalado", () => {
             test("operações em uma lista não devem alterar o estado lógico de outra", () => {
-                const factory = new HashedLinkedListFactory(128, "32u", 64);
+                const factory = new HashedLinkedListFactory(128, 64);
                 const a = factory.createHashedLinkedList();
                 const b = factory.createHashedLinkedList(true);
                 const c = factory.createHashedLinkedList();
@@ -858,7 +858,7 @@ describe("LinkedListFactory", () => {
             });
 
             test("listas distintas devem manter seus cursores independentes", () => {
-                const factory = new HashedLinkedListFactory(128, "32u", 64);
+                const factory = new HashedLinkedListFactory(128, 64);
                 const a = factory.createHashedLinkedList();
                 const b = factory.createHashedLinkedList();
 
@@ -877,7 +877,7 @@ describe("LinkedListFactory", () => {
                 expect(a.next()).toBe(1);
             });
             test("listas distintas devem se manter independentes", () => {
-                const factory = new HashedLinkedListFactory(128, "32u", 64);
+                const factory = new HashedLinkedListFactory(128, 64);
                 const a = factory.createHashedLinkedList();
                 const b = factory.createHashedLinkedList();
 
@@ -899,7 +899,7 @@ describe("LinkedListFactory", () => {
         });
     });
 
-    describe("LinkedList", () => {
+    describe("HashedLinkedList", () => {
         describe("constructor e getters", () => {
             test("inicia vazia", () => {
                 const list = new HashedLinkedList();
@@ -1492,7 +1492,7 @@ describe("LinkedListFactory", () => {
         });
     });
 
-    describe("LinkedListFactory", () => {
+    describe("HashedLinkedListFactory", () => {
         test("expõe a instância de memória compartilhada", () => {
             const factory = new HashedLinkedListFactory();
 
@@ -1571,7 +1571,7 @@ describe("LinkedListFactory", () => {
         });
     });
 
-    describe("LinkedList: regressões estruturais", () => {
+    describe("HashedLinkedList: regressões estruturais", () => {
         test("delete atualiza tail ao remover um nó reciclado que é o último lógico", () => {
             const list = new HashedLinkedList(false, 128, "32u", 64);
 
@@ -1654,7 +1654,7 @@ describe("LinkedListFactory", () => {
         };
     }
 
-    describe("LinkedList — testes adversariais", () => {
+    describe("HashedLinkedList — testes adversariais", () => {
         describe("Reciclagem de índices físicos", () => {
             test("preserva a ordem lógica ao reutilizar um índice intermediário", () => {
                 const list = new HashedLinkedList(false, 128, "32u", 64);
@@ -1958,6 +1958,42 @@ describe("LinkedListFactory", () => {
                 expect(list.next()).toBe(30);
                 expect(list.next()).toBe(40);
                 expect(list.next()).toBe(20);
+            });
+            test("delete() atualiza cursores que apontam para o nó removido", () => {
+                const list = new HashedLinkedList();
+
+                list.insert("A");
+                list.insert("B");
+                list.insert("C");
+
+                // Cursor padrão -> A
+                expect(list.next()).toBe("A");
+
+                // Cria cursor 1 e posiciona em B
+                const cursor1 = list.createCursor();
+                list.setCursor(cursor1);
+
+                expect(list.next()).toBe("A");
+                expect(list.next()).toBe("B");
+
+                // Volta para o cursor padrão, que está em A.
+                list.setCursor(0);
+                expect(list.current).toBe("A");
+
+                // Cursor 1 continua em B.
+                list.setCursor(cursor1);
+                expect(list.current).toBe("B");
+
+                // Cursor padrão precisa ser o cursor que executará delete().
+                list.setCursor(0);
+                expect(list.current).toBe("A");
+
+                // Remove B.
+                expect(list.delete()).toBe("B");
+
+                // O cursor 1 estava em B e deve passar para C.
+                list.setCursor(cursor1);
+                expect(list.current).toBe("C");
             });
         });
 
