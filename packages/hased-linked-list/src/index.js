@@ -10,52 +10,42 @@ export class HashedLinkedList {
     #tail = UNKNOWN;
     #cursor = UNKNOWN;
     #cursorIdx = 0;
-    static #token = Symbol("SingledHashedLinkedList");
+    static #token = Symbol("HashedSingledLinkedList");
+
 
     /**
-     * Cria uma lista encadeada simples armazenada em blocos de memória Balloc.
-     * 
-     * @overload
-     * Cria os blocos necessários para armazenar os valores dos nós, 
-     * os índices dos sucessores e as pilhas auxiliares.
-     * Quando uma instância de Balloc é fornecida, ela é utilizada como memória
-     * compartilhada para os valores dos nós, enquanto os índices são mantidos
-     * em uma instância independente de Balloc.
-     * 
-     * @param {boolean} [cyclic=false] Define se a navegação por `next()` é
-     *                                 cíclica.
-     * @param {number} [memSize=128] Tamanho inicial da memória do Balloc
-     *                               utilizado para armazenar os valores.
-     * @param {string} [bucketSize="32u"] Configuração dos buckets do Balloc
-     *                                    utilizado para armazenar os valores.
-     * @param {number} [metadataSize=64] Tamanho dos metadados do Balloc
-     *                                   utilizado para armazenar os valores.
-     * @param {Balloc} [memory] Instância de Balloc compartilhada para armazenar
-     *                          os valores. Quando omitida, uma nova instância
-     *                          é criada com os parâmetros de memória.
+     * Cria uma lista simplesmente encadeada de crescimento monotônico,
+     * armazenada em blocos de memória Balloc, com uma tabela hash que associa
+     * os índices dos nós às respectivas referências nativas.
      *
      * @overload
-     * 
+     * Cria os blocos necessários para armazenar os valores dos nós,
+     * os índices dos sucessores e as pilhas auxiliares. Os índices dos nós
+     * são reutilizados por meio de uma pilha de reciclagem, enquanto a tabela
+     * hash mantém a correspondência entre cada índice de nó e sua referência
+     * nativa.
+     *
+     * @param {boolean} [cyclic=false] Define se a navegação por `next()` é
+     *                                 cíclica.
+     *
+     * @overload
+     *
      * Também permite restaurar uma lista a partir de um pacote serializado
      * produzido por `dump()`, utilizando o token privado da classe. Essa forma
-     * de construção é destinada ao uso interno por `LinkedList.load()`.
-     * 
+     * de construção é destinada ao uso interno por `HashedLinkedList.load()`.
+     *
      * @param {symbol} token Token privado da classe que autoriza a restauração.
      * @param {Buffer | Uint8Array} datapack Pacote serializado por `dump()`.
      * @param {{cursors?: boolean}} [options={cursors:false}] Define se os dados
      *        dos cursores presentes no pacote devem ser restaurados.
-     * @param {Balloc} [memory] Instância de Balloc utilizada para armazenar os
-     *                          valores restaurados. Quando omitida, uma nova
-     *                          instância é criada com os parâmetros de memória
-     *                          padrão.
      *
      * @throws {TypeError} Quando o pacote serializado não possui o formato
      *                     ou a versão esperados.
      */
-    constructor(arg1, arg2, arg3, arg4, arg5) {
+    constructor(arg1, arg2, arg3) {
         if (arg1 === HashedLinkedList.#token) {
             const pack = decode(arg2);
-            if (pack.format !== "LinkedList" || pack.version !== 1) throw new TypeError("Formato de dump inválido.");
+            if (pack.format !== "HashedLinkedList" || pack.version !== 1) throw new TypeError("Formato de dump inválido.");
 
             this.#cyclic = pack.cyclic;
             this.#head = pack.head;
@@ -66,26 +56,26 @@ export class HashedLinkedList {
             this.#cursor = cursors ? pack.cursor : UNKNOWN;
             this.#cursorIdx = cursors ? pack.cursorIdx : 0;
 
-            this.dataBus = arg4 ?? new Balloc(128, pack.type, 64);
+            this.dataBus = new Balloc(128, "32u", 64);
+            this.hashTable = pack.hashTable;
             this.values = this.dataBus.load(pack.data.values);
 
-            this.idxBus = new Balloc(128, "32u", 64);
-            this.idxNext = this.idxBus.load(pack.indexes.idxNext);
-            this.freeStack = this.idxBus.load(pack.indexes.freeStack);
-            this.cursorStack = cursors ? this.idxBus.load(pack.indexes.cursorStack) : this.idxBus.alloc();
-            this.cursorFreeStack = cursors ? this.idxBus.load(pack.indexes.cursorFreeStack) : this.idxBus.alloc();
-            if (!cursors) this.idxBus.push(this.cursorStack, UNKNOWN);
+            this.idxNext = this.dataBus.load(pack.indexes.idxNext);
+            this.freeStack = this.dataBus.load(pack.indexes.freeStack);
+            this.cursorStack = cursors ? this.dataBus.load(pack.indexes.cursorStack) : this.dataBus.alloc();
+            this.cursorFreeStack = cursors ? this.dataBus.load(pack.indexes.cursorFreeStack) : this.dataBus.alloc();
+            if (!cursors) this.dataBus.push(this.cursorStack, UNKNOWN);
             return;
         } else {
-            this.dataBus = arg5 ??= new Balloc(arg2 ??= 128, arg3 ??= "32u", arg4 ??= 64);;
-            this.idxBus = new Balloc(arg5.size, "32u", arg5.headerSize);
+            this.dataBus = new Balloc(128, "32u", 64);
+            this.hashTable = new Map();
             this.#cyclic = arg1 ?? false;
             this.values = this.dataBus.alloc();
-            this.idxNext = this.idxBus.alloc();
-            this.freeStack = this.idxBus.alloc();
-            this.cursorStack = this.idxBus.alloc();
-            this.cursorFreeStack = this.idxBus.alloc();
-            this.idxBus.push(this.cursorStack, UNKNOWN);
+            this.idxNext = this.dataBus.alloc();
+            this.freeStack = this.dataBus.alloc();
+            this.cursorStack = this.dataBus.alloc();
+            this.cursorFreeStack = this.dataBus.alloc();
+            this.dataBus.push(this.cursorStack, UNKNOWN);
         }
     }
 
@@ -100,7 +90,7 @@ export class HashedLinkedList {
      *                   não há nenhum índice disponível na pilha de reciclagem.
      */
     #recycleNode() {
-        return this.idxBus.occupied(this.freeStack) > 0 ? this.idxBus.pop(this.freeStack) : UNKNOWN;
+        return this.dataBus.occupied(this.freeStack) > 0 ? this.dataBus.pop(this.freeStack) : UNKNOWN;
     }
 
     /**
@@ -121,15 +111,16 @@ export class HashedLinkedList {
         if (idx === UNKNOWN) {
             if (this.dataBus.occupied(this.values) === this.dataBus.length(this.values)) {
                 this.dataBus.realloc(this.values);
-                this.idxBus.realloc(this.idxNext);
+                this.dataBus.realloc(this.idxNext);
             }
-            idx = this.idxBus.occupied(this.idxNext);
-            this.dataBus.push(this.values, value);
-            this.idxBus.push(this.idxNext, UNKNOWN);
+            idx = this.dataBus.occupied(this.idxNext);
+            this.dataBus.push(this.values, idx);
+            this.dataBus.push(this.idxNext, UNKNOWN);
         } else {
-            this.dataBus.set(this.values, idx, value);
-            this.idxBus.set(this.idxNext, idx, UNKNOWN);
+            this.dataBus.set(this.values, idx, idx);
+            this.dataBus.set(this.idxNext, idx, UNKNOWN);
         }
+        this.hashTable.set(idx, value);
         return idx;
     }
 
@@ -152,11 +143,11 @@ export class HashedLinkedList {
      * @returns {void}
      */
     #updateCursors(idx, newIdx) {
-        const length = this.idxBus.occupied(this.cursorStack);
+        const length = this.dataBus.occupied(this.cursorStack);
         for (let i = 0; i < length; i++) {
-            const cursor = this.idxBus.get(this.cursorStack, i);
+            const cursor = this.dataBus.get(this.cursorStack, i);
             if (cursor === DISABLED) continue;
-            if (cursor === idx) this.idxBus.set(this.cursorStack, i, newIdx);
+            if (cursor === idx) this.dataBus.set(this.cursorStack, i, newIdx);
         }
     }
 
@@ -179,7 +170,7 @@ export class HashedLinkedList {
         if (this.#head === UNKNOWN) {
             this.#head = this.#tail = idx;
         } else {
-            this.idxBus.set(this.idxNext, this.#tail, idx);
+            this.dataBus.set(this.idxNext, this.#tail, idx);
             this.#tail = idx;
         }
         return value;
@@ -203,7 +194,7 @@ export class HashedLinkedList {
             return this.insert(value);
         }
         const idx = this.#allocateNode(value);
-        this.idxBus.set(this.idxNext, idx, this.#head);
+        this.dataBus.set(this.idxNext, idx, this.#head);
         this.#head = idx;
         return value;
     }
@@ -234,34 +225,30 @@ export class HashedLinkedList {
             return undefined;
         }
 
-        const idx = this.idxBus.get(this.idxNext, this.#cursor);
-        const value = this.dataBus.get(this.values, idx);
-        const next = this.idxBus.get(this.idxNext, idx);
+        const idx = this.dataBus.get(this.idxNext, this.#cursor);
+        const v = this.dataBus.get(this.values, idx);
+        const value = this.hashTable.get(this.dataBus.get(this.values, idx));
+        const next = this.dataBus.get(this.idxNext, idx);
 
-        this.#updateCursors(
-            idx,
-            this.#cyclic && next === this.#tail ? this.#head : next
-        );
+        this.#updateCursors(idx, this.#cyclic && next === this.#tail ? this.#head : next);
 
-        this.idxBus.set(this.idxNext, this.#cursor, next);
+        this.dataBus.set(this.idxNext, this.#cursor, next);
+        this.hashTable.delete(v);
 
         // Atualiza a cauda independentemente de como o nó será liberado.
         if (this.#tail === idx) {
             this.#tail = this.#cursor;
         }
 
-        if (idx === this.idxBus.occupied(this.idxNext) - 1) {
+        if (idx === this.dataBus.occupied(this.idxNext) - 1) {
             this.dataBus.pop(this.values);
-            this.idxBus.pop(this.idxNext);
+            this.dataBus.pop(this.idxNext);
         } else {
-            if (
-                this.idxBus.occupied(this.freeStack) ===
-                this.idxBus.length(this.freeStack)
-            ) {
-                this.idxBus.realloc(this.freeStack);
+            if (this.dataBus.occupied(this.freeStack) === this.dataBus.length(this.freeStack)) {
+                this.dataBus.realloc(this.freeStack);
             }
 
-            this.idxBus.push(this.freeStack, idx);
+            this.dataBus.push(this.freeStack, idx);
         }
 
         return value;
@@ -290,11 +277,13 @@ export class HashedLinkedList {
         }
 
         const idx = this.#head;
-        const value = this.dataBus.get(this.values, idx);
-        const next = this.idxBus.get(this.idxNext, idx);
+        const v = this.dataBus.get(this.values, idx);
+        const value = this.hashTable.get(this.dataBus.get(this.values, idx));
+        const next = this.dataBus.get(this.idxNext, idx);
 
         // Os cursores que apontavam para o nó removido passam para o sucessor.
         this.#updateCursors(idx, next);
+        this.hashTable.delete(v);
 
         if (idx === this.#tail) {
             this.#head = UNKNOWN;
@@ -308,18 +297,15 @@ export class HashedLinkedList {
             }
         }
 
-        if (idx === this.idxBus.occupied(this.idxNext) - 1) {
+        if (idx === this.dataBus.occupied(this.idxNext) - 1) {
             this.dataBus.pop(this.values);
-            this.idxBus.pop(this.idxNext);
+            this.dataBus.pop(this.idxNext);
         } else {
-            if (
-                this.idxBus.occupied(this.freeStack) ===
-                this.idxBus.length(this.freeStack)
-            ) {
-                this.idxBus.realloc(this.freeStack);
+            if (this.dataBus.occupied(this.freeStack) === this.dataBus.length(this.freeStack)) {
+                this.dataBus.realloc(this.freeStack);
             }
 
-            this.idxBus.push(this.freeStack, idx);
+            this.dataBus.push(this.freeStack, idx);
         }
 
         return value;
@@ -357,18 +343,18 @@ export class HashedLinkedList {
                 if (this.#cursor === this.#tail) {
                     this.#cursor = this.#head;
                 } else {
-                    this.#cursor = this.idxBus.get(this.idxNext, this.#cursor);
+                    this.#cursor = this.dataBus.get(this.idxNext, this.#cursor);
                 }
             } else {
                 if (this.#cursor === this.#tail) {
                     return undefined;
                 } else {
-                    this.#cursor = this.idxBus.get(this.idxNext, this.#cursor);
+                    this.#cursor = this.dataBus.get(this.idxNext, this.#cursor);
                 }
             }
         }
 
-        return this.dataBus.get(this.values, this.#cursor);
+        return this.hashTable.get(this.dataBus.get(this.values, this.#cursor));
     }
 
     /**
@@ -402,8 +388,8 @@ export class HashedLinkedList {
             return this.#cyclic ? this.head : undefined;
         }
 
-        const idx = this.idxBus.get(this.idxNext, this.#cursor);
-        return this.dataBus.get(this.values, idx);
+        const idx = this.dataBus.get(this.idxNext, this.#cursor);
+        return this.hashTable.get(this.dataBus.get(this.values, idx));
     }
 
     /**
@@ -439,20 +425,21 @@ export class HashedLinkedList {
         this.#cursor = UNKNOWN;
         this.#cursorIdx = 0;
         this.dataBus.free(this.values);
-        this.idxBus.free(this.idxNext);
-        this.idxBus.free(this.freeStack);
-        this.idxBus.free(this.cursorStack);
-        this.idxBus.free(this.cursorFreeStack);
+        this.dataBus.free(this.idxNext);
+        this.dataBus.free(this.freeStack);
+        this.dataBus.free(this.cursorStack);
+        this.dataBus.free(this.cursorFreeStack);
+        this.hashTable.clear();
 
         this.dataBus.gc();
-        this.idxBus.gc();
+        this.dataBus.gc();
 
         this.values = this.dataBus.alloc();
-        this.idxNext = this.idxBus.alloc();
-        this.freeStack = this.idxBus.alloc();
-        this.cursorStack = this.idxBus.alloc();
-        this.cursorFreeStack = this.idxBus.alloc();
-        this.idxBus.push(this.cursorStack, UNKNOWN);
+        this.idxNext = this.dataBus.alloc();
+        this.freeStack = this.dataBus.alloc();
+        this.cursorStack = this.dataBus.alloc();
+        this.cursorFreeStack = this.dataBus.alloc();
+        this.dataBus.push(this.cursorStack, UNKNOWN);
     }
 
     /**
@@ -472,15 +459,15 @@ export class HashedLinkedList {
      * @returns {number} Identificador do novo cursor.
      */
     createCursor() {
-        if (this.idxBus.occupied(this.cursorFreeStack) > 0) {
-            const cursor = this.idxBus.pop(this.cursorFreeStack);
-            this.idxBus.set(this.cursorStack, cursor, UNKNOWN);
+        if (this.dataBus.occupied(this.cursorFreeStack) > 0) {
+            const cursor = this.dataBus.pop(this.cursorFreeStack);
+            this.dataBus.set(this.cursorStack, cursor, UNKNOWN);
             return cursor;
         }
 
-        const cursor = this.idxBus.occupied(this.cursorStack);
-        if (cursor === this.idxBus.length(this.cursorStack)) this.idxBus.realloc(this.cursorStack);
-        this.idxBus.push(this.cursorStack, UNKNOWN);
+        const cursor = this.dataBus.occupied(this.cursorStack);
+        if (cursor === this.dataBus.length(this.cursorStack)) this.dataBus.realloc(this.cursorStack);
+        this.dataBus.push(this.cursorStack, UNKNOWN);
         return cursor;
     }
 
@@ -503,24 +490,24 @@ export class HashedLinkedList {
       *                    o identificador não corresponde a um cursor removível.
       */
     deleteCursor(cursor) {
-        const length = this.idxBus.occupied(this.cursorStack);
+        const length = this.dataBus.occupied(this.cursorStack);
         if (!Number.isInteger(cursor) || cursor <= 0 || cursor >= length) return false;
-        if (this.idxBus.get(this.cursorStack, cursor) === DISABLED) return false;
+        if (this.dataBus.get(this.cursorStack, cursor) === DISABLED) return false;
 
-        this.idxBus.set(this.cursorStack, cursor, DISABLED);
+        this.dataBus.set(this.cursorStack, cursor, DISABLED);
 
         if (this.#cursorIdx === cursor) {
             this.#cursorIdx = 0;
-            this.#cursor = this.idxBus.get(this.cursorStack, 0);
+            this.#cursor = this.dataBus.get(this.cursorStack, 0);
         }
 
         if (cursor === length - 1) {
-            this.idxBus.pop(this.cursorStack);
+            this.dataBus.pop(this.cursorStack);
         } else {
-            if (this.idxBus.occupied(this.cursorFreeStack) === this.idxBus.length(this.cursorFreeStack)) {
-                this.idxBus.realloc(this.cursorFreeStack);
+            if (this.dataBus.occupied(this.cursorFreeStack) === this.dataBus.length(this.cursorFreeStack)) {
+                this.dataBus.realloc(this.cursorFreeStack);
             }
-            this.idxBus.push(this.cursorFreeStack, cursor);
+            this.dataBus.push(this.cursorFreeStack, cursor);
         }
 
         return true;
@@ -545,13 +532,13 @@ export class HashedLinkedList {
      *                    o identificador não corresponde a um cursor existente.
      */
     setCursor(cursor) {
-        const length = this.idxBus.occupied(this.cursorStack);
+        const length = this.dataBus.occupied(this.cursorStack);
         if (!Number.isInteger(cursor) || cursor < 0 || cursor >= length) return false;
 
-        const state = this.idxBus.get(this.cursorStack, cursor);
+        const state = this.dataBus.get(this.cursorStack, cursor);
         if (state === DISABLED) return false;
 
-        this.idxBus.set(this.cursorStack, this.#cursorIdx, this.#cursor);
+        this.dataBus.set(this.cursorStack, this.#cursorIdx, this.#cursor);
         this.#cursorIdx = cursor;
         this.#cursor = state;
 
@@ -581,13 +568,13 @@ export class HashedLinkedList {
      *                               quando o cursor de origem é inválido.
      */
     cloneCursor(cursor) {
-        const length = this.idxBus.occupied(this.cursorStack);
+        const length = this.dataBus.occupied(this.cursorStack);
         if (!Number.isInteger(cursor) || cursor < 0 || cursor >= length) return undefined;
-        if (this.idxBus.get(this.cursorStack, cursor) === DISABLED) return undefined;
+        if (this.dataBus.get(this.cursorStack, cursor) === DISABLED) return undefined;
 
-        const state = cursor === this.#cursorIdx ? this.#cursor : this.idxBus.get(this.cursorStack, cursor);
+        const state = cursor === this.#cursorIdx ? this.#cursor : this.dataBus.get(this.cursorStack, cursor);
         const clone = this.createCursor();
-        this.idxBus.set(this.cursorStack, clone, state);
+        this.dataBus.set(this.cursorStack, clone, state);
         return clone;
     }
 
@@ -608,7 +595,7 @@ export class HashedLinkedList {
      */
     dump(options = { cursors: false, }) {
         return encode({
-            format: "LinkedList",
+            format: "HashedLinkedList",
             version: 1,
             cyclic: this.#cyclic,
             type: this.dataBus.wordType,
@@ -620,23 +607,24 @@ export class HashedLinkedList {
             data: {
                 values: this.dataBus.dump(this.values)
             },
+            hashTable: this.hashTable,
             indexes: {
-                idxNext: this.idxBus.dump(this.idxNext),
-                freeStack: this.idxBus.dump(this.freeStack),
+                idxNext: this.dataBus.dump(this.idxNext),
+                freeStack: this.dataBus.dump(this.freeStack),
                 ...(options.cursors && {
-                    cursorStack: this.idxBus.dump(this.cursorStack),
-                    cursorFreeStack: this.idxBus.dump(this.cursorFreeStack)
+                    cursorStack: this.dataBus.dump(this.cursorStack),
+                    cursorFreeStack: this.dataBus.dump(this.cursorFreeStack)
                 })
             }
         });
     }
 
     /**
-     * Restaura uma lista encadeada a partir de um pacote binário.
+     * Restaura uma lista a partir de um pacote binário.
      *
      * Decodifica os dados produzidos por `dump()` e constrói uma nova
-     * instância de `LinkedList`, restaurando os blocos e o estado lógico
-     * da lista.
+     * instância de `HashedLinkedList`, restaurando os blocos e o estado lógico
+     * da lista, incluindo a tabela hash.
      *
      * Os dados dos cursores são restaurados somente quando estão presentes
      * no pacote e `options.cursors` é `true`.
@@ -644,14 +632,11 @@ export class HashedLinkedList {
      * @param {Buffer | Uint8Array} data Pacote serializado produzido por `dump()`.
      * @param {{cursors?: boolean}} [options={cursors:false}] Define se os dados
      *        de cursores presentes no pacote devem ser restaurados.
-     * @param {Balloc} [memory] Instância de Balloc utilizada para restaurar
-     *                          os valores. Quando omitida, uma nova instância
-     *                          é criada.
      * @returns {HashedLinkedList} Nova lista restaurada.
      * @throws {TypeError} Quando o formato ou a versão do pacote são inválidos.
      */
-    static load(data, options = { cursors: false, }, memory) {
-        return new HashedLinkedList(HashedLinkedList.#token, data, options, memory);
+    static load(data, options = { cursors: false }) {
+        return new HashedLinkedList(HashedLinkedList.#token, data, options);
     }
 
     /**
@@ -672,7 +657,7 @@ export class HashedLinkedList {
      *              quando nenhum nó está selecionado.
      */
     get current() {
-        return this.#cursor === UNKNOWN ? undefined : this.dataBus.get(this.values, this.#cursor);
+        return this.#cursor === UNKNOWN ? undefined : this.hashTable.get(this.dataBus.get(this.values, this.#cursor));
     }
 
     /**
@@ -685,7 +670,7 @@ export class HashedLinkedList {
      * @returns {*} Valor do primeiro nó, ou `undefined` quando a lista está vazia.
      */
     get head() {
-        return this.#head === UNKNOWN ? undefined : this.dataBus.get(this.values, this.#head);
+        return this.#head === UNKNOWN ? undefined : this.hashTable.get(this.dataBus.get(this.values, this.#head));
     }
 
     /**
@@ -697,7 +682,7 @@ export class HashedLinkedList {
      * @returns {*} Valor do último nó, ou `undefined` quando a lista está vazia.
      */
     get tail() {
-        return this.#tail === UNKNOWN ? undefined : this.dataBus.get(this.values, this.#tail);
+        return this.#tail === UNKNOWN ? undefined : this.hashTable.get(this.dataBus.get(this.values, this.#tail));
     }
 
     /**
@@ -727,7 +712,7 @@ export class HashedLinkedList {
      * @returns {number} Número lógico de nós presentes na lista.
      */
     get length() {
-        return this.idxBus.occupied(this.idxNext) - this.idxBus.occupied(this.freeStack);
+        return this.dataBus.occupied(this.idxNext) - this.dataBus.occupied(this.freeStack);
     }
 }
 

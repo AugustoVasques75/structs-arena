@@ -37,8 +37,8 @@ export class LinkedList {
      * @overload
      * 
      * Também permite restaurar uma lista a partir de um pacote serializado
-     * produzido por `dump()`, utilizando o token privado da classe. Essa forma
-     * de construção é destinada ao uso interno por `LinkedList.load()`.
+     * produzido por `dump()`. Essa forma de construção é destinada ao uso 
+     * interno por `LinkedList.load()`.
      * 
      * @param {symbol} token Token privado da classe que autoriza a restauração.
      * @param {Buffer | Uint8Array} datapack Pacote serializado por `dump()`.
