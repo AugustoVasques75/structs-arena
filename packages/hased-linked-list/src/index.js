@@ -59,8 +59,7 @@ export class HashedLinkedList {
             this.#cursorIdx = cursors ? pack.cursorIdx : 0;
 
             this.dataBus = new Balloc(128, "32u", 64);
-            this.hashTable = pack.hashTable;
-            this.values = this.dataBus.load(pack.data.values);
+            this.hashTable = pack.data.values;
 
             this.idxNext = this.dataBus.load(pack.indexes.idxNext);
             this.freeStack = this.dataBus.load(pack.indexes.freeStack);
@@ -72,7 +71,6 @@ export class HashedLinkedList {
             this.dataBus = arg3;
             this.hashTable = new Map();
             this.#cyclic = arg2 ?? false;
-            this.values = this.dataBus.alloc();
             this.idxNext = this.dataBus.alloc();
             this.freeStack = this.dataBus.alloc();
             this.cursorStack = this.dataBus.alloc();
@@ -82,7 +80,6 @@ export class HashedLinkedList {
             this.dataBus = new Balloc(128, "32u", 64);
             this.hashTable = new Map();
             this.#cyclic = arg1 ?? false;
-            this.values = this.dataBus.alloc();
             this.idxNext = this.dataBus.alloc();
             this.freeStack = this.dataBus.alloc();
             this.cursorStack = this.dataBus.alloc();
@@ -121,15 +118,12 @@ export class HashedLinkedList {
     #allocateNode(value) {
         let idx = this.#recycleNode();
         if (idx === UNKNOWN) {
-            if (this.dataBus.occupied(this.values) === this.dataBus.length(this.values)) {
-                this.dataBus.realloc(this.values);
+            if (this.dataBus.occupied(this.idxNext) === this.dataBus.length(this.idxNext)) {
                 this.dataBus.realloc(this.idxNext);
             }
             idx = this.dataBus.occupied(this.idxNext);
-            this.dataBus.push(this.values, idx);
             this.dataBus.push(this.idxNext, UNKNOWN);
         } else {
-            this.dataBus.set(this.values, idx, idx);
             this.dataBus.set(this.idxNext, idx, UNKNOWN);
         }
         this.hashTable.set(idx, value);
@@ -238,14 +232,13 @@ export class HashedLinkedList {
         }
 
         const idx = this.dataBus.get(this.idxNext, this.#cursor);
-        const v = this.dataBus.get(this.values, idx);
-        const value = this.hashTable.get(this.dataBus.get(this.values, idx));
+        const value = this.hashTable.get(idx);
         const next = this.dataBus.get(this.idxNext, idx);
 
         this.#updateCursors(idx, this.#cyclic && next === this.#tail ? this.#head : next);
 
         this.dataBus.set(this.idxNext, this.#cursor, next);
-        this.hashTable.delete(v);
+        this.hashTable.delete(idx);
 
         // Atualiza a cauda independentemente de como o nó será liberado.
         if (this.#tail === idx) {
@@ -253,7 +246,6 @@ export class HashedLinkedList {
         }
 
         if (idx === this.dataBus.occupied(this.idxNext) - 1) {
-            this.dataBus.pop(this.values);
             this.dataBus.pop(this.idxNext);
         } else {
             if (this.dataBus.occupied(this.freeStack) === this.dataBus.length(this.freeStack)) {
@@ -289,13 +281,12 @@ export class HashedLinkedList {
         }
 
         const idx = this.#head;
-        const v = this.dataBus.get(this.values, idx);
-        const value = this.hashTable.get(this.dataBus.get(this.values, idx));
+        const value = this.hashTable.get(idx);
         const next = this.dataBus.get(this.idxNext, idx);
 
         // Os cursores que apontavam para o nó removido passam para o sucessor.
         this.#updateCursors(idx, next);
-        this.hashTable.delete(v);
+        this.hashTable.delete(idx);
 
         if (idx === this.#tail) {
             this.#head = UNKNOWN;
@@ -310,7 +301,6 @@ export class HashedLinkedList {
         }
 
         if (idx === this.dataBus.occupied(this.idxNext) - 1) {
-            this.dataBus.pop(this.values);
             this.dataBus.pop(this.idxNext);
         } else {
             if (this.dataBus.occupied(this.freeStack) === this.dataBus.length(this.freeStack)) {
@@ -366,7 +356,7 @@ export class HashedLinkedList {
             }
         }
 
-        return this.hashTable.get(this.dataBus.get(this.values, this.#cursor));
+        return this.hashTable.get(this.#cursor);
     }
 
     /**
@@ -401,7 +391,7 @@ export class HashedLinkedList {
         }
 
         const idx = this.dataBus.get(this.idxNext, this.#cursor);
-        return this.hashTable.get(this.dataBus.get(this.values, idx));
+        return this.hashTable.get(idx);
     }
 
     /**
@@ -436,7 +426,6 @@ export class HashedLinkedList {
         this.#tail = UNKNOWN;
         this.#cursor = UNKNOWN;
         this.#cursorIdx = 0;
-        this.dataBus.free(this.values);
         this.dataBus.free(this.idxNext);
         this.dataBus.free(this.freeStack);
         this.dataBus.free(this.cursorStack);
@@ -446,7 +435,6 @@ export class HashedLinkedList {
         this.dataBus.gc();
         this.dataBus.gc();
 
-        this.values = this.dataBus.alloc();
         this.idxNext = this.dataBus.alloc();
         this.freeStack = this.dataBus.alloc();
         this.cursorStack = this.dataBus.alloc();
@@ -617,9 +605,8 @@ export class HashedLinkedList {
             cursorIdx: options.cursors ? this.#cursorIdx : 0,
             cursor: this.#cursor,
             data: {
-                values: this.dataBus.dump(this.values)
+                values: this.hashTable
             },
-            hashTable: this.hashTable,
             indexes: {
                 idxNext: this.dataBus.dump(this.idxNext),
                 freeStack: this.dataBus.dump(this.freeStack),
@@ -669,7 +656,7 @@ export class HashedLinkedList {
      *              quando nenhum nó está selecionado.
      */
     get current() {
-        return this.#cursor === UNKNOWN ? undefined : this.hashTable.get(this.dataBus.get(this.values, this.#cursor));
+        return this.#cursor === UNKNOWN ? undefined : this.hashTable.get(this.#cursor);
     }
 
     /**
@@ -682,7 +669,7 @@ export class HashedLinkedList {
      * @returns {*} Valor do primeiro nó, ou `undefined` quando a lista está vazia.
      */
     get head() {
-        return this.#head === UNKNOWN ? undefined : this.hashTable.get(this.dataBus.get(this.values, this.#head));
+        return this.#head === UNKNOWN ? undefined : this.hashTable.get(this.#head);
     }
 
     /**
@@ -694,7 +681,7 @@ export class HashedLinkedList {
      * @returns {*} Valor do último nó, ou `undefined` quando a lista está vazia.
      */
     get tail() {
-        return this.#tail === UNKNOWN ? undefined : this.hashTable.get(this.dataBus.get(this.values, this.#tail));
+        return this.#tail === UNKNOWN ? undefined : this.hashTable.get(this.#tail);
     }
 
     /**
