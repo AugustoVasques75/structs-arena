@@ -209,6 +209,28 @@ export class LinkedList {
     }
 
     /**
+     * Atualiza o valor armazenado no nó atualmente selecionado pelo cursor.
+     *
+     * Substitui o valor associado ao nó selecionado sem
+     * modificar sua posição, os links da lista ou o estado dos demais
+     * cursores.
+     *
+     * Se o cursor estiver desposicionado, nenhuma alteração é realizada
+     * e `false` é retornado.
+     *
+     * @param {*} value Novo valor a ser armazenado no nó selecionado.
+     * @returns {boolean} `true` quando o valor é atualizado; `false` quando
+     *                    nenhum nó está selecionado.
+     */
+    set(value) {
+         if (this.#cursor === UNKNOWN) return false;
+         
+         this.dataBus.set(this.values, this.#cursor, value);
+
+        return true;
+    }
+
+    /**
      * Remove o nó imediatamente seguinte ao nó atualmente selecionado.
      *
      * A operação depende diretamente de `current`: quando não existe um nó

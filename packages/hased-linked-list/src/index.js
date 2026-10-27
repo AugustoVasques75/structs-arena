@@ -17,33 +17,89 @@ export class HashedLinkedList {
 
 
     /**
-     * Cria uma lista simplesmente encadeada de crescimento monotônico,
-     * armazenada em blocos de memória Balloc, com uma tabela hash que associa
-     * os índices dos nós às respectivas referências nativas.
+     * Cria uma lista simplesmente encadeada com armazenamento baseado em Balloc
+     * e associação entre índices de nós e valores por meio de uma tabela hash.
+     *
+     * A construção pode ocorrer em quatro modalidades: criação independente,
+     * criação sobre memória compartilhada por uma factory, restauração
+     * independente de um pacote serializado ou restauração sobre memória
+     * compartilhada.
      *
      * @overload
-     * Cria os blocos necessários para armazenar os valores dos nós,
-     * os índices dos sucessores e as pilhas auxiliares. Os índices dos nós
-     * são reutilizados por meio de uma pilha de reciclagem, enquanto a tabela
-     * hash mantém a correspondência entre cada índice de nó e sua referência
-     * nativa.
+     * Cria uma lista independente com uma nova instância de Balloc.
      *
-     * @param {boolean} [cyclic=false] Define se a navegação por `next()` é
-     *                                 cíclica.
+     * Inicializa a tabela hash, os índices de sucessores e as pilhas auxiliares
+     * utilizadas para reciclagem de nós e gerenciamento de cursores. O cursor
+     * padrão é criado inicialmente sem posição selecionada.
+     *
+     * @param {boolean} [cyclic=false]
+     *        Define o comportamento de `next()` ao alcançar o último nó.
+     *        Quando `true`, a navegação retorna ao primeiro nó; quando `false`,
+     *        termina no último nó.
      *
      * @overload
+     * Cria uma lista utilizando uma instância de Balloc compartilhada por uma
+     * `HashedLinkedListFactory`.
      *
-     * Também permite restaurar uma lista a partir de um pacote serializado
-     * produzido por `dump()`, utilizando o token privado da classe. Essa forma
-     * de construção é destinada ao uso interno por `HashedLinkedList.load()`.
+     * Inicializa as estruturas da lista sobre o alocador fornecido, sem criar
+     * outra instância de Balloc. A tabela hash e os índices auxiliares são
+     * inicializados para uma lista vazia.
      *
-     * @param {symbol} token Token privado da classe que autoriza a restauração.
-     * @param {Buffer | Uint8Array} datapack Pacote serializado por `dump()`.
-     * @param {{cursors?: boolean}} [options={cursors:false}] Define se os dados
-     *        dos cursores presentes no pacote devem ser restaurados.
+     * @param {symbol} factoryToken
+     *        Token interno `_factoryToken`, utilizado para selecionar o caminho
+     *        de construção pela factory.
+     * @param {boolean} [cyclic=false]
+     *        Define se a navegação por `next()` deve ser cíclica.
+     * @param {Balloc} sharedMemory
+     *        Instância de Balloc compartilhada pela factory, utilizada para
+     *        alocar os índices dos sucessores e as pilhas auxiliares.
      *
-     * @throws {TypeError} Quando o pacote serializado não possui o formato
-     *                     ou a versão esperados.
+     * @overload
+     * Restaura uma lista a partir de um pacote CBOR produzido por `dump()`,
+     * utilizando uma nova instância de Balloc.
+     *
+     * Recupera o modo de navegação, os limites da lista, a tabela hash e os
+     * índices serializados. Os dados dos cursores são restaurados somente
+     * quando o pacote os contém e `options.cursors` é `true`.
+     *
+     * Quando os cursores não são restaurados, são criadas novas pilhas
+     * auxiliares e o cursor padrão permanece desposicionado.
+     *
+     * @param {symbol} restoreToken
+     *        Token privado `HashedLinkedList.#token`, utilizado para selecionar
+     *        o caminho de restauração independente.
+     * @param {Buffer | Uint8Array} serializedData
+     *        Pacote CBOR produzido por `dump()`, contendo os dados e os índices
+     *        necessários para reconstruir a lista.
+     * @param {{cursors?: boolean}} [options={cursors:false}]
+     *        Controla a restauração dos cursores. Quando `cursors` é `true`
+     *        e o pacote contém seus dados, restaura a pilha de cursores, a pilha
+     *        de identificadores recicláveis e o cursor ativo. Caso contrário,
+     *        essas estruturas são reinicializadas sem restaurar as posições
+     *        serializadas.
+     *
+     * @overload
+     * Restaura uma lista a partir de um pacote CBOR utilizando uma instância
+     * de Balloc compartilhada pela factory.
+     *
+     * Recupera os dados serializados e carrega os índices no alocador fornecido,
+     * preservando o compartilhamento da região de memória. A restauração dos
+     * cursores segue as mesmas regras da modalidade independente.
+     *
+     * @param {symbol} sharedRestoreToken
+     *        Token interno `_loadToken`, utilizado para selecionar o caminho
+     *        de restauração sobre memória compartilhada.
+     * @param {Buffer | Uint8Array} serializedData
+     *        Pacote CBOR produzido por `dump()`.
+     * @param {{cursors?: boolean}} [options={cursors:false}]
+     *        Controla a restauração dos cursores serializados.
+     * @param {Balloc} sharedMemory
+     *        Instância de Balloc na qual os índices serializados serão
+     *        carregados e na qual as estruturas auxiliares serão alocadas.
+     *
+     * @throws {TypeError}
+     *         Se o pacote decodificado não possuir `format: "HashedLinkedList"`
+     *         e `version: 1`.
      */
     constructor(arg1, arg2, arg3, arg4) {
         if (arg1 === HashedLinkedList.#token) {
@@ -54,7 +110,7 @@ export class HashedLinkedList {
             this.#head = pack.head;
             this.#tail = pack.tail;
 
-            const cursors = !pack.cursors ? false : arg3.cursors;
+            const cursors = !pack.cursors ? false : arg3?.cursors ?? false;
 
             this.#cursor = cursors ? pack.cursor : UNKNOWN;
             this.#cursorIdx = cursors ? pack.cursorIdx : 0;
@@ -85,7 +141,7 @@ export class HashedLinkedList {
             this.#head = pack.head;
             this.#tail = pack.tail;
 
-            const cursors = !pack.cursors ? false : arg3.cursors;
+            const cursors = !pack.cursors ? false : arg3?.cursors ?? false;
 
             this.#cursor = cursors ? pack.cursor : UNKNOWN;
             this.#cursorIdx = cursors ? pack.cursorIdx : 0;
@@ -226,6 +282,28 @@ export class HashedLinkedList {
         this.dataBus.set(this.idxNext, idx, this.#head);
         this.#head = idx;
         return value;
+    }
+
+    /**
+     * Atualiza o valor armazenado no nó atualmente selecionado pelo cursor.
+     *
+     * Substitui o valor associado ao nó selecionado em `hashTable`, sem
+     * modificar sua posição, os links da lista ou o estado dos demais
+     * cursores.
+     *
+     * Se o cursor estiver desposicionado, nenhuma alteração é realizada
+     * e `false` é retornado.
+     *
+     * @param {*} value Novo valor a ser armazenado no nó selecionado.
+     * @returns {boolean} `true` quando o valor é atualizado; `false` quando
+     *                    nenhum nó está selecionado.
+     */
+    set(value) {
+         if (this.#cursor === UNKNOWN) return false;
+
+        this.hashTable.set(this.#cursor, value);
+
+        return true;
     }
 
     /**

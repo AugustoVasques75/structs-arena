@@ -1739,6 +1739,151 @@ describe("LinkedListFactory", () => {
             });
         });
 
+                describe("set", () => {
+                    test("deve atualizar o valor do nó selecionado", () => {
+                        const list = new LinkedList();
+        
+                        list.insert(10);
+                        list.insert(20);
+                        list.insert(30);
+        
+                        expect(list.next()).toBe(10);
+                        expect(list.set(99)).toBe(true);
+        
+                        expect(list.current).toBe(99);
+                        expect(list.head).toBe(99);
+                        expect(list.tail).toBe(30);
+                        expect(list.length).toBe(3);
+        
+                        expect(list.next()).toBe(20);
+                        expect(list.next()).toBe(30);
+                        expect(list.next()).toBeUndefined();
+                    });
+        
+                    test("deve retornar false quando o cursor está desposicionado", () => {
+                        const list = new LinkedList();
+        
+                        list.insert(10);
+                        list.insert(20);
+        
+                        expect(list.current).toBeUndefined();
+                        expect(list.set(99)).toBe(false);
+        
+                        expect(list.length).toBe(2);
+                        expect(list.head).toBe(10);
+                        expect(list.tail).toBe(20);
+                        expect(list.current).toBeUndefined();
+        
+                        expect(list.next()).toBe(10);
+                    });
+        
+                    test("deve retornar false quando a lista está vazia", () => {
+                        const list = new LinkedList();
+        
+                        expect(list.set(99)).toBe(false);
+        
+                        expect(list.length).toBe(0);
+                        expect(list.head).toBeUndefined();
+                        expect(list.tail).toBeUndefined();
+                        expect(list.current).toBeUndefined();
+                    });
+
+        
+                    test("deve preservar a posição dos demais cursores", () => {
+                        const list = new LinkedList();
+        
+                        list.insert(10);
+                        list.insert(20);
+                        list.insert(30);
+        
+                        expect(list.next()).toBe(10);
+        
+                        const other = list.createCursor();
+        
+                        expect(list.setCursor(other)).toBe(true);
+                        expect(list.next()).toBe(10);
+                        expect(list.next()).toBe(20);
+        
+                        expect(list.setCursor(0)).toBe(true);
+                        expect(list.current).toBe(10);
+        
+                        expect(list.set(99)).toBe(true);
+                        expect(list.current).toBe(99);
+        
+                        expect(list.setCursor(other)).toBe(true);
+                        expect(list.current).toBe(20);
+                        expect(list.next()).toBe(30);
+                    });
+        
+                    test("deve permitir atualizar repetidamente o mesmo nó", () => {
+                        const list = new LinkedList();
+        
+                        list.insert(10);
+                        list.insert(20);
+        
+                        expect(list.next()).toBe(10);
+        
+                        expect(list.set(100)).toBe(true);
+                        expect(list.current).toBe(100);
+        
+                        expect(list.set(200)).toBe(true);
+                        expect(list.current).toBe(200);
+        
+                        expect(list.length).toBe(2);
+                        expect(list.tail).toBe(20);
+        
+                        expect(list.next()).toBe(20);
+                    });
+        
+                    test("deve atualizar o nó correto quando o cursor está no meio da lista", () => {
+                        const list = new LinkedList();
+        
+                        list.insert(10);
+                        list.insert(20);
+                        list.insert(30);
+        
+                        expect(list.next()).toBe(10);
+                        expect(list.next()).toBe(20);
+        
+                        expect(list.set(200)).toBe(true);
+        
+                        expect(list.current).toBe(200);
+                        expect(list.head).toBe(10);
+                        expect(list.tail).toBe(30);
+        
+                        list.reset();
+        
+                        expect(list.next()).toBe(10);
+                        expect(list.next()).toBe(200);
+                        expect(list.next()).toBe(30);
+                    });
+        
+                    test("deve atualizar o último nó sem alterar a estrutura da lista", () => {
+                        const list = new LinkedList();
+        
+                        list.insert(10);
+                        list.insert(20);
+                        list.insert(30);
+        
+                        expect(list.next()).toBe(10);
+                        expect(list.next()).toBe(20);
+                        expect(list.next()).toBe(30);
+        
+                        expect(list.set(300)).toBe(true);
+        
+                        expect(list.current).toBe(300);
+                        expect(list.tail).toBe(300);
+                        expect(list.length).toBe(3);
+                        expect(list.next()).toBeUndefined();
+        
+                        list.reset();
+        
+                        expect(list.next()).toBe(10);
+                        expect(list.next()).toBe(20);
+                        expect(list.next()).toBe(300);
+                    });
+                });
+
         describe("Transições de estado e remoção", () => {
             test("permite esvaziar e reutilizar a lista após reciclagem", () => {
                 const list = new LinkedList(false, 128, "32u", 64);
