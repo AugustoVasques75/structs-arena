@@ -5,6 +5,7 @@ const UNKNOWN = 0xFFFFFFFF >>> 0;
 const DISABLED = 0xFFFFFFFE >>> 0;
 
 const _factoryToken =  Symbol("HashedSingledLinkedListFactory");
+const _loadToken =  Symbol("HashedSingledLinkedListFactoryLoad");
 
 export class HashedLinkedList {
     #cyclic = false;
@@ -44,7 +45,7 @@ export class HashedLinkedList {
      * @throws {TypeError} Quando o pacote serializado não possui o formato
      *                     ou a versão esperados.
      */
-    constructor(arg1, arg2, arg3) {
+    constructor(arg1, arg2, arg3, arg4) {
         if (arg1 === HashedLinkedList.#token) {
             const pack = decode(arg2);
             if (pack.format !== "HashedLinkedList" || pack.version !== 1) throw new TypeError("Formato de dump inválido.");
@@ -76,6 +77,28 @@ export class HashedLinkedList {
             this.cursorStack = this.dataBus.alloc();
             this.cursorFreeStack = this.dataBus.alloc();
             this.dataBus.push(this.cursorStack, UNKNOWN);
+        } else if (arg1 === _loadToken) {
+             const pack = decode(arg2);
+            if (pack.format !== "HashedLinkedList" || pack.version !== 1) throw new TypeError("Formato de dump inválido.");
+
+            this.#cyclic = pack.cyclic;
+            this.#head = pack.head;
+            this.#tail = pack.tail;
+
+            const cursors = !pack.cursors ? false : arg3.cursors;
+
+            this.#cursor = cursors ? pack.cursor : UNKNOWN;
+            this.#cursorIdx = cursors ? pack.cursorIdx : 0;
+
+            this.dataBus = arg4;
+            this.hashTable = pack.data.values;
+
+            this.idxNext = this.dataBus.load(pack.indexes.idxNext);
+            this.freeStack = this.dataBus.load(pack.indexes.freeStack);
+            this.cursorStack = cursors ? this.dataBus.load(pack.indexes.cursorStack) : this.dataBus.alloc();
+            this.cursorFreeStack = cursors ? this.dataBus.load(pack.indexes.cursorFreeStack) : this.dataBus.alloc();
+            if (!cursors) this.dataBus.push(this.cursorStack, UNKNOWN);
+            return;
         } else {
             this.dataBus = new Balloc(128, "32u", 64);
             this.hashTable = new Map();
@@ -261,19 +284,17 @@ export class HashedLinkedList {
     /**
      * Remove o primeiro nó da lista.
      *
-     * O `head` é avançado para o sucessor do nó removido. Se o nó removido
-     * também estiver selecionado pelo cursor, `current` deixa de selecionar
-     * qualquer nó e passa a ser `undefined`.
+     * Atualiza `head` para o sucessor do nó removido. Se a lista ficar vazia,
+     * invalida `head`, `tail` e o cursor ativo.
      *
-     * Quando o primeiro nó também é o `tail`, a lista torna-se vazia e
-     * `head`, `tail` e `current` são invalidados.
+     * Os demais cursores que selecionavam o nó removido são atualizados
+     * para selecionar seu sucessor. Se o cursor ativo selecionava o nó
+     * removido, sua posição é invalidada e `current` passa a `undefined`.
      *
-     * Assim como em `delete()`, o índice removido é retirado fisicamente
-     * quando ocupa a última posição da alocação; caso contrário, é colocado
-     * em `freeStack` para reutilização.
+     * O índice removido é liberado diretamente quando ocupa o final da
+     * alocação; caso contrário, é armazenado em `freeStack` para reutilização.
      *
-     * @returns {*} Valor do primeiro nó removido, ou `undefined` quando
-     *              a lista está vazia.
+     * @returns {*} Valor removido, ou `undefined` se a lista estiver vazia.
      */
     deleteFirst() {
         if (this.#head === UNKNOWN) {
@@ -314,26 +335,19 @@ export class HashedLinkedList {
     }
 
     /**
-     * Avança o cursor e retorna o valor atualmente selecionado.
+     * Avança o cursor ativo e retorna o valor selecionado.
      *
-     * `current` é o estado observável mais diretamente associado a esta
-     * operação: após `next()` retornar, `current` contém exatamente o valor
-     * do nó para o qual o cursor foi movido.
+     * Se o cursor estiver desposicionado, seleciona `head`. Caso contrário,
+     * avança para o sucessor do nó atual.
      *
-     * Quando o cursor está inicialmente inválido, `next()` o posiciona no
-     * `head`. Nas chamadas seguintes, avança para o sucessor do nó atual.
+     * Em modo cíclico, avançar a partir de `tail` seleciona `head`.
+     * Em modo não cíclico, chamar `next()` quando o cursor já está em `tail`
+     * retorna `undefined` sem alterar sua posição.
      *
-     * Em uma lista cíclica, alcançar `tail` faz o cursor retornar ao `head`.
-     * Em uma lista não cíclica, alcançar `tail` faz `next()` retornar
-     * `undefined` sem alterar o cursor; portanto, `current` continua
-     * contendo o valor de `tail`.
+     * Se a lista estiver vazia, retorna `undefined`.
      *
-     * Quando a lista está vazia, retorna `undefined` e o cursor permanece
-     * inválido.
-     *
-     * @returns {*} Valor selecionado pelo cursor após o avanço, ou
-     *              `undefined` quando a lista está vazia ou quando uma
-     *              lista não cíclica já está posicionada em `tail`.
+     * @returns {*} Valor selecionado após o avanço, ou `undefined` se não
+     *        houver nó selecionável.
      */
     next() {
         if (this.#tail === this.#head && this.#head == UNKNOWN) return undefined;
@@ -360,24 +374,16 @@ export class HashedLinkedList {
     }
 
     /**
-     * Retorna o valor que seria selecionado pela próxima chamada a `next()`,
-     * sem alterar a posição do cursor.
+     * Retorna o valor que `next()` selecionaria, sem avançar o cursor.
      *
-     * `peek()` observa a próxima posição de navegação sem produzir qualquer
-     * efeito sobre `current`. Quando o cursor ainda não foi posicionado,
-     * `peek()` retorna o valor de `head`, pois essa é a posição que `next()`
-     * selecionaria em seguida.
+     * Se o cursor estiver desposicionado, retorna o valor de `head`.
+     * Em modo cíclico, quando o cursor está em `tail`, retorna o valor
+     * de `head`; em modo não cíclico, retorna `undefined`.
      *
-     * Em uma lista não cíclica, quando `current` está em `tail`, não existe
-     * próximo nó e `peek()` retorna `undefined`.
+     * Também retorna `undefined` quando a lista está vazia.
      *
-     * Em uma lista cíclica, quando `current` está em `tail`, a próxima posição
-     * é `head` e `peek()` retorna o valor do primeiro nó.
-     *
-     * Quando a lista está vazia, retorna `undefined`.
-     *
-     * @returns {*} Valor do nó que seria selecionado pela próxima chamada a
-     *              `next()`, ou `undefined` quando não existe próxima posição.
+     * @returns {*} Valor da próxima posição de navegação, ou `undefined`
+     *        quando não houver próxima posição.
      */
     peek() {
         if (this.#head === UNKNOWN) return undefined;
@@ -410,14 +416,16 @@ export class HashedLinkedList {
     }
 
     /**
-     * Remove todos os nós e reinicializa os blocos utilizados pela lista.
+     * Remove todos os nós e reinicializa os blocos da lista.
      *
-     * Libera as alocações atuais, executa a coleta de lixo dos alocadores
-     * e cria novos blocos vazios para os valores, sucessores e cursores.
-     * O cursor ativo retorna ao cursor padrão, identificado por `0`.
+     * Libera os blocos atuais, executa a coleta de lixo do alocador e cria
+     * novos blocos vazios. A tabela hash é esvaziada e os limites da lista
+     * são invalidados.
      *
-     * @param {boolean} [cyclic=this.#cyclic] Define o modo de navegação
-     *                                        da lista após a limpeza.
+     * O cursor padrão continua sendo o cursor ativo, mas fica desposicionado.
+     * O modo cíclico é definido pelo argumento `cyclic`.
+     *
+     * @param {boolean} [cyclic=this.#cyclic] Modo de navegação após a limpeza.
      * @returns {void}
      */
     clear(cyclic = this.#cyclic) {
@@ -580,18 +588,18 @@ export class HashedLinkedList {
 
 
     /**
-     * Serializa o estado da lista.
+     * Serializa o estado da lista em um pacote CBOR.
      *
-     * O pacote contém a versão do formato, o modo de navegação, os limites
-     * da lista, o índice do cursor ativo e os dados serializados dos blocos
-     * de valores, sucessores e pilhas auxiliares.
+     * O pacote contém os dados necessários para reconstruir os nós,
+     * seus sucessores, os índices recicláveis e, quando solicitado,
+     * o estado dos cursores.
      *
-     * O pacote pode ser utilizado por `LinkedList.load()` para restaurar
-     * uma instância da lista.
+     * O pacote pode ser restaurado por `HashedLinkedList.load()` ou pela
+     * factory correspondente.
      *
-     * @param {{cursors?: boolean}} [options={cursors:false}] Define se os
-     *        dados dos cursores e de suas pilhas auxiliares devem ser incluídos.
-     * @returns {Uint8Array} Pacote binário com o estado serializado da lista.
+     * @param {{cursors?: boolean}} [options={cursors:false}]
+     *        Define se o estado dos cursores deve ser incluído.
+     * @returns {Buffer} Pacote CBOR serializado.
      */
     dump(options = { cursors: false, }) {
         return encode({
@@ -619,23 +627,24 @@ export class HashedLinkedList {
     }
 
     /**
-     * Restaura uma lista a partir de um pacote binário.
+     * Restaura uma lista a partir de um pacote CBOR produzido por `dump()`.
      *
-     * Decodifica os dados produzidos por `dump()` e constrói uma nova
-     * instância de `HashedLinkedList`, restaurando os blocos e o estado lógico
-     * da lista, incluindo a tabela hash.
+     * Restaura os nós, seus valores, os índices sucessores e o modo de
+     * navegação. Os cursores são restaurados somente se estiverem presentes
+     * no pacote e `options.cursors` for `true`.
      *
-     * Os dados dos cursores são restaurados somente quando estão presentes
-     * no pacote e `options.cursors` é `true`.
-     *
-     * @param {Buffer | Uint8Array} data Pacote serializado produzido por `dump()`.
-     * @param {{cursors?: boolean}} [options={cursors:false}] Define se os dados
-     *        de cursores presentes no pacote devem ser restaurados.
-     * @returns {HashedLinkedList} Nova lista restaurada.
-     * @throws {TypeError} Quando o formato ou a versão do pacote são inválidos.
+     * @param {Buffer|Uint8Array} data Pacote serializado.
+     * @param {{cursors?: boolean}} [options={cursors:false}]
+     *        Define se os cursores disponíveis no pacote serão restaurados.
+     * @returns {HashedLinkedList} Nova instância restaurada.
+     * @throws {TypeError} Se o formato ou a versão do pacote forem inválidos.
      */
-    static load(data, options = { cursors: false }) {
-        return new HashedLinkedList(HashedLinkedList.#token, data, options);
+    static load(arg1, arg2, arg3, arg4) {
+        if (arg1 === _loadToken) {
+            return new HashedLinkedList(arg1, arg2, arg3 ?? { cursors: false }, arg4);
+        }
+
+        return new HashedLinkedList(HashedLinkedList.#token, arg1, arg2 ?? { cursors: false });
     }
 
     /**
@@ -731,27 +740,32 @@ export class HashedLinkedListFactory {
     }
 
     /**
-     * Cria uma instância de `LinkedList` utilizando a memória compartilhada
-     * mantida pela factory.
+     * Cria uma HashedLinkedList utilizando o Balloc compartilhado pela
+     * factory.
      *
-     * @param {boolean} cyclic Define se a navegação deve ser cíclica.
-     *                         Padrão: `false`.
-     * @returns {HashedLinkedList} Nova instância de `LinkedList`.
+     * @param {boolean} [cyclic=false] Define se a navegação por `next()`
+     *        é cíclica.
+     * @returns {HashedLinkedList} Lista criada sobre o armazenamento
+     *                             compartilhado da factory.
      */
     createHashedLinkedList(cyclic = false) {
         return new HashedLinkedList(_factoryToken, cyclic, this.memory);
     }
 
     /**
-     * Restaura uma lista encadeada a partir de um pacote serializado,
-     * utilizando a memória compartilhada da fábrica.
+     * Restaura uma HashedLinkedList utilizando o Balloc compartilhado pela
+     * factory.
      *
-     * @param {Buffer | Uint8Array} data Pacote produzido por `LinkedList.dump()`.
-     * @param {{cursors?: boolean}} [options={cursors:false}] Define se os dados
-     *        de cursores presentes no pacote devem ser restaurados.
-     * @returns {HashedLinkedList} Nova lista restaurada.
+     * Os dados serializados são carregados no armazenamento da factory,
+     * em vez de criar um Balloc independente.
+     *
+     * @param {Buffer|Uint8Array} data Pacote serializado por `dump()`.
+     * @param {{cursors?: boolean}} [options={cursors:false}]
+     *        Define se os cursores serializados devem ser restaurados.
+     * @returns {HashedLinkedList} Lista restaurada sobre o armazenamento
+     *                             compartilhado da factory.
      */
     loadHashedLinkedList(data, options = { cursors: false, }) {
-        return HashedLinkedList.load(data, options, this.memory);
+        return HashedLinkedList.load(_loadToken, data, options, this.memory);
     }
 }
