@@ -622,6 +622,7 @@ export class LinkedList {
      * @returns {Uint8Array} Pacote binário com o estado serializado da lista.
      */
     dump(options = { cursors: false, }) {
+        this.idxBus.set(this.cursorStack, this.#cursorIdx, this.#cursor);
         return encode({
             format: "LinkedList",
             version: 1,

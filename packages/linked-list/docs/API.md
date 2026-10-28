@@ -21,17 +21,55 @@ A API Balloc pode ser encontrada em:
 | Japanese | [API — balloc.ja.md](https://github.com/AugustoVasques75/balloc/blob/main/docs/API%20%E2%80%94%20balloc.ja.md) |
 | Portuguese | [API — balloc.pt.md](https://github.com/AugustoVasques75/balloc/blob/main/docs/API%20%E2%80%94%20balloc.pt.md) |
 
+
+## Árvore ontológica da API
+
+- `LinkedList`
+  - **Inserção**
+    - `insert(value)` — insere no final.
+    - `insertFirst(value)` — insere no início.
+  - **Remoção**
+    - `delete()` — remove o nó seguinte ao cursor ativo.
+    - `deleteFirst()` — remove o primeiro nó.
+    - `clear(cyclic)` — remove todos os nós e reinicializa a lista.
+  - **Navegação**
+    - `next()` — avança o cursor ativo.
+    - `peek()` — consulta o próximo valor sem avançar.
+    - `reset()` — desposiciona o cursor ativo.
+  - **Manipulação de valores**
+    - `set(value)` — atualiza o valor do nó selecionado.
+  - **Gerenciamento de cursores**
+    - `createCursor()` — cria um cursor independente.
+    - `cloneCursor(cursor)` — clona a posição de um cursor.
+    - `setCursor(cursor)` — seleciona o cursor ativo.
+    - `deleteCursor(cursor)` — remove um cursor independente.
+  - **Serialização**
+    - `dump(options)` — serializa o estado da lista.
+    - `load(data, options, memory)` — restaura uma lista serializada.
+  - **Propriedades de estado**
+    - `current` — valor do nó selecionado.
+    - `head` — valor do primeiro nó.
+    - `tail` — valor do último nó.
+    - `length` — quantidade lógica de nós.
+    - `isCyclic` — indica o modo de navegação cíclica.
+
+- `LinkedListFactory`
+  - **Criação**
+    - `createLinkedList(cyclic)` — cria uma lista com memória compartilhada.
+  - **Restauração**
+    - `loadLinkedList(data, options)` — restaura uma lista usando a memória compartilhada.
+  - **Propriedades de estado**
+    - `memory` — instância compartilhada de `Balloc`.
+
 ### 1.1. Construtor
 
+A construção pública aceita os parâmetros de navegação e memória:
+
 ```js
-new LinkedList(
-    cyclic = false,
-    memSize = 128,
-    bucketSize = "32u",
-    metadataSize = 64,
-    memory
-)
+new LinkedList(cyclic = false, memSize = 128, bucketSize = "32u", metadataSize = 64, memory)
 ```
+
+O construtor também possui uma sobrecarga interna, usada por `LinkedList.load()`, que recebe um token privado, o pacote serializado, as opções de restauração e, opcionalmente, uma instância de `Balloc`. Essa sobrecarga não constitui uma interface pública de construção.
 
 | Parâmetro | Tipo | Padrão | Descrição |
 |---|---|---|---|
@@ -43,7 +81,26 @@ new LinkedList(
 
 Quando `memory` é omitido, o construtor cria uma nova instância de `Balloc` com os parâmetros de memória informados.
 
-Quando `memory` é fornecido, a lista utiliza essa instância para armazenar os valores. Os índices dos sucessores e as pilhas auxiliares continuam sendo mantidos em uma instância independente de `Balloc`.
+Quando `memory` é fornecido, a lista utiliza essa instância para armazenar os valores. Os índices dos sucessores e as pilhas auxiliares continuam sendo mantidos em uma instância independente de `Balloc`. O tamanho e o cabeçalho desse alocador de índices são obtidos da instância compartilhada.
+
+`bucketSize` define o tipo numérico dos valores do nós.
+
+| Valor | Tipo |
+|---|---|
+| `"8i"` | Inteiro com sinal de 8 bits |
+| `"16i"` | Inteiro com sinal de 16 bits |
+| `"32i"` | Inteiro com sinal de 32 bits |
+| `"64i"` | Inteiro com sinal de 64 bits |
+| `"8u"` | Inteiro sem sinal de 8 bits |
+| `"16u"` | Inteiro sem sinal de 16 bits |
+| `"32u"` | Inteiro sem sinal de 32 bits |
+| `"64u"` | Inteiro sem sinal de 64 bits |
+| `"32f"` | Ponto flutuante de 32 bits |
+| `"64f"` | Ponto flutuante de 64 bits |
+
+O padrão utilizado por `LinkedList` e `LinkedListFactory` é `"32u"`.
+
+A aceitação efetiva de cada tipo depende da implementação de `Balloc`. Tipos não confirmados pela implementação não devem ser tratados como suportados.
 
 O construtor também possui uma sobrecarga interna utilizada por `LinkedList.load()` para restaurar uma lista a partir de um pacote serializado. Essa sobrecarga recebe um token privado da classe, o pacote binário, as opções de restauração e, opcionalmente, uma instância de `Balloc`. Não constitui uma interface pública de construção.
 
@@ -101,17 +158,29 @@ Remove o primeiro nó da lista.
 
 **Retorno:** `*` — valor removido ou `undefined` quando a lista está vazia.
 
+#### `set(value)`
+
+Atualiza o valor armazenado no nó atualmente selecionado pelo cursor ativo.
+
+- Substitui o valor do nó sem alterar sua posição, os links da lista ou o estado dos demais cursores.
+- Se o cursor não estiver posicionado, não realiza alterações.
+
+| Parâmetro | Tipo | Descrição |
+|---|---|---|
+| `value` | `*` | Novo valor a ser armazenado no nó selecionado. |
+
+**Retorno:** `boolean` — `true` quando o valor é atualizado; `false` quando nenhum nó está selecionado.
+
 #### `next()`
 
-Avança o cursor ativo e retorna o valor selecionado após o avanço.
+Avança o cursor ativo e informa se o avanço foi realizado.
 
-- Se o cursor estiver inválido, posiciona-o em `head`.
-- Em uma lista cíclica, avançar a partir de `tail` posiciona o cursor em `head`.
-- Em uma lista não cíclica, se o cursor já estiver em `tail`, retorna `undefined` sem alterar sua posição.
-- Quando a lista está vazia, retorna `undefined` e mantém o cursor inválido.
-- Em uma lista não cíclica, o cursor permanece selecionando `tail` após uma chamada que retorna `undefined` por ter atingido o final.
+- Se o cursor estiver desposicionado, seleciona `head`.
+- Em uma lista cíclica, avançar a partir de `tail` seleciona `head`.
+- Em uma lista não cíclica, se o cursor já estiver em `tail`, retorna `false` sem alterar sua posição.
+- Quando a lista está vazia, retorna `false`.
 
-**Retorno:** `*` — valor selecionado ou `undefined` quando não há nó selecionável.
+**Retorno:** `boolean` — `true` após o avanço; `false` quando não há nó selecionável.
 
 #### `peek()`
 
@@ -134,25 +203,27 @@ Invalida a posição do cursor ativo.
 
 **Retorno:** `void`.
 
-#### `clear(cyclic = this.isCyclic)`
+#### `clear(cyclic = this.#cyclic)`
 
 Remove todos os nós e reinicializa os blocos utilizados pela lista.
 
 | Parâmetro | Tipo | Padrão | Descrição |
 |---|---|---|---|
-| `cyclic` | `boolean` | Modo atual | Define o modo de navegação após a limpeza. |
+| `cyclic` | `boolean` | `this.#cyclic` (modo atual) | Define o modo de navegação após a limpeza. |
 
 A operação:
 
+- Os nós da lista são removidos.
 - Atualiza o modo cíclico conforme o argumento.
 - Invalida `head`, `tail` e a posição do cursor ativo.
-- Reinicializa o índice do cursor ativo para `0`.
-- Libera as alocações de valores, sucessores e pilhas auxiliares.
+- O cursor ativo retorna ao cursor padrão, de identificador 0.
+- Libera as alocações de valores, sucessores e cursores.
 - Executa a coleta de lixo dos alocadores.
-- Cria novos blocos vazios para os valores, sucessores e pilhas auxiliares.
+- Cria novos blocos vazios para os valores, sucessores e cursores.
 - Reinicializa o cursor padrão como não posicionado.
 
 A limpeza mantém as instâncias dos alocadores associadas à lista, mas recria as alocações utilizadas.
+A lista pode criar novos cursores normalmente depois de `clear()`.
 
 **Retorno:** `void`.
 
@@ -235,7 +306,7 @@ O pacote contém:
 - Pilha de índices livres.
 - Quando `options.cursors` é verdadeiro, dados dos cursores, da pilha de cursores e da pilha de identificadores livres.
 
-Quando a opção de cursores está desativada, o índice do cursor ativo é serializado como `0`, e as pilhas de cursores são omitidas do pacote. q
+Quando a opção de cursores está desativada, o índice do cursor ativo é serializado como `0`, e as pilhas de cursores são omitidas do pacote.
 
 **Retorno:** `Uint8Array` — pacote binário que pode ser utilizado por `LinkedList.load()`.
 
@@ -383,36 +454,16 @@ A implementação delega a restauração para `LinkedList.load()`, fornecendo `t
 
 ---
 
-## 3. Tipos de `bucketSize` do `Balloc`
 
-`bucketSize` define o tipo numérico dos elementos do alocador. Não representa a quantidade máxima de nós da lista.
+## Apêndice.
 
-| Valor | Tipo |
-|---|---|
-| `"8i"` | Inteiro com sinal de 8 bits |
-| `"16i"` | Inteiro com sinal de 16 bits |
-| `"32i"` | Inteiro com sinal de 32 bits |
-| `"64i"` | Inteiro com sinal de 64 bits |
-| `"8u"` | Inteiro sem sinal de 8 bits |
-| `"16u"` | Inteiro sem sinal de 16 bits |
-| `"32u"` | Inteiro sem sinal de 32 bits |
-| `"64u"` | Inteiro sem sinal de 64 bits |
-| `"32f"` | Ponto flutuante de 32 bits |
-| `"64f"` | Ponto flutuante de 64 bits |
+### A. Contratos relevantes para os testes
 
-O padrão utilizado por `LinkedList` e `LinkedListFactory` é `"32u"`.
-
-A aceitação efetiva de cada tipo depende da implementação de `Balloc`. Tipos não confirmados pela implementação não devem ser tratados como suportados.
-
----
-
-## 4. Contratos relevantes para os testes
-
-- **Lista vazia:** `head`, `tail` e `current` retornam `undefined` quando não há um valor correspondente. `next()`, `peek()`, `delete()` e `deleteFirst()` retornam `undefined` quando não há nó selecionável ou removível, conforme seus contratos.
+- **Lista vazia:** `head`, `tail` e `current` retornam `undefined` quando não há um valor correspondente. `next()` retorna `false`; `peek()`, `delete()` e `deleteFirst()` retornam `undefined` quando não há nó selecionável ou removível, conforme seus contratos.
 - **Cursor ativo:** `current`, `next()`, `peek()` e `reset()` operam sobre o cursor selecionado por `setCursor()`.
 - **Cursores independentes:** cada cursor mantém sua própria posição de navegação. Criar, clonar, selecionar ou remover um cursor não deve ser confundido com modificar a estrutura dos nós.
 - **Lista cíclica:** alcançar `tail` permite retornar a `head` na navegação. As operações de remoção também consideram o modo cíclico ao atualizar os cursores que selecionam nós removidos.
-- **Lista não cíclica:** alcançar `tail` não permite avançar para `head`. Uma chamada a `next()` que encontra o cursor em `tail` retorna `undefined` e preserva sua posição.
+- **Lista não cíclica:** alcançar `tail` não permite avançar para `head`. Uma chamada a `next()` que encontra o cursor em `tail` retorna `false` e preserva sua posição.
 - **Inserção:** `insert()` e `insertFirst()` não reposicionam o cursor ativo.
 - **Remoção:** devem ser verificados separadamente o valor retornado, a atualização dos limites da lista, a posição dos cursores e a reutilização dos índices.
 - **Serialização:** os dados dos cursores só são incluídos quando `dump({ cursors: true })` é utilizado. A restauração desses dados depende também de `options.cursors` em `load()` ou `loadLinkedList()`.
