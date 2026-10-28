@@ -61,7 +61,7 @@ export class LinkedList {
             this.#head = pack.head;
             this.#tail = pack.tail;
 
-            const cursors = !pack.cursors ? false : arg3.cursors;
+            const cursors = !pack.cursors ? false : arg3?.cursors ?? false;
 
             this.#cursor = cursors ? pack.cursor : UNKNOWN;
             this.#cursorIdx = cursors ? pack.cursorIdx : 0;
@@ -359,7 +359,7 @@ export class LinkedList {
      *
      * Se a lista estiver vazia, retorna `false`.
      *
-     * @returns {*} `true` após o avanço, ou `fase` se não
+     * @returns {boolean} `true` após o avanço, ou `fase` se não
      *        houver nó selecionável.
      */
     next() {
@@ -720,7 +720,7 @@ export class LinkedList {
      *
      * Quando verdadeiro, alcançar `tail` faz a próxima movimentação retornar
      * ao `head`. Quando falso, `next()` permanece em `tail` depois de atingir
-     * o fim e passa a retornar `undefined`.
+     * o fim e passa a retornar `false`.
      *
      * @returns {boolean} `true` quando a travessia é cíclica; caso contrário,
      *                    `false`.
