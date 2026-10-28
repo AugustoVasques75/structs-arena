@@ -413,22 +413,22 @@ export class HashedLinkedList {
     }
 
     /**
-     * Avança o cursor ativo e retorna o valor selecionado.
+     * Avança o cursor ativo e retorna `true` em caso de sucesso.
      *
      * Se o cursor estiver desposicionado, seleciona `head`. Caso contrário,
      * avança para o sucessor do nó atual.
      *
      * Em modo cíclico, avançar a partir de `tail` seleciona `head`.
      * Em modo não cíclico, chamar `next()` quando o cursor já está em `tail`
-     * retorna `undefined` sem alterar sua posição.
+     * retorna `false` sem alterar sua posição.
      *
-     * Se a lista estiver vazia, retorna `undefined`.
+     * Se a lista estiver vazia, retorna `false`.
      *
-     * @returns {*} Valor selecionado após o avanço, ou `undefined` se não
+     * @returns {*} `true` após o avanço, ou `undefined` se não
      *        houver nó selecionável.
      */
     next() {
-        if (this.#tail === this.#head && this.#head == UNKNOWN) return undefined;
+        if (this.#tail === this.#head && this.#head == UNKNOWN) return false;
 
         if (this.#cursor === UNKNOWN) {
             this.#cursor = this.#head;
@@ -441,14 +441,14 @@ export class HashedLinkedList {
                 }
             } else {
                 if (this.#cursor === this.#tail) {
-                    return undefined;
+                    return false;
                 } else {
                     this.#cursor = this.dataBus.get(this.idxNext, this.#cursor);
                 }
             }
         }
 
-        return this.hashTable[this.#cursor];
+        return true;
     }
 
     /**

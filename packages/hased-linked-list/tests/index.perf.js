@@ -2,7 +2,7 @@ import { HashedLinkedList } from "../src/index.js";
 
 function runBenchmark() {
     const iterations = 1_000_000;
-    const list = new HashedLinkedList(false, 16, "32u", 16);
+    const list = new HashedLinkedList(false);
 
     console.log(`Iniciando teste de performance com ${iterations.toLocaleString()} operações...\n`);
 
@@ -21,7 +21,7 @@ function runBenchmark() {
     list.reset();
     start = performance.now();
     for (let i = 0; i < iterations; i++) {
-        if ( list.next() !== i) console.log(`Erro retornado ${v} esperado ${i}`);
+        if ( !list.next() ) console.log(`Erro retornado em ${i}`);
     }
     duration = performance.now() - start;
     opsPerSec = (iterations / (duration / 1000));
