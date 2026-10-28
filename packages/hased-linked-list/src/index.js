@@ -424,7 +424,7 @@ export class HashedLinkedList {
      *
      * Se a lista estiver vazia, retorna `false`.
      *
-     * @returns {*} `true` após o avanço, ou `undefined` se não
+     * @returns {*} `true` após o avanço, ou `false` se não
      *        houver nó selecionável.
      */
     next() {

@@ -347,30 +347,23 @@ export class LinkedList {
         return value;
     }
 
-    /**
-     * Avança o cursor e retorna o valor atualmente selecionado.
+   /**
+     * Avança o cursor ativo e retorna `true` em caso de sucesso.
      *
-     * `current` é o estado observável mais diretamente associado a esta
-     * operação: após `next()` retornar, `current` contém exatamente o valor
-     * do nó para o qual o cursor foi movido.
+     * Se o cursor estiver desposicionado, seleciona `head`. Caso contrário,
+     * avança para o sucessor do nó atual.
      *
-     * Quando o cursor está inicialmente inválido, `next()` o posiciona no
-     * `head`. Nas chamadas seguintes, avança para o sucessor do nó atual.
+     * Em modo cíclico, avançar a partir de `tail` seleciona `head`.
+     * Em modo não cíclico, chamar `next()` quando o cursor já está em `tail`
+     * retorna `false` sem alterar sua posição.
      *
-     * Em uma lista cíclica, alcançar `tail` faz o cursor retornar ao `head`.
-     * Em uma lista não cíclica, alcançar `tail` faz `next()` retornar
-     * `undefined` sem alterar o cursor; portanto, `current` continua
-     * contendo o valor de `tail`.
+     * Se a lista estiver vazia, retorna `false`.
      *
-     * Quando a lista está vazia, retorna `undefined` e o cursor permanece
-     * inválido.
-     *
-     * @returns {*} Valor selecionado pelo cursor após o avanço, ou
-     *              `undefined` quando a lista está vazia ou quando uma
-     *              lista não cíclica já está posicionada em `tail`.
+     * @returns {*} `true` após o avanço, ou `fase` se não
+     *        houver nó selecionável.
      */
     next() {
-        if (this.#tail === this.#head && this.#head == UNKNOWN) return undefined;
+        if (this.#tail === this.#head && this.#head == UNKNOWN) return false;
 
         if (this.#cursor === UNKNOWN) {
             this.#cursor = this.#head;
@@ -383,14 +376,14 @@ export class LinkedList {
                 }
             } else {
                 if (this.#cursor === this.#tail) {
-                    return undefined;
+                    return false;
                 } else {
                     this.#cursor = this.idxBus.get(this.idxNext, this.#cursor);
                 }
             }
         }
 
-        return this.dataBus.get(this.values, this.#cursor);
+        return true;
     }
 
     /**

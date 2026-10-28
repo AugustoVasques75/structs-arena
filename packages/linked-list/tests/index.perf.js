@@ -21,7 +21,7 @@ function runBenchmark() {
     list.reset();
     start = performance.now();
     for (let i = 0; i < iterations; i++) {
-        if ( list.next() !== i) console.log(`Erro retornado ${v} esperado ${i}`);
+        if (!list.next()) console.log(`Erro retornado em ${i}`);
     }
     duration = performance.now() - start;
     opsPerSec = (iterations / (duration / 1000));

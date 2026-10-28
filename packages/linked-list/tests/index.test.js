@@ -74,7 +74,7 @@ describe("LinkedList", () => {
             list.insert(10);
             list.insert(20);
 
-            expect(list.next()).toBe(10);
+            expect(list.next()).toBe(true);
             list.insert(30);
             expect(list.current).toBe(10);
 
@@ -94,7 +94,7 @@ describe("LinkedList", () => {
             expect(list.length).toBe(4);
             expect(list.head).toBe(5);
             expect(list.tail).toBe(30);
-            expect([list.next(), list.next(), list.next(), list.next()]).toEqual([5, 10, 20, 30]);
+            expect([list.next(), list.next(), list.next(), list.next()]).toEqual([true, true, true, true]);
         });
     });
 
@@ -105,9 +105,9 @@ describe("LinkedList", () => {
             list.insert(20);
 
             expect(list.current).toBeUndefined();
-            expect(list.next()).toBe(10);
+            expect(list.next()).toBe(true);
             expect(list.current).toBe(10);
-            expect(list.next()).toBe(20);
+            expect(list.next()).toBe(true);
             expect(list.current).toBe(20);
         });
 
@@ -116,9 +116,9 @@ describe("LinkedList", () => {
             list.insert(10);
             list.insert(20);
 
-            expect(list.next()).toBe(10);
-            expect(list.next()).toBe(20);
-            expect(list.next()).toBeUndefined();
+            expect(list.next()).toBe(true);
+            expect(list.next()).toBe(true);
+            expect(list.next()).toBe(false);
             expect(list.current).toBe(20);
         });
 
@@ -129,7 +129,7 @@ describe("LinkedList", () => {
 
             expect(list.peek()).toBe(10);
             expect(list.current).toBeUndefined();
-            expect(list.next()).toBe(10);
+            expect(list.next()).toBe(true);
             expect(list.peek()).toBe(20);
             expect(list.current).toBe(10);
             expect(list.peek()).toBe(20);
@@ -140,7 +140,7 @@ describe("LinkedList", () => {
             const list = createList();
             list.insert(10);
 
-            expect(list.next()).toBe(10);
+            expect(list.next()).toBe(true);
             expect(list.peek()).toBeUndefined();
             expect(list.current).toBe(10);
         });
@@ -150,17 +150,17 @@ describe("LinkedList", () => {
             list.insert(10);
             list.insert(20);
 
-            expect(list.next()).toBe(10);
+            expect(list.next()).toBe(true);
             list.reset();
 
             expect(list.current).toBeUndefined();
-            expect(list.next()).toBe(10);
+            expect(list.next()).toBe(true);
         });
 
         test("next e peek devem retornar undefined em lista vazia", () => {
             const list = createList();
 
-            expect(list.next()).toBeUndefined();
+            expect(list.next()).toBe(false);
             expect(list.peek()).toBeUndefined();
             expect(list.current).toBeUndefined();
             expect(list.length).toBe(0);
@@ -173,9 +173,9 @@ describe("LinkedList", () => {
             list.insert(10);
             list.insert(20);
 
-            expect(list.next()).toBe(10);
-            expect(list.next()).toBe(20);
-            expect(list.next()).toBe(10);
+            expect(list.next()).toBe(true);
+            expect(list.next()).toBe(true);
+            expect(list.next()).toBe(true);
             expect(list.current).toBe(10);
         });
 
@@ -184,8 +184,8 @@ describe("LinkedList", () => {
             list.insert(10);
             list.insert(20);
 
-            expect(list.next()).toBe(10);
-            expect(list.next()).toBe(20);
+            expect(list.next()).toBe(true);
+            expect(list.next()).toBe(true);
             expect(list.peek()).toBe(10);
             expect(list.current).toBe(20);
         });
@@ -195,18 +195,18 @@ describe("LinkedList", () => {
             list.insert(10);
             list.insert(20);
 
-            expect(list.next()).toBe(10);
-            expect(list.next()).toBe(20);
+            expect(list.next()).toBe(true);
+            expect(list.next()).toBe(true);
             list.reset();
 
             expect(list.current).toBeUndefined();
-            expect(list.next()).toBe(10);
+            expect(list.next()).toBe(true);
         });
 
         test("lista cíclica vazia não deve selecionar valores", () => {
             const list = createList(true);
 
-            expect(list.next()).toBeUndefined();
+            expect(list.next()).toBe(false);
             expect(list.peek()).toBeUndefined();
             expect(list.current).toBeUndefined();
         });
@@ -219,13 +219,13 @@ describe("LinkedList", () => {
             list.insert(20);
             list.insert(30);
 
-            expect(list.next()).toBe(10);
+            expect(list.next()).toBe(true);
             expect(list.delete()).toBe(20);
             expect(list.length).toBe(2);
             expect(list.head).toBe(10);
             expect(list.tail).toBe(30);
             expect(list.current).toBe(10);
-            expect(list.next()).toBe(30);
+            expect(list.next()).toBe(true);
         });
 
         test("deve retornar undefined quando o cursor é inválido", () => {
@@ -242,8 +242,8 @@ describe("LinkedList", () => {
             list.insert(10);
             list.insert(20);
 
-            expect(list.next()).toBe(10);
-            expect(list.next()).toBe(20);
+            expect(list.next()).toBe(true);
+            expect(list.next()).toBe(true);
             expect(list.delete()).toBeUndefined();
             expect(list.length).toBe(2);
             expect(list.current).toBe(20);
@@ -254,7 +254,7 @@ describe("LinkedList", () => {
             list.insert(10);
             list.insert(20);
 
-            expect(list.next()).toBe(10);
+            expect(list.next()).toBe(true);
             expect(list.delete()).toBe(20);
             expect(list.length).toBe(1);
             expect(list.head).toBe(10);
@@ -298,7 +298,7 @@ describe("LinkedList", () => {
         test("deve esvaziar a lista ao remover seu único nó", () => {
             const list = createList();
             list.insert(10);
-            expect(list.next()).toBe(10);
+            expect(list.next()).toBe(true);
 
             expect(list.deleteFirst()).toBe(10);
             expect(list.length).toBe(0);
@@ -344,20 +344,20 @@ describe("LinkedList", () => {
 
             const cursor = list.createCursor();
 
-            expect(list.next()).toBe(10);
-            expect(list.next()).toBe(20);
+            expect(list.next()).toBe(true);
+            expect(list.next()).toBe(true);
 
             expect(list.setCursor(cursor)).toBe(true);
             expect(list.current).toBeUndefined();
-            expect(list.next()).toBe(10);
+            expect(list.next()).toBe(true);
 
             expect(list.setCursor(0)).toBe(true);
             expect(list.current).toBe(20);
-            expect(list.next()).toBe(30);
+            expect(list.next()).toBe(true);
 
             expect(list.setCursor(cursor)).toBe(true);
             expect(list.current).toBe(10);
-            expect(list.next()).toBe(20);
+            expect(list.next()).toBe(true);
         });
 
         test("não deve permitir remover o cursor padrão", () => {
@@ -381,7 +381,7 @@ describe("LinkedList", () => {
             list.insert(10);
             list.insert(20);
 
-            expect(list.next()).toBe(10);
+            expect(list.next()).toBe(true);
             expect(list.setCursor(UNKNOWN)).toBe(false);
             expect(list.current).toBe(10);
             expect(list.setCursor(-1)).toBe(false);
@@ -393,15 +393,15 @@ describe("LinkedList", () => {
             list.insert(10);
             list.insert(20);
 
-            expect(list.next()).toBe(10);
+            expect(list.next()).toBe(true);
             const cursor = list.createCursor();
             expect(list.setCursor(cursor)).toBe(true);
-            expect(list.next()).toBe(10);
-            expect(list.next()).toBe(20);
+            expect(list.next()).toBe(true);
+            expect(list.next()).toBe(true);
 
             expect(list.deleteCursor(cursor)).toBe(true);
             expect(list.current).toBe(10);
-            expect(list.next()).toBe(20);
+            expect(list.next()).toBe(true);
         });
 
         test("deve preservar a posição do cursor padrão ao excluir outro cursor", () => {
@@ -409,11 +409,11 @@ describe("LinkedList", () => {
             list.insert(10);
             list.insert(20);
 
-            expect(list.next()).toBe(10);
+            expect(list.next()).toBe(true);
             const cursor = list.createCursor();
             expect(list.setCursor(cursor)).toBe(true);
-            expect(list.next()).toBe(10);
-            expect(list.next()).toBe(20);
+            expect(list.next()).toBe(true);
+            expect(list.next()).toBe(true);
 
             expect(list.deleteCursor(cursor)).toBe(true);
             expect(list.current).toBe(10);
@@ -479,11 +479,11 @@ describe("LinkedListFactory", () => {
                 expect(list.tail).toBe(size - 1);
 
                 for (let i = 0; i < size; i++) {
-                    expect(list.next()).toBe(i);
+                    expect(list.next()).toBe(true);
                     expect(list.current).toBe(i);
                 }
 
-                expect(list.next()).toBeUndefined();
+                expect(list.next()).toBe(false);
                 expect(list.current).toBe(size - 1);
                 expect(list.length).toBe(size);
             });
@@ -493,7 +493,7 @@ describe("LinkedListFactory", () => {
 
                 for (let i = 1; i <= 6; i++) list.insert(i);
 
-                expect(list.next()).toBe(1);
+                expect(list.next()).toBe(true);
                 for (let value = 2; value <= 6; value++) {
                     expect(list.delete()).toBe(value);
                     expect(list.current).toBe(1);
@@ -504,7 +504,7 @@ describe("LinkedListFactory", () => {
                 expect(list.tail).toBe(1);
                 expect(list.delete()).toBeUndefined();
                 expect(list.length).toBe(1);
-                expect(list.next()).toBeUndefined();
+                expect(list.next()).toBe(false);
             });
 
             test("deve permitir reutilizar uma lista depois de esvaziá-la", () => {
@@ -521,7 +521,7 @@ describe("LinkedListFactory", () => {
                 expect(list.length).toBe(3);
                 expect(list.head).toBe(5);
                 expect(list.tail).toBe(30);
-                expect([list.next(), list.next(), list.next()]).toEqual([5, 20, 30]);
+                expect([list.next(), list.next(), list.next()]).toEqual([true, true, true]);
             });
 
             test("deve distinguir comprimento lógico de valores repetidos", () => {
@@ -535,12 +535,12 @@ describe("LinkedListFactory", () => {
                 expect(list.head).toBe(7);
                 expect(list.tail).toBe(7);
 
-                expect(list.next()).toBe(7);
+                expect(list.next()).toBe(true);
                 expect(list.delete()).toBe(7);
                 expect(list.length).toBe(2);
                 expect(list.current).toBe(7);
-                expect(list.next()).toBe(7);
-                expect(list.next()).toBeUndefined();
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(false);
             });
 
             test("deve preservar valores de fronteira representáveis em 32u", () => {
@@ -553,7 +553,7 @@ describe("LinkedListFactory", () => {
                 expect(list.length).toBe(3);
                 expect(list.head).toBe(0);
                 expect(list.tail).toBe(UNKNOWN);
-                expect([list.next(), list.next(), list.next()]).toEqual([0, 1, UNKNOWN]);
+                expect([list.next(), list.next(), list.next()]).toEqual([true, true, true]);
             });
         });
 
@@ -564,15 +564,15 @@ describe("LinkedListFactory", () => {
                 list.insert(10);
                 list.insert(20);
 
-                expect(list.next()).toBe(10);
-                expect(list.next()).toBe(20);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
 
                 list.insert(30);
 
                 expect(list.current).toBe(20);
                 expect(list.peek()).toBe(30);
-                expect(list.next()).toBe(30);
-                expect(list.next()).toBeUndefined();
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(false);
             });
 
             test("insertFirst não deve deslocar o cursor do nó em que estava posicionado", () => {
@@ -580,14 +580,14 @@ describe("LinkedListFactory", () => {
 
                 list.insert(20);
                 list.insert(30);
-                expect(list.next()).toBe(20);
+                expect(list.next()).toBe(true);
 
                 list.insertFirst(10);
 
                 expect(list.current).toBe(20);
                 expect(list.head).toBe(10);
                 expect(list.tail).toBe(30);
-                expect(list.next()).toBe(30);
+                expect(list.next()).toBe(true);
             });
 
             test("inserções não devem modificar a posição de um cursor adicional", () => {
@@ -598,19 +598,19 @@ describe("LinkedListFactory", () => {
 
                 const cursor = list.createCursor();
                 expect(list.setCursor(cursor)).toBe(true);
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
 
                 expect(list.setCursor(0)).toBe(true);
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
 
                 list.insertFirst(5);
                 list.insert(30);
 
                 expect(list.setCursor(cursor)).toBe(true);
                 expect(list.current).toBe(10);
-                expect(list.next()).toBe(20);
-                expect(list.next()).toBe(30);
-                expect(list.next()).toBeUndefined();
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(false);
             });
         });
 
@@ -622,15 +622,15 @@ describe("LinkedListFactory", () => {
                 list.insert(20);
                 list.insert(30);
 
-                expect(list.next()).toBe(10);
-                expect(list.next()).toBe(20);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
 
                 expect(list.deleteFirst()).toBe(10);
                 expect(list.current).toBe(20);
                 expect(list.head).toBe(20);
                 expect(list.tail).toBe(30);
                 expect(list.length).toBe(2);
-                expect(list.next()).toBe(30);
+                expect(list.next()).toBe(true);
             });
 
             test("remoções completas devem deixar a lista reutilizável sem valores residuais", () => {
@@ -638,7 +638,7 @@ describe("LinkedListFactory", () => {
 
                 list.insert(10);
                 list.insert(20);
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
                 expect(list.delete()).toBe(20);
                 expect(list.deleteFirst()).toBe(10);
 
@@ -649,13 +649,13 @@ describe("LinkedListFactory", () => {
                 list.reset();
                 expect(list.current).toBeUndefined();
                 expect(list.peek()).toBeUndefined();
-                expect(list.next()).toBeUndefined();
+                expect(list.next()).toBe(false);
 
                 list.insert(99);
                 expect(list.length).toBe(1);
                 expect(list.head).toBe(99);
                 expect(list.tail).toBe(99);
-                expect(list.next()).toBe(99);
+                expect(list.next()).toBe(true);
             });
         });
 
@@ -669,19 +669,19 @@ describe("LinkedListFactory", () => {
 
                 const cursor = list.createCursor();
 
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
                 expect(list.setCursor(cursor)).toBe(true);
-                expect(list.next()).toBe(10);
-                expect(list.next()).toBe(20);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
 
                 list.reset();
 
                 expect(list.current).toBeUndefined();
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
 
                 expect(list.setCursor(0)).toBe(true);
                 expect(list.current).toBe(10);
-                expect(list.next()).toBe(20);
+                expect(list.next()).toBe(true);
             });
 
             test.each([-1, UNKNOWN, 1.5, NaN, Infinity, -Infinity, "0", null, undefined])(
@@ -691,10 +691,10 @@ describe("LinkedListFactory", () => {
                     list.insert(10);
                     list.insert(20);
 
-                    expect(list.next()).toBe(10);
+                    expect(list.next()).toBe(true);
                     expect(list.setCursor(invalidCursor)).toBe(false);
                     expect(list.current).toBe(10);
-                    expect(list.next()).toBe(20);
+                    expect(list.next()).toBe(true);
                 }
             );
 
@@ -709,22 +709,22 @@ describe("LinkedListFactory", () => {
                 const second = list.createCursor();
 
                 expect(list.setCursor(first)).toBe(true);
-                expect(list.next()).toBe(10);
-                expect(list.next()).toBe(20);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
 
                 expect(list.setCursor(second)).toBe(true);
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
 
                 expect(list.deleteCursor(first)).toBe(true);
                 expect(list.current).toBe(10);
-                expect(list.next()).toBe(20);
+                expect(list.next()).toBe(true);
 
                 expect(list.setCursor(0)).toBe(true);
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
 
                 expect(list.setCursor(second)).toBe(true);
                 expect(list.current).toBe(20);
-                expect(list.next()).toBe(30);
+                expect(list.next()).toBe(true);
             });
 
             test("não deve permitir selecionar um cursor removido", () => {
@@ -744,13 +744,13 @@ describe("LinkedListFactory", () => {
 
                 list.insert(10);
                 list.insert(20);
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
 
                 for (let i = 0; i < 100; i++) {
                     const cursor = list.createCursor();
 
                     expect(list.setCursor(cursor)).toBe(true);
-                    expect(list.next()).toBe(10);
+                    expect(list.next()).toBe(true);
                     expect(list.deleteCursor(cursor)).toBe(true);
                     expect(list.setCursor(cursor)).toBe(false);
 
@@ -758,7 +758,7 @@ describe("LinkedListFactory", () => {
                     expect(list.current).toBe(10);
                 }
 
-                expect(list.next()).toBe(20);
+                expect(list.next()).toBe(true);
             });
         });
 
@@ -768,7 +768,7 @@ describe("LinkedListFactory", () => {
                 list.insert(42);
 
                 for (let i = 0; i < 100; i++) {
-                    expect(list.next()).toBe(42);
+                    expect(list.next()).toBe(true);
                     expect(list.current).toBe(42);
                     expect(list.peek()).toBe(42);
                     expect(list.length).toBe(1);
@@ -782,8 +782,8 @@ describe("LinkedListFactory", () => {
                 list.insert(20);
                 list.insert(30);
 
-                expect(list.next()).toBe(10);
-                expect(list.next()).toBe(20);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
 
                 list.reset();
 
@@ -792,7 +792,7 @@ describe("LinkedListFactory", () => {
                 expect(list.tail).toBe(30);
                 expect(list.current).toBeUndefined();
 
-                expect([list.next(), list.next(), list.next(), list.next()]).toEqual([10, 20, 30, 10]);
+                expect([list.next(), list.next(), list.next(), list.next()]).toEqual([true, true, true, true]);
             });
 
             test("deve preservar a navegação cíclica após insertFirst e insert", () => {
@@ -806,15 +806,15 @@ describe("LinkedListFactory", () => {
                 expect(list.head).toBe(10);
                 expect(list.tail).toBe(30);
 
-                expect([list.next(), list.next(), list.next(), list.next()]).toEqual([10, 20, 30, 10]);
+                expect([list.next(), list.next(), list.next(), list.next()]).toEqual([true, true, true, true]);
 
                 list.insert(40);
 
                 expect(list.current).toBe(10);
-                expect(list.next()).toBe(20);
-                expect(list.next()).toBe(30);
-                expect(list.next()).toBe(40);
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
             });
         });
 
@@ -844,13 +844,18 @@ describe("LinkedListFactory", () => {
                 expect(c.head).toBe(900);
                 expect(c.tail).toBe(1000);
 
-                expect(a.next()).toBe(10);
-                expect(b.next()).toBe(100);
-                expect(c.next()).toBe(900);
+                a.next();
+                expect(a.current).toBe(10);
+                b.next();
+                expect(b.current).toBe(100);
+                c.next();
+                expect(c.current).toBe(900);
 
                 expect(a.deleteFirst()).toBe(10);
-                expect(b.next()).toBe(200);
-                expect(b.next()).toBe(100);
+                b.next();
+                expect(b.current).toBe(200);
+                b.next();
+                expect(b.current).toBe(100);
 
                 expect(c.current).toBe(900);
                 expect(c.length).toBe(2);
@@ -865,16 +870,21 @@ describe("LinkedListFactory", () => {
                 for (const value of [1, 2, 3]) a.insert(value);
                 for (const value of [7, 8, 9]) b.insert(value);
 
-                expect(a.next()).toBe(1);
-                expect(a.next()).toBe(2);
-                expect(b.next()).toBe(7);
+                a.next();
+                expect(a.current).toBe(1);
+                a.next();
+                expect(a.current).toBe(2);
+                b.next();
+                expect(b.current).toBe(7);
 
                 a.reset();
 
                 expect(a.current).toBeUndefined();
                 expect(b.current).toBe(7);
-                expect(b.next()).toBe(8);
-                expect(a.next()).toBe(1);
+                b.next()
+                expect(b.current).toBe(8);
+                a.next()
+                expect(a.current).toBe(1);
             });
             test("listas distintas devem se manter independentes", () => {
                 const factory = new LinkedListFactory(128, "32u", 64);
@@ -884,16 +894,21 @@ describe("LinkedListFactory", () => {
                 for (const value of [1, 2, 3]) a.insert(value);
                 for (const value of [7, 8, 9]) b.insert(value);
 
-                expect(a.next()).toBe(1);
-                expect(a.next()).toBe(2);
-                expect(b.next()).toBe(7);
+                a.next();
+                expect(a.current).toBe(1);
+                a.next();
+                expect(a.current).toBe(2);
+                b.next();
+                expect(b.current).toBe(7);
 
                 a.clear();
 
                 expect(a.current).toBeUndefined();
                 expect(b.current).toBe(7);
-                expect(b.next()).toBe(8);
-                expect(a.next()).toBeUndefined();
+                b.next();
+                expect(b.current).toBe(8);
+                a.next();
+                expect(a.current).toBeUndefined();
             });
 
         });
@@ -957,9 +972,9 @@ describe("LinkedListFactory", () => {
                 expect(list.tail).toBe(30);
                 expect(list.length).toBe(3);
 
-                expect(list.next()).toBe(10);
-                expect(list.next()).toBe(20);
-                expect(list.next()).toBe(30);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
             });
 
             test("inserções não reposicionam um cursor já posicionado", () => {
@@ -987,20 +1002,20 @@ describe("LinkedListFactory", () => {
                 list.insert(20);
                 list.insert(30);
 
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
                 expect(list.current).toBe(10);
-                expect(list.next()).toBe(20);
+                expect(list.next()).toBe(true);
                 expect(list.current).toBe(20);
-                expect(list.next()).toBe(30);
+                expect(list.next()).toBe(true);
                 expect(list.current).toBe(30);
-                expect(list.next()).toBeUndefined();
+                expect(list.next()).toBe(false);
                 expect(list.current).toBe(30);
             });
 
             test("next em lista vazia retorna undefined", () => {
                 const list = new LinkedList();
 
-                expect(list.next()).toBeUndefined();
+                expect(list.next()).toBe(false);
                 expect(list.current).toBeUndefined();
             });
 
@@ -1013,7 +1028,7 @@ describe("LinkedListFactory", () => {
                 expect(list.peek()).toBe(10);
                 expect(list.current).toBeUndefined();
 
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
                 expect(list.peek()).toBe(20);
                 expect(list.current).toBe(10);
             });
@@ -1039,7 +1054,7 @@ describe("LinkedListFactory", () => {
 
                 expect(list.current).toBeUndefined();
                 expect(list.length).toBe(2);
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
             });
 
             test("lista cíclica retorna ao head após o tail", () => {
@@ -1048,9 +1063,9 @@ describe("LinkedListFactory", () => {
                 list.insert(10);
                 list.insert(20);
 
-                expect(list.next()).toBe(10);
-                expect(list.next()).toBe(20);
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
                 expect(list.current).toBe(10);
             });
 
@@ -1060,8 +1075,8 @@ describe("LinkedListFactory", () => {
                 list.insert(10);
                 list.insert(20);
 
-                expect(list.next()).toBe(10);
-                expect(list.next()).toBe(20);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
 
                 expect(list.peek()).toBe(10);
                 expect(list.current).toBe(20);
@@ -1071,8 +1086,8 @@ describe("LinkedListFactory", () => {
                 const list = new LinkedList(true);
                 list.insert(42);
 
-                expect(list.next()).toBe(42);
-                expect(list.next()).toBe(42);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
                 expect(list.peek()).toBe(42);
                 expect(list.length).toBe(1);
             });
@@ -1086,13 +1101,13 @@ describe("LinkedListFactory", () => {
                 list.insert(20);
                 list.insert(30);
 
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
                 expect(list.delete()).toBe(20);
 
                 expect(list.current).toBe(10);
                 expect(list.length).toBe(2);
-                expect(list.next()).toBe(30);
-                expect(list.next()).toBeUndefined();
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(false);
             });
 
             test("retorna undefined quando o cursor não está posicionado", () => {
@@ -1160,8 +1175,8 @@ describe("LinkedListFactory", () => {
                 expect(list.tail).toBe(30);
                 expect(list.length).toBe(2);
 
-                expect(list.next()).toBe(20);
-                expect(list.next()).toBe(30);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
             });
 
             test("retorna undefined quando a lista está vazia", () => {
@@ -1191,7 +1206,7 @@ describe("LinkedListFactory", () => {
 
                 expect(list.deleteFirst()).toBe(10);
                 expect(list.current).toBeUndefined();
-                expect(list.next()).toBe(20);
+                expect(list.next()).toBe(true);
             });
         });
 
@@ -1208,7 +1223,7 @@ describe("LinkedListFactory", () => {
                 expect(list.head).toBeUndefined();
                 expect(list.tail).toBeUndefined();
                 expect(list.current).toBeUndefined();
-                expect(list.next()).toBeUndefined();
+                expect(list.next()).toBe(false);
             });
 
             test("altera a ciclicidade quando recebe argumento", () => {
@@ -1221,8 +1236,8 @@ describe("LinkedListFactory", () => {
                 expect(list.length).toBe(0);
 
                 list.insert(10);
-                expect(list.next()).toBe(10);
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
             });
 
             test("sem argumento preserva a ciclicidade atual", () => {
@@ -1251,7 +1266,7 @@ describe("LinkedListFactory", () => {
 
                 expect(list.setCursor(cursor)).toBe(true);
                 expect(list.current).toBeUndefined();
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
             });
 
             test("setCursor restaura a posição previamente salva", () => {
@@ -1267,7 +1282,7 @@ describe("LinkedListFactory", () => {
                 list.next();
 
                 expect(list.setCursor(cursor)).toBe(true);
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
 
                 expect(list.setCursor(0)).toBe(true);
                 expect(list.current).toBe(20);
@@ -1312,7 +1327,7 @@ describe("LinkedListFactory", () => {
                 expect(list.deleteCursor(cursor)).toBe(true);
 
                 expect(list.current).toBeUndefined();
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
             });
 
             test("cloneCursor copia a posição do cursor de origem", () => {
@@ -1332,7 +1347,7 @@ describe("LinkedListFactory", () => {
 
                 expect(list.setCursor(clone)).toBe(true);
                 expect(list.current).toBe(20);
-                expect(list.next()).toBe(30);
+                expect(list.next()).toBe(true);
             });
 
             test("cloneCursor copia estado não posicionado", () => {
@@ -1343,7 +1358,7 @@ describe("LinkedListFactory", () => {
 
                 expect(list.setCursor(clone)).toBe(true);
                 expect(list.current).toBeUndefined();
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
             });
 
             test("cloneCursor retorna undefined para cursor inexistente", () => {
@@ -1406,10 +1421,14 @@ describe("LinkedListFactory", () => {
                 expect(restored.head).toBe(10);
                 expect(restored.tail).toBe(30);
 
-                expect(restored.next()).toBe(10);
-                expect(restored.next()).toBe(20);
-                expect(restored.next()).toBe(30);
-                expect(restored.next()).toBe(10);
+                restored.next();
+                expect(restored.current).toBe(10);
+                restored.next();
+                expect(restored.current).toBe(20);
+                restored.next();
+                expect(restored.current).toBe(30);
+                restored.next();
+                expect(restored.current).toBe(10);
             });
 
             test("dump e load preservam posição quando cursors está habilitado", () => {
@@ -1428,7 +1447,8 @@ describe("LinkedListFactory", () => {
                 );
 
                 expect(restored.current).toBe(20);
-                expect(restored.next()).toBe(30);
+                restored.next();
+                expect(restored.current).toBe(30);
             });
 
             test("sem dados de cursores, load começa com cursor padrão não posicionado", () => {
@@ -1441,7 +1461,8 @@ describe("LinkedListFactory", () => {
                 const restored = LinkedList.load(list.dump(), { cursors: false });
 
                 expect(restored.current).toBeUndefined();
-                expect(restored.next()).toBe(10);
+                restored.next();
+                expect(restored.current).toBe(10);
             });
 
             test("load aceita Buffer", () => {
@@ -1453,8 +1474,10 @@ describe("LinkedListFactory", () => {
                 const restored = LinkedList.load(Buffer.from(list.dump()));
 
                 expect(restored.length).toBe(2);
-                expect(restored.next()).toBe(10);
-                expect(restored.next()).toBe(20);
+                restored.next();
+                expect(restored.current).toBe(10);
+                restored.next();
+                expect(restored.current).toBe(20);
             });
 
             test("load rejeita pacote inválido", () => {
@@ -1476,9 +1499,12 @@ describe("LinkedListFactory", () => {
                 const restored = LinkedList.load(list.dump());
 
                 expect(restored.length).toBe(3);
-                expect(restored.next()).toBe(10);
-                expect(restored.next()).toBe(30);
-                expect(restored.next()).toBe(40);
+                restored.next();
+                expect(restored.current).toBe(10);
+                restored.next();
+                expect(restored.current).toBe(30);
+                restored.next();
+                expect(restored.current).toBe(40);
             });
 
             test("serialização preserva lista vazia", () => {
@@ -1487,7 +1513,8 @@ describe("LinkedListFactory", () => {
                 expect(restored.length).toBe(0);
                 expect(restored.head).toBeUndefined();
                 expect(restored.tail).toBeUndefined();
-                expect(restored.next()).toBeUndefined();
+                restored.next();
+                expect(restored.current).toBeUndefined();
             });
         });
     });
@@ -1530,9 +1557,12 @@ describe("LinkedListFactory", () => {
             expect(first.length).toBe(2);
             expect(second.length).toBe(1);
 
-            expect(first.next()).toBe(10);
-            expect(first.next()).toBe(20);
-            expect(second.next()).toBe(90);
+            first.next();
+                expect(first.current).toBe(10);
+            first.next();
+                expect(first.current).toBe(20);
+            second.next();
+                expect(second.current).toBe(90);
         });
 
         test("loadLinkedList restaura conteúdo e ciclicidade", () => {
@@ -1547,9 +1577,12 @@ describe("LinkedListFactory", () => {
             expect(restored).toBeInstanceOf(LinkedList);
             expect(restored.isCyclic).toBe(true);
             expect(restored.length).toBe(2);
-            expect(restored.next()).toBe(10);
-            expect(restored.next()).toBe(20);
-            expect(restored.next()).toBe(10);
+            restored.next();
+                expect(restored.current).toBe(10);
+            restored.next();
+                expect(restored.current).toBe(20);
+            restored.next();
+                expect(restored.current).toBe(10);
         });
 
         test("loadLinkedList encaminha opções de restauração de cursores", () => {
@@ -1567,7 +1600,8 @@ describe("LinkedListFactory", () => {
             );
 
             expect(restored.current).toBe(20);
-            expect(restored.next()).toBeUndefined();
+            
+            expect(restored.next()).toBe(false);
         });
     });
 
@@ -1582,7 +1616,7 @@ describe("LinkedListFactory", () => {
             // Índices físicos iniciais:
             // 0 -> 1 -> 2
             // 10 -> 20 -> 30
-            expect(list.next()).toBe(10);
+            expect(list.next()).toBe(true);
             expect(list.delete()).toBe(20);
 
             // O índice físico 1 fica livre.
@@ -1593,7 +1627,7 @@ describe("LinkedListFactory", () => {
             expect(list.length).toBe(3);
 
             // O cursor está em 10; avança para 30.
-            expect(list.next()).toBe(30);
+            expect(list.next()).toBe(true);
 
             // Remove o sucessor de 30: o nó 40.
             expect(list.delete()).toBe(40);
@@ -1611,7 +1645,7 @@ describe("LinkedListFactory", () => {
             const cursor = list.createCursor();
 
             expect(list.setCursor(cursor)).toBe(true);
-            expect(list.next()).toBe(10);
+            expect(list.next()).toBe(true);
 
             // Salva a posição do cursor independente e ativa o cursor padrão.
             expect(list.setCursor(0)).toBe(true);
@@ -1636,7 +1670,8 @@ describe("LinkedListFactory", () => {
 
         const values = [];
         for (let i = 0; i < length; i++) {
-            values.push(list.next());
+            list.next();
+            values.push(list.current);
         }
 
         expect(list.setCursor(0)).toBe(true);
@@ -1663,7 +1698,7 @@ describe("LinkedListFactory", () => {
                 list.insert(20);
                 list.insert(30);
 
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
                 expect(list.delete()).toBe(20);
 
                 list.insert(40);
@@ -1673,7 +1708,7 @@ describe("LinkedListFactory", () => {
                 expect(list.tail).toBe(40);
                 expect(list.length).toBe(3);
 
-                expect(list.next()).toBe(30);
+                expect(list.next()).toBe(true);
                 expect(list.delete()).toBe(40);
 
                 expect(readLogicalValues(list)).toEqual([10, 30]);
@@ -1689,7 +1724,7 @@ describe("LinkedListFactory", () => {
                     list.insert(value);
                 }
 
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
                 expect(list.delete()).toBe(20);
                 expect(list.delete()).toBe(30);
 
@@ -1701,7 +1736,7 @@ describe("LinkedListFactory", () => {
                 ]);
 
                 list.reset();
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
                 expect(list.delete()).toBe(40);
                 expect(list.delete()).toBe(50);
 
@@ -1725,7 +1760,7 @@ describe("LinkedListFactory", () => {
                 list.insert(30);
                 list.insert(40);
 
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
                 expect(list.delete()).toBe(20);
 
                 expect(list.deleteFirst()).toBe(10);
@@ -1747,7 +1782,7 @@ describe("LinkedListFactory", () => {
                         list.insert(20);
                         list.insert(30);
         
-                        expect(list.next()).toBe(10);
+                        expect(list.next()).toBe(true);
                         expect(list.set(99)).toBe(true);
         
                         expect(list.current).toBe(99);
@@ -1755,9 +1790,9 @@ describe("LinkedListFactory", () => {
                         expect(list.tail).toBe(30);
                         expect(list.length).toBe(3);
         
-                        expect(list.next()).toBe(20);
-                        expect(list.next()).toBe(30);
-                        expect(list.next()).toBeUndefined();
+                        expect(list.next()).toBe(true);
+                        expect(list.next()).toBe(true);
+                        expect(list.next()).toBe(false);
                     });
         
                     test("deve retornar false quando o cursor está desposicionado", () => {
@@ -1774,7 +1809,7 @@ describe("LinkedListFactory", () => {
                         expect(list.tail).toBe(20);
                         expect(list.current).toBeUndefined();
         
-                        expect(list.next()).toBe(10);
+                        expect(list.next()).toBe(true);
                     });
         
                     test("deve retornar false quando a lista está vazia", () => {
@@ -1796,13 +1831,13 @@ describe("LinkedListFactory", () => {
                         list.insert(20);
                         list.insert(30);
         
-                        expect(list.next()).toBe(10);
+                        expect(list.next()).toBe(true);
         
                         const other = list.createCursor();
         
                         expect(list.setCursor(other)).toBe(true);
-                        expect(list.next()).toBe(10);
-                        expect(list.next()).toBe(20);
+                        expect(list.next()).toBe(true);
+                        expect(list.next()).toBe(true);
         
                         expect(list.setCursor(0)).toBe(true);
                         expect(list.current).toBe(10);
@@ -1812,7 +1847,7 @@ describe("LinkedListFactory", () => {
         
                         expect(list.setCursor(other)).toBe(true);
                         expect(list.current).toBe(20);
-                        expect(list.next()).toBe(30);
+                        expect(list.next()).toBe(true);
                     });
         
                     test("deve permitir atualizar repetidamente o mesmo nó", () => {
@@ -1821,7 +1856,7 @@ describe("LinkedListFactory", () => {
                         list.insert(10);
                         list.insert(20);
         
-                        expect(list.next()).toBe(10);
+                        expect(list.next()).toBe(true);
         
                         expect(list.set(100)).toBe(true);
                         expect(list.current).toBe(100);
@@ -1832,7 +1867,7 @@ describe("LinkedListFactory", () => {
                         expect(list.length).toBe(2);
                         expect(list.tail).toBe(20);
         
-                        expect(list.next()).toBe(20);
+                        expect(list.next()).toBe(true);
                     });
         
                     test("deve atualizar o nó correto quando o cursor está no meio da lista", () => {
@@ -1842,8 +1877,8 @@ describe("LinkedListFactory", () => {
                         list.insert(20);
                         list.insert(30);
         
-                        expect(list.next()).toBe(10);
-                        expect(list.next()).toBe(20);
+                        expect(list.next()).toBe(true);
+                        expect(list.next()).toBe(true);
         
                         expect(list.set(200)).toBe(true);
         
@@ -1853,9 +1888,9 @@ describe("LinkedListFactory", () => {
         
                         list.reset();
         
-                        expect(list.next()).toBe(10);
-                        expect(list.next()).toBe(200);
-                        expect(list.next()).toBe(30);
+                        expect(list.next()).toBe(true);
+                        expect(list.next()).toBe(true);
+                        expect(list.next()).toBe(true);
                     });
         
                     test("deve atualizar o último nó sem alterar a estrutura da lista", () => {
@@ -1865,22 +1900,22 @@ describe("LinkedListFactory", () => {
                         list.insert(20);
                         list.insert(30);
         
-                        expect(list.next()).toBe(10);
-                        expect(list.next()).toBe(20);
-                        expect(list.next()).toBe(30);
+                        expect(list.next()).toBe(true);
+                        expect(list.next()).toBe(true);
+                        expect(list.next()).toBe(true);
         
                         expect(list.set(300)).toBe(true);
         
                         expect(list.current).toBe(300);
                         expect(list.tail).toBe(300);
                         expect(list.length).toBe(3);
-                        expect(list.next()).toBeUndefined();
+                        expect(list.next()).toBe(false);
         
                         list.reset();
         
-                        expect(list.next()).toBe(10);
-                        expect(list.next()).toBe(20);
-                        expect(list.next()).toBe(300);
+                        expect(list.next()).toBe(true);
+                        expect(list.next()).toBe(true);
+                        expect(list.next()).toBe(true);
                     });
                 });
 
@@ -1892,7 +1927,7 @@ describe("LinkedListFactory", () => {
                     list.insert(value);
                 }
 
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
                 expect(list.delete()).toBe(20);
                 expect(list.delete()).toBe(30);
 
@@ -1903,7 +1938,7 @@ describe("LinkedListFactory", () => {
                 expect(list.length).toBe(0);
                 expect(list.head).toBeUndefined();
                 expect(list.tail).toBeUndefined();
-                expect(list.next()).toBeUndefined();
+                expect(list.next()).toBe(false);
                 expect(list.deleteFirst()).toBeUndefined();
 
                 list.insert(100);
@@ -1923,7 +1958,7 @@ describe("LinkedListFactory", () => {
                     list.insert(value);
                 }
 
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
 
                 for (let value = 20; value <= 100; value += 10) {
                     expect(list.delete()).toBe(value);
@@ -1948,12 +1983,12 @@ describe("LinkedListFactory", () => {
                     list.insert(value);
                 }
 
-                expect(list.next()).toBe(10);
-                expect(list.next()).toBe(20);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
 
                 expect(list.delete()).toBe(30);
                 expect(list.current).toBe(20);
-                expect(list.next()).toBe(40);
+                expect(list.next()).toBe(true);
 
                 expect(readLogicalValues(list)).toEqual([10, 20, 40]);
             });
@@ -1970,7 +2005,7 @@ describe("LinkedListFactory", () => {
                 const cursor = list.createCursor();
 
                 expect(list.setCursor(cursor)).toBe(true);
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
 
                 expect(list.setCursor(0)).toBe(true);
                 expect(list.deleteFirst()).toBe(10);
@@ -1993,11 +2028,11 @@ describe("LinkedListFactory", () => {
                 const cursor = list.createCursor();
 
                 expect(list.setCursor(cursor)).toBe(true);
-                expect(list.next()).toBe(10);
-                expect(list.next()).toBe(20);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
 
                 expect(list.setCursor(0)).toBe(true);
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
                 expect(list.delete()).toBe(20);
 
                 list.insert(50);
@@ -2020,16 +2055,16 @@ describe("LinkedListFactory", () => {
                 const cursorB = list.createCursor();
 
                 expect(list.setCursor(cursorA)).toBe(true);
-                expect(list.next()).toBe(10);
-                expect(list.next()).toBe(20);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
 
                 expect(list.setCursor(cursorB)).toBe(true);
-                expect(list.next()).toBe(10);
-                expect(list.next()).toBe(20);
-                expect(list.next()).toBe(30);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
 
                 expect(list.setCursor(0)).toBe(true);
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
                 expect(list.delete()).toBe(20);
                 list.insert(60);
 
@@ -2056,7 +2091,7 @@ describe("LinkedListFactory", () => {
                     list.insert(value);
                 }
 
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
                 expect(list.delete()).toBe(20);
 
                 list.insert(50);
@@ -2067,11 +2102,11 @@ describe("LinkedListFactory", () => {
 
                 list.reset();
 
-                expect(list.next()).toBe(10);
-                expect(list.next()).toBe(30);
-                expect(list.next()).toBe(40);
-                expect(list.next()).toBe(50);
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
 
                 expect(list.deleteFirst()).toBe(10);
 
@@ -2090,7 +2125,7 @@ describe("LinkedListFactory", () => {
                 expect(list.deleteFirst()).toBe(20);
 
                 expect(list.length).toBe(0);
-                expect(list.next()).toBeUndefined();
+                expect(list.next()).toBe(false);
 
                 list.insert(30);
                 list.insertFirst(20);
@@ -2099,10 +2134,10 @@ describe("LinkedListFactory", () => {
                 expect(readLogicalValues(list)).toEqual([20, 30, 40]);
 
                 list.reset();
-                expect(list.next()).toBe(20);
-                expect(list.next()).toBe(30);
-                expect(list.next()).toBe(40);
-                expect(list.next()).toBe(20);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
+                expect(list.next()).toBe(true);
             });
         });
 
@@ -2114,7 +2149,7 @@ describe("LinkedListFactory", () => {
                     list.insert(value);
                 }
 
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
                 expect(list.delete()).toBe(20);
                 expect(list.delete()).toBe(30);
                 list.insert(70);
@@ -2136,7 +2171,7 @@ describe("LinkedListFactory", () => {
                     list.insert(value);
                 }
 
-                expect(list.next()).toBe(10);
+                expect(list.next()).toBe(true);
                 expect(list.delete()).toBe(20);
                 list.insert(50);
 
@@ -2146,11 +2181,16 @@ describe("LinkedListFactory", () => {
                 expect(readLogicalValues(restored)).toEqual([10, 30, 40, 50]);
 
                 restored.reset();
-                expect(restored.next()).toBe(10);
-                expect(restored.next()).toBe(30);
-                expect(restored.next()).toBe(40);
-                expect(restored.next()).toBe(50);
-                expect(restored.next()).toBe(10);
+                restored.next();
+                expect(restored.current).toBe(10);
+                restored.next();
+                expect(restored.current).toBe(30);
+                restored.next();
+                expect(restored.current).toBe(40);
+                restored.next();
+                expect(restored.current).toBe(50);
+                restored.next();
+                expect(restored.current).toBe(10);
             });
         });
 
@@ -2211,7 +2251,8 @@ describe("LinkedListFactory", () => {
                                     }
                                 }
 
-                                expect(list.next()).toBe(expected);
+                                list.next();
+                                expect(list.curent).toBe(expected);
                                 break;
                             }
 
