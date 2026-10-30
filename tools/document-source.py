@@ -437,7 +437,6 @@ A documentação deve permitir que cada variante seja posteriormente identificad
 - Não confunda ausência de validação com aceitação garantida de qualquer entrada.
 - Não transforme caminhos internos em overloads artificiais.
 - Não omita diferenças de retorno ou efeitos entre variantes de chamada.
-- Evite documentação superficial e explicações excessivamente longas.
 - Priorize informações que permitam compreender e utilizar o método sem reconstruir toda a implementação.
 
 # [LIMITES DESTA ETAPA]
@@ -526,7 +525,7 @@ Código-fonte:
             temperature=0.1,
             response_mime_type="application/json",
             response_schema=DocumentationResponse,
-            thinking_config=types.ThinkingConfig(thinking_level="low"),
+            thinking_config=types.ThinkingConfig(thinking_level="medium"),
         ),
     )
 
