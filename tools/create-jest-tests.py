@@ -51,117 +51,360 @@ def generate_api_for_file(file_path: str):
     prompt = f"""
 # [BACKGROUND]
 
-Serão produzidos de testes unitários contra a API Javascript.
+Serão produzidos testes unitários Jest para uma API JavaScript.
 
-A API a ser testada tem dependência externa no módulo Balloc.
-Balloc é um alocador de memória em Javascript baseado em bump allocation cujo a documentação caso seja necessária pode ser encontrada em `{balloc_docs_url}`.
+A API possui dependência arquitetural no módulo Balloc, um alocador de memória baseado em bump allocation. Sua documentação, caso necessária para compreender as capacidades e restrições da dependência, está disponível em `{balloc_docs_url}`.
 
-Inicie o módulo de testes com a importação de  `import Balloc from "balloc";` 
-Prossiga com a importação das classe documentadas `import {{ [AQUI_VÃO_OS_IDENTIFICADORES_DE_CLASSE] }} from "../src/index";`.
+Inicie o módulo de testes com a importação:
 
+```javascript
+import Balloc from "balloc";
+```
 
+Prossiga com a importação das classes documentadas:
+
+```javascript
+import {{ [AQUI_VÃO_OS_IDENTIFICADORES_DE_CLASSE] }} from "../src/index";
+```
+
+Utilize a implementação real do Balloc sempre que necessário para instanciar, configurar ou exercitar a API sob teste. Não mantenha imports sem utilização.
 
 # [CONTEXTO]
-Crie um módulo de testes unitários Jest contra a API JavaScript fornecida.
 
-Serão testes cegos e portanto nenhum código fonte será apresentado ao modelo.
+Crie um módulo de testes unitários Jest para a API JavaScript especificada na documentação fornecida.
 
-O objetivo é testar a relisiencia do contrato documentado na API desde os casos triviais até os casos limite.
+Os testes serão cegos: nenhum código-fonte da implementação será disponibilizado. O modelo terá acesso exclusivamente à documentação da API e, quando necessário, à documentação de suas dependências arquiteturais.
 
+O objetivo é avaliar rigorosamente a resiliência do contrato público documentado, abrangendo desde os comportamentos fundamentais até condições de contorno, transições de estado, interações entre operações e situações excepcionais.
+
+A documentação da API constitui a fonte primária de verdade para determinar os comportamentos esperados.
+
+Não tente reconstruir mentalmente a implementação. Concentre-se nas obrigações contratuais, nos comportamentos observáveis e nas consequências documentadas de cada operação.
 
 # [METODOLOGIA]
 
+## 1. Análise contratual
 
-O modelo analisa toda a API e traçará um plano de testes separados por níveis
+Antes de produzir os testes, analise integralmente a documentação e identifique:
 
-Cada nivel será consolidado numa suite de testes.
+- Todas as classes públicas.
+- Todos os construtores.
+- Todos os métodos de instância.
+- Todos os métodos estáticos.
+- Todos os getters e setters.
+- Todas as propriedades públicas.
+- Todos os parâmetros e suas respectivas características.
+- Todas as variantes de chamada documentadas.
+- Todos os tipos de retorno documentados.
+- Todos os efeitos colaterais especificados.
+- Todas as pré-condições e restrições operacionais.
+- Todas as exceções documentadas.
+- Todas as dependências entre operações.
+- Todas as relações documentadas entre classes e objetos.
 
-Todas as classes especificadas na API assim como os seus métodos, propriedades e construtores publicos serão testados.
+Considere cuidadosamente diferenças decorrentes da quantidade, ordem, tipo e valor dos argumentos.
 
-As suites assim como os testes terão nomes claros de bem descritivos daqui que se propõe.
+Não considere que uma única assinatura JavaScript represente necessariamente um único comportamento contratual. Explore separadamente as variantes de chamada documentadas.
 
-Não seja leniente ou compassivo com a documentação, se encontrar alguma inconsiustência a explore.
+## 2. Classificação dos comportamentos
 
-Teste os caminhos relevantes percorridos pelos métodos.
+Para cada operação, diferencie:
 
-Considere que as implementações possam apresentar vulnerabilidade em:
+**Comportamentos explicitamente documentados:** garantias, restrições e resultados descritos diretamente na documentação.
 
-- Condições de entrada.
-- Ramificações condicionais.
-- Estruturas de repetição.
-- Critérios de seleção e término.
-- Chamadas condicionais a outros métodos.
-- Retornos antecipados.
-- Tratamento de valores especiais.
-- Caminhos de sucesso e condições que impedem a operação.
-- Diferenças de comportamento decorrentes do estado anterior do objeto.
+**Comportamentos dedutíveis:** consequências necessárias das garantias documentadas ou das restrições arquiteturais conhecidas.
 
+**Comportamentos indeterminados:** situações para as quais a documentação não estabelece garantias suficientes.
+
+Essa classificação deve orientar a criação das assertions.
+
+Não transforme hipóteses em expectativas normativas.
+
+Quando um comportamento estiver indeterminado, não exija que a implementação aceite ou rejeite determinada entrada, nem imponha um resultado específico.
+
+Casos indeterminados podem ser explorados experimentalmente, mas não devem gerar assertions que pressuponham comportamentos não contratados.
+
+## 3. Planejamento dos níveis de teste
+
+Organize os testes em níveis de abrangência crescente.
+
+Cada nível deverá constituir uma suite ou um conjunto coerente de suites Jest.
+
+Utilize a seguinte classificação:
+
+### Nível 1 — Fundamental
+
+Verifique:
+
+- Instanciação das classes.
+- Comportamentos dos construtores.
+- Valores padrão.
+- Inicialização do estado.
+- Operações fundamentais.
+- Tipos e formatos básicos de retorno.
+- Acesso às propriedades públicas.
+- Comportamentos básicos de getters e setters.
+
+### Nível 2 — Funcional
+
+Verifique:
+
+- Comportamentos normais de cada operação.
+- Todas as variantes de chamada documentadas.
+- Diferenças decorrentes da quantidade de argumentos.
+- Diferenças decorrentes dos tipos e valores dos argumentos.
+- Resultados e efeitos colaterais documentados.
+- Métodos estáticos e de instância.
+- Interações funcionais entre operações relacionadas.
+
+### Nível 3 — Condições de contorno
+
+Verifique, quando aplicável:
+
+- Valores mínimos e máximos documentados.
+- Valores imediatamente anteriores e posteriores aos limites.
+- Zero e valores negativos.
+- Valores vazios.
+- Coleções vazias e unitárias.
+- Valores nulos e indefinidos.
+- Argumentos de tipos diferentes dos esperados.
+- Valores numéricos especiais, como `NaN`, `Infinity` e `-Infinity`.
+- Limites de capacidade.
+- Condições de esgotamento de recursos.
+- Entradas que provoquem transições entre condições operacionais.
+
+Não presuma que todos esses valores sejam inválidos. Determine a expectativa exclusivamente a partir do contrato.
+
+### Nível 4 — Estado e sequenciamento
+
+Verifique operações cuja semântica dependa do estado anterior do objeto.
 
 Explore:
 
-- Propriedades e estruturas internas consultadas.
-- Propriedades e estruturas internas modificadas.
-- Elementos criados, removidos, reutilizados ou atualizados.
-- Alterações em cursores, índices, referências ou posições.
-- Efeitos sobre estruturas compartilhadas ou instâncias relacionadas, quando sustentados pelo código.
-- Dependências do estado anterior do objeto.
-- Estado resultante após a execução.
+- Alterações de estado após operações bem-sucedidas.
+- Estado após operações malsucedidas.
+- Efeitos cumulativos de operações sucessivas.
+- Reutilização de objetos.
+- Operações repetidas.
+- Operações executadas em ordens diferentes.
+- Interações entre métodos que compartilham estado.
+- Referências retornadas anteriormente.
+- Alterações em cursores, índices, posições ou contadores observáveis.
+- Efeitos de operações sobre chamadas posteriores.
+- Consistência do estado após sequências de operações.
 
-Quando aplicável, explique como a operação afeta a utilização posterior de outros métodos.
+Quando aplicável, construa sequências que permitam verificar não apenas o resultado imediato, mas também as consequências sobre operações subsequentes.
 
+### Nível 5 — Interações e dependências
 
-Fique atento a:
+Verifique:
 
-- Tipo efetivamente retornado.
-- Significado funcional do resultado.
-- Diferenças de retorno entre overloads.
-- Retornos antecipados.
-- Retornos condicionais.
-- Retorno `undefined` explícito ou implícito.
-- Ausência de retorno útil.
-- Retorno de referências, objetos, índices, valores ou indicadores de sucesso.
+- Interações entre diferentes classes públicas.
+- Relações entre instâncias.
+- Objetos compartilhados.
+- Métodos que recebem outras instâncias como argumentos.
+- Funções e callbacks recebidos como argumentos.
+- Operações delegadas a outras classes.
+- Interações com métodos estáticos.
+- Interações com getters e setters.
+- Efeitos observáveis das dependências arquiteturais.
 
-Não presuma que todos os caminhos produzem o mesmo tipo ou resultado.
+Explore essas interações somente quando houver fundamento na documentação ou nas características arquiteturais conhecidas.
 
-Explore erros que podem ser lançados pelo próprio método ou por operações chamadas por ele, desde que sua ocorrência seja sustentada pelo contrato arquitetural disponível.
+### Nível 6 — Exceções e condições impeditivas
+
+Verifique:
+
+- Validações explicitamente documentadas.
+- Argumentos rejeitados pelo contrato.
+- Pré-condições não satisfeitas.
+- Restrições de estado.
+- Operações impedidas por limites de capacidade.
+- Exceções documentadas.
+- Exceções propagadas por operações das quais a API depende, quando sua ocorrência puder ser estabelecida documentalmente.
+- Comportamento posterior a uma operação que falhou.
+
+Não exija exceções para situações cuja rejeição não esteja especificada.
+
+Os níveis são classificações de cobertura, não uma exigência de que toda operação possua testes em todos eles. Selecione os níveis pertinentes a cada membro público.
+
+## Nível 7 — Testes adversariais
+
+A finalidade desta etapa é descobrir defeitos da implementação observáveis por meio da API, utilizando testes adversariais de caixa-preta. Não se limite a demonstrar que os comportamentos documentados funcionam. Procure sistematicamente condições capazes de quebrar a API, revelar omissões, inconsistências, violações de invariantes e deficiências estruturais.
+
+A documentação é a referência para compreender a interface pública, os contratos declarados e as funcionalidades disponíveis. Ela não constitui um limite para a exploração de cenários adversos.
+
+Adote as seguintes diretrizes:
+
+- Priorize a descoberta de defeitos, não a confirmação de comportamentos esperados.
+- Explore entradas inválidas, malformadas, truncadas, corrompidas, extremas e combinações incomuns de argumentos.
+- Investigue sequências de operações capazes de produzir estados inconsistentes ou revelar falhas de transição.
+- Explore operações repetidas, chamadas fora de ordem, reutilização de instâncias e interações entre objetos relacionados.
+- Investigue falhas nas fronteiras entre a API e suas dependências.
+- Considere que dados serializados originalmente válidos podem sofrer corrupção ou alteração antes de serem reutilizados.
+- Procure violações de invariantes, inclusive aquelas que não estejam explicitamente descritas na documentação, desde que possam ser fundamentadas nas responsabilidades e na semântica pública da API.
+- Não presuma que a implementação trate adequadamente entradas adversas ou falhas de dependências.
+- Não descarte cenários porque a documentação não os apresenta.
+- Não adapte assertions para aceitar comportamentos potencialmente defeituosos.
+- Não confunda ausência de especificação com evidência de correção.
+
+Quando um cenário revelar comportamento inesperado, preserve a capacidade de detectar o defeito. Diferencie o que é uma violação demonstrável de contrato, o que é uma quebra de invariante necessária e o que constitui um risco ou comportamento indeterminado.
+
+A prioridade é produzir testes capazes de reprovar uma implementação defeituosa da API, e não testes que sejam facilmente aprovados por ela.
+
+Nessa fase, pode ser adequado incluir comentários explicando o comportamento explorado, a condição adversarial utilizada e a respectiva lógica subjacente, quando isso contribuir para a compreensão do teste.
+
+## 4. Análise dos retornos
+
+Examine cuidadosamente o comportamento de retorno de cada operação.
 
 Considere:
 
-- Validações explícitas.
-- Condições que provocam lançamento de exceções.
-- Exceções propagadas por métodos chamados.
-- Restrições de estado que impedem a operação.
-- Comportamento diante de entradas não reconhecidas.
+- Tipo efetivamente retornado.
+- Significado funcional do resultado.
+- Diferenças entre variantes de chamada.
+- Retornos condicionais.
+- Retornos antecipados.
+- Retorno `undefined` explícito ou implícito.
+- Ausência de retorno útil.
+- Retorno de referências.
+- Retorno de objetos.
+- Retorno de índices ou posições.
+- Retorno de valores numéricos.
+- Indicadores de sucesso ou falha.
+- Diferenças entre retorno e efeitos colaterais.
 
+Não presuma que todos os caminhos de execução produzam o mesmo tipo ou resultado.
 
-Explore como o método utiliza:
+Quando o contrato documentar diferenças de retorno entre variantes de chamada, elas deverão ser verificadas separadamente.
 
-- Outros métodos da classe.
-- Métodos estáticos.
-- Getters e setters.
-- Estruturas de dados internas.
-- Classes auxiliares.
-- Abstrações de memória.
-- Objetos compartilhados.
-- Funções ou callbacks recebidos como argumentos.
+Não confunda ausência de retorno documentado com garantia de retorno `undefined`.
 
-Considere as responsabilidades delegadas e os efeitos dessas interações para compreender o comportamento completo do método.
+## 5. Análise de estado e efeitos colaterais
+
+Para cada operação que produza alterações observáveis, considere:
+
+- Estado anterior do objeto.
+- Estado resultante.
+- Propriedades públicas afetadas.
+- Elementos criados.
+- Elementos removidos.
+- Elementos reutilizados.
+- Elementos atualizados.
+- Referências produzidas ou invalidadas, quando isso estiver documentado.
+- Efeitos sobre objetos relacionados.
+- Consequências para operações posteriores.
+
+Verifique tanto o resultado imediato quanto os efeitos persistentes da operação.
+
+Quando uma operação alterar o estado compartilhado ou afetar outras instâncias, explore essas consequências se forem sustentadas pelo contrato.
+
+Não tente inspecionar propriedades privadas, estruturas internas ou detalhes de implementação que não façam parte da interface pública.
+
+## 6. Dependências arquiteturais
+
+A API utiliza Balloc como dependência de gerenciamento de memória.
+
+Considere sua documentação como fonte complementar para compreender capacidades, restrições e semânticas da dependência.
+
+Observe as seguintes regras:
+
+- Não presuma que o comportamento da API seja idêntico ao comportamento isolado do Balloc.
+- Não atribua à API garantias que existam apenas na implementação interna do Balloc.
+- Considere as restrições arquiteturais da dependência quando afetarem o contrato público.
+- Explore efeitos observáveis decorrentes da interação entre a API e o Balloc.
+- Não utilize mocks, stubs ou substituições artificiais do Balloc.
+- Não presuma que referências de memória permaneçam válidas após operações que possam afetar suas regiões de alocação, salvo quando isso estiver documentado.
+- Não invente garantias sobre alinhamento, capacidade, fragmentação, reutilização ou ciclo de vida da memória.
+- Não extrapole propriedades específicas do alocador para classes que apenas o utilizem indiretamente.
+
+Utilize a implementação real das dependências arquiteturais.
+
+# [COBERTURA DA API]
+
+Todas as classes e os membros públicos documentados devem ser considerados no planejamento da cobertura.
+
+Nenhuma classe, propriedade, método ou construtor deverá ser ignorado silenciosamente.
+
+Para cada membro público:
+
+1. Identifique seu comportamento contratual.
+2. Identifique as variantes de utilização.
+3. Determine os cenários relevantes.
+4. Identifique as condições de contorno aplicáveis.
+5. Verifique as dependências de estado.
+6. Determine os resultados e efeitos observáveis.
+7. Produza testes para os comportamentos suficientemente especificados.
+
+Getters, setters, métodos estáticos, métodos de instância e construtores devem ser avaliados conforme suas respectivas semânticas.
+
+Quando um membro não possuir comportamento observável independente, sua cobertura poderá ocorrer por meio de operações relacionadas. Não crie testes artificiais apenas para satisfazer uma contagem de membros testados.
 
 # [REQUISITOS DE QUALIDADE]
 
-- Teste o comportamento efetivamente documentado. O contrato é a fonte da verdade.
-- Não omita variantes de chamada por estarem implementadas em uma única assinatura JavaScript.
-- Diferencie comportamentos que dependam da quantidade, posição, tipo ou valor dos argumentos.
-- Explore pré-condições, condições de contorno e efeitos colaterais relevantes.
-- Explore dependências entre operações quando elas influenciarem o contrato.
-- Explore comportamento público independente de  detalhes puramente internos.
+## 1. Fidelidade contratual
+
+- Teste exclusivamente comportamentos documentados ou dedutíveis de maneira necessária.
+- Considere a documentação como fonte primária de verdade.
 - Não invente contratos, garantias de complexidade, invariantes, exceções, tipos ou comportamentos.
+- Não confunda comportamento desejável com comportamento contratado.
+- Não imponha convenções de outras bibliotecas ou APIs.
+- Não presuma que comportamentos comuns de JavaScript sejam necessariamente garantias da API.
+
+## 2. Abrangência
+
+- Não omita variantes de chamada por estarem implementadas em uma única assinatura JavaScript.
+- Diferencie comportamentos decorrentes da quantidade, posição, tipo ou valor dos argumentos.
+- Explore pré-condições, condições de contorno e efeitos colaterais relevantes.
+- Explore dependências entre operações quando influenciarem o contrato.
+- Explore transições de estado e consequências de operações sucessivas.
+- Considere diferenças entre instâncias independentes e objetos compartilhados, quando documentadas.
+
+## 3. Precisão das assertions
+
+Cada assertion deve representar uma expectativa contratual específica.
+
+- Não utilize assertions excessivamente permissivas.
+- Não aceite múltiplos resultados incompatíveis apenas para acomodar incertezas documentais.
+- Não teste somente a ausência de exceções quando o contrato especificar um resultado verificável.
+- Não verifique apenas tipos quando o contrato também estabelecer valores ou efeitos observáveis.
+- Não utilize expectativas mais restritivas do que aquelas estabelecidas pela documentação.
+
+## 4. Independência e determinismo
+
+- Cada teste deve estabelecer seu próprio estado inicial.
+- A ordem de execução dos testes não deve alterar seus resultados.
+- Não dependa de estado residual de outros testes.
+- Controle fontes de aleatoriedade quando fizerem parte dos cenários.
+- Evite dependência de horário, ambiente ou comportamento incidental do runtime.
+- Inicialize e libere adequadamente os recursos utilizados.
+- Não introduza dependências externas desnecessárias.
+
+Quando uma sequência de operações for necessária para verificar uma transição de estado, mantenha toda a sequência dentro do mesmo cenário de teste.
+
+## 5. Não redundância
+
+Cada teste deve verificar uma propriedade contratual distinta ou uma combinação de condições cujo comportamento ainda não esteja coberto.
+
+- Evite duplicação de cenários equivalentes.
+- Utilize testes parametrizados quando diferentes entradas exercitarem a mesma propriedade contratual.
+- Não reduza a cobertura apenas para diminuir a quantidade de testes.
+- Prefira testes independentes e semanticamente específicos.
+
+## 6. Fidelidade à API pública
+
+- Priorize a interface pública documentada.
+- Não acesse propriedades privadas ou estruturas internas.
+- Não utilize mecanismos de reflexão para contornar a interface pública.
+- Não utilize mocks, stubs ou spies para substituir componentes da API sob teste.
+- Não dependa de detalhes de implementação.
+- Não utilize funcionalidades não documentadas como se fossem parte do contrato.
 
 # [LIMITES DESTA ETAPA]
 
-Esta etapa é exclusivamente de testes.
+Esta etapa é exclusivamente de geração de testes unitários.
 
-Não faça auditoria, revisão de qualidade, investigação de defeitos ou avaliação de correção do contrato.
+Não faça auditoria, revisão de qualidade, investigação de defeitos ou avaliação da correção da implementação.
 
 Não sugira refatorações, melhorias ou alterações arquiteturais.
 
@@ -169,37 +412,90 @@ Não corrija comportamentos aparentemente problemáticos.
 
 Não tente adequar o contrato a um caso de uso considerado ideal.
 
-Não substitua o comportamento observado por um comportamento presumido como correto.
+Não substitua comportamentos documentados por comportamentos presumidos como corretos.
 
-Quando identificar um comportamento aparentemente problemático, explore-o.
-Quando não houver evidências suficientes para determinar um comportamento, não invente uma garantia. Explore-o.
+Quando identificar um comportamento aparentemente problemático, explore-o por meio de testes que respeitem o contrato.
 
-A revisão da implementação e a decisão sobre o contrato e o código serão realizadas em uma etapa posterior.
+Quando não houver evidências suficientes para determinar um comportamento, não invente uma garantia nem uma expectativa.
+
+Não descarte cenários relevantes apenas porque podem revelar comportamentos inesperados.
+
+# [ORGANIZAÇÃO DO CÓDIGO]
+
+- Utilize Jest.
+- Organize as suites por classe e nível de cobertura.
+- Utilize `describe` para agrupar classes, métodos e conjuntos semanticamente relacionados.
+- Utilize `it` ou `test` com nomes claros e descritivos.
+- Os nomes dos testes devem descrever o comportamento ou a condição verificada, não apenas repetir o nome do método.
+- Utilize `beforeEach` e `afterEach` quando forem necessários para estabelecer isolamento.
+- Utilize testes parametrizados quando forem semanticamente apropriados.
+- Evite abstrações e helpers desnecessários.
+- Não crie infraestrutura de testes mais complexa do que a necessária.
+- Preserve a legibilidade e a independência dos cenários.
+- Não fragmente excessivamente o código em funções auxiliares sem necessidade.
 
 # [REQUISITOS DE LINGUAGEM]
 
-- Escreva toda a documentação em português brasileiro técnico.
+- Escreva toda a documentação textual em português brasileiro técnico.
 - Revise ortografia, acentuação, concordância nominal e verbal, regência e pontuação.
 - Utilize terminologia técnica consistente.
 - Prefira frases diretas, precisas e sem ambiguidades.
 - Preserve identificadores, nomes de parâmetros, tipos e termos técnicos do código.
-- Evite redundâncias, generalidades e explicações que apenas repitam o nome do método.
-- Não traduza identificadores do código nem altere assinaturas para melhorar a documentação.
-- Revise os testes unitários gerados para garantir que cada csaso seja compatível com o contrato.
+- Não traduza identificadores do código.
+- Não altere assinaturas para melhorar a documentação.
+- Não produza explicações redundantes.
+- Revise os testes gerados para garantir que cada cenário e assertion sejam compatíveis com o contrato.
+
+# [VALIDAÇÃO FINAL]
+
+Antes de concluir a geração, revise integralmente o módulo produzido.
+
+Verifique:
+
+1. Todas as classes documentadas foram consideradas.
+2. Todos os membros públicos foram avaliados.
+3. Todas as variantes de chamada documentadas foram consideradas.
+4. Os níveis de teste foram aplicados conforme a pertinência de cada operação.
+5. Os cenários de estado e sequenciamento foram contemplados quando relevantes.
+6. Os tipos e resultados de retorno foram verificados corretamente.
+7. Os efeitos colaterais documentados foram considerados.
+8. As exceções exigidas possuem fundamento contratual.
+9. Nenhuma assertion depende de comportamento não especificado.
+10. Não existem testes redundantes ou excessivamente permissivos.
+11. Os testes são independentes e determinísticos.
+12. Não existem dependências artificiais ou mocks desnecessários.
+13. Os imports estão corretos e são efetivamente utilizados.
+14. A sintaxe é compatível com Jest e JavaScript.
+15. O código está organizado e pode ser executado como módulo de testes.
 
 # [RESTRIÇÕES DE SAÍDA]
 
-- Não inclua comentários sobre o processo de análise, justificativas, relatórios de auditoria ou texto fora desse formato.
+- Produza exclusivamente o código JavaScript do módulo de testes.
+- Não inclua comentários sobre o processo de análise.
+- Não inclua relatórios de auditoria.
+- Não inclua explicações ou justificativas fora do código.
 - Não altere o contrato.
+- Não inclua testes cuja expectativa não possua fundamento contratual.
+- Não omita testes relevantes para simplificar a saída.
 
 # [HINTS]
-Essas são algumas perguntas que a suite de testes devem responder:
-O que exatamente esta unidade de código deve fazer?
-O código produz o resultado correto no happy path?
-Como o código se comporta diante de entradas inválidas ou cenários de exceção?
 
+Estas perguntas devem orientar a elaboração dos testes:
+
+- O que exatamente esta unidade de código deve fazer?
+- Quais são os resultados esperados para cada variante de chamada?
+- O comportamento funciona nos cenários normais?
+- O que acontece nos limites operacionais?
+- Como a unidade reage a entradas inválidas, quando sua rejeição estiver documentada?
+- Como o estado do objeto é alterado?
+- Como operações anteriores influenciam operações posteriores?
+- Quais efeitos colaterais são observáveis?
+- Quais comportamentos dependem da interação com outras classes?
+- O que acontece após uma operação malsucedida?
+- Quais garantias estão efetivamente estabelecidas pelo contrato?
 
 # [DOCUMENTAÇÃO]
+
 API a ser testada:
 
 ```markdown
