@@ -13,44 +13,39 @@ export class LinkedList {
     static #token = Symbol("SingledLinkedList");
 
     /**
-     * Cria uma lista encadeada simples armazenada em blocos de memória Balloc.
-     * 
-     * @overload
-     * Cria os blocos necessários para armazenar os valores dos nós, 
-     * os índices dos sucessores e as pilhas auxiliares.
-     * Quando uma instância de Balloc é fornecida, ela é utilizada como memória
-     * compartilhada para os valores dos nós, enquanto os índices são mantidos
-     * em uma instância independente de Balloc.
-     * 
-     * @param {boolean} [cyclic=false] Define se a navegação por `next()` é
-     *                                 cíclica.
-     * @param {number} [memSize=128] Tamanho inicial da memória do Balloc
-     *                               utilizado para armazenar os valores.
-     * @param {string} [bucketSize="32u"] Configuração dos buckets do Balloc
-     *                                    utilizado para armazenar os valores.
-     * @param {number} [metadataSize=64] Tamanho dos metadados do Balloc
-     *                                   utilizado para armazenar os valores.
-     * @param {Balloc} [memory] Instância de Balloc compartilhada para armazenar
-     *                          os valores. Quando omitida, uma nova instância
-     *                          é criada com os parâmetros de memória.
+     * Inicializa uma nova lista encadeada simples ou desserializa uma instância pré-existente.
+     *
+     * Opera sob duas assinaturas distintas determinadas pelo primeiro argumento (`arg1`):
+     * 1. Restauração interna: quando `arg1` corresponde ao símbolo privado `#token` (invocado via `LinkedList.load`), os argumentos subsequentes são interpretados como o payload binário serializado por `dump()`, opções de restauração e alocador de memória compartilhado.
+     * 2. Construção pública: quando `arg1` não é o token privado, inicializa uma nova lista vazia com suporte opcional a navegação cíclica e configuração customizada de alocadores `Balloc`.
      *
      * @overload
-     * 
-     * Também permite restaurar uma lista a partir de um pacote serializado
-     * produzido por `dump()`. Essa forma de construção é destinada ao uso 
-     * interno por `LinkedList.load()`.
-     * 
-     * @param {symbol} token Token privado da classe que autoriza a restauração.
-     * @param {Buffer | Uint8Array} datapack Pacote serializado por `dump()`.
-     * @param {{cursors?: boolean}} [options={cursors:false}] Define se os dados
-     *        dos cursores presentes no pacote devem ser restaurados.
-     * @param {Balloc} [memory] Instância de Balloc utilizada para armazenar os
-     *                          valores restaurados. Quando omitida, uma nova
-     *                          instância é criada com os parâmetros de memória
-     *                          padrão.
+     * @param {symbol} token Token privado da classe que autoriza a restauração interna.
+     * @param {Buffer | Uint8Array} datapack Pacote de dados serializado gerado por `dump()`.
+     * @param {{cursors?: boolean}} [options={cursors:false}] Define se os cursores registrados no pacote devem ser restaurados.
+     * @param {Balloc} [memory] Instância compartilhada de `Balloc` para armazenamento dos valores. Se omitida, uma nova instância é alocada.
      *
-     * @throws {LinkedListDeserializationError} Quando o pacote serializado não possui o formato
-     *                     ou a versão esperados.
+     * @overload
+     * @param {boolean} [cyclic=false] Define se a travessia de nós deve operar em modo cíclico ao atingir a cauda.
+     * @param {number} [memSize=128] Capacidade inicial de memória (em bytes) do alocador de valores.
+     * @param {string} [bucketSize="32u"] tipo dos valores do nós com os seguintes entradas aceitas:
+     * | Inteiro com sinal | Inteiro sem sinal | Ponto flutuante |
+     * | --- | --- | --- |
+     * | `8i` | `8u` |  |
+     * | `16i` | `16u` |  |
+     * | `32i` | `32u` | `32f` |
+     * | `64i` | `64u` | `64f` |
+     * *O tipo de meia-precisão (`16f`), por ser uma adição recente que ainda passa por consolidação nas especificações e *runtimes* de JavaScript, ainda não tem suporte garantido pelo Balloc. Embora o tipo esteja presente na biblioteca, sua disponibilidade pode ser incerta para uso no seu projeto.*     
+     * @param {number} [metadataSize=64] Espaço reservado para metadados no alocador de valores.
+     * @param {Balloc} [memory] Instância externa de `Balloc` compartilhada para dados. Se omitida, uma nova é instanciada.
+     *
+     * @param {*} [arg1] Indicador cíclico booleano ou token privado de desserialização.
+     * @param {*} [arg2] Capacidade inicial de memória em bytes ou pacote serializado.
+     * @param {*} [arg3] Tipo de bucket do alocador ou opções de desserialização `{cursors?: boolean}`.
+     * @param {*} [arg4] Metadados em bytes ou alocador compartilhado durante restauração.
+     * @param {*} [arg5] Instância de Balloc compartilhada durante construção normal.
+     * @throws {TypeError} Se invocado publicamente e `arg1` não for booleano, `null` ou `undefined`.
+     * @throws {LinkedListDeserializationError} Quando o pacote de restauração for incompatível, corrompido ou de versão diferente de 1.
      */
     constructor(arg1, arg2, arg3, arg4, arg5) {
         if (arg1 === LinkedList.#token) {
@@ -98,31 +93,30 @@ export class LinkedList {
     }
 
     /**
-     * Obtém um índice de nó disponível para reutilização.
+     * Recupera um índice de nó anteriormente liberado para reutilização imediata.
      *
-     * Os índices de nós removidos que não podem ser recuperados diretamente
-     * do final das alocações são armazenados em `freeStack`. Esta operação
-     * remove um desses índices da pilha quando ela não está vazia.
+     * Consulta a pilha `freeStack` mantida no alocador de índices (`idxBus`). Se houver
+     * posições recicladas registradas, extrai o último índice desocupado; caso contrário,
+     * sinaliza ausência de reciclagem retornando o valor sentinela `UNKNOWN`.
      *
-     * @returns {number} Índice de um nó reutilizável ou `UNKNOWN` quando
-     *                   não há nenhum índice disponível na pilha de reciclagem.
+     * @private
+     * @returns {number} O identificador inteiro de um nó desocupado pronto para reutilização, ou a constante sentinela `UNKNOWN` (0xFFFFFFFF) quando não há reciclagem disponível.
      */
     #recycleNode() {
         return this.idxBus.occupied(this.freeStack) > 0 ? this.idxBus.pop(this.freeStack) : UNKNOWN;
     }
 
     /**
-     * Aloca um nó para o valor especificado.
+     * Aloca logicamente uma posição para abrigar um novo elemento na estrutura da lista.
      *
-     * Primeiro tenta reutilizar um índice proveniente de `freeStack`.
-     * Quando nenhum índice pode ser reutilizado, expande as alocações de
-     * valores e sucessores quando necessário e cria um novo índice.
+     * Inicialmente invoca `#recycleNode()` para reaproveitar índices desalocados. Caso não
+     * haja nós na pilha de reciclagem, valida a necessidade de redimensionamento (`realloc`)
+     * nos barramentos `dataBus` e `idxBus`. Em seguida, define o conteúdo em `values` e
+     * reseta a ligação do nó subsequente em `idxNext` para o sentinela `UNKNOWN`.
      *
-     * O nó alocado recebe o valor informado e seu sucessor é inicializado
-     * como `UNKNOWN`.
-     *
-     * @param {*} value Valor a ser armazenado no nó.
-     * @returns {number} Índice interno do nó alocado.
+     * @private
+     * @param {*} value Valor a ser gravado no nó alocado.
+     * @returns {number} O índice do nó alocado dentro dos barramentos de memória.
      */
     #allocateNode(value) {
         let idx = this.#recycleNode();
@@ -142,21 +136,15 @@ export class LinkedList {
     }
 
     /**
-     * Atualiza a posição dos cursores que estão selecionando um determinado nó.
+     * Varre todos os cursores ativos da lista e remapeia referências que apontem para um nó específico.
      *
-     * Todos os cursores que atualmente selecionam o nó identificado por `idx`
-     * passam a selecionar o nó identificado por `newIdx`.
+     * Utilizado primariamente durante operações de remoção (`delete`, `deleteFirst`) para assegurar
+     * que cursores secundários apontando para nós removidos sejam sincronizados para o nó subsequente
+     * ou marcados como `UNKNOWN` caso não haja substituto válido. Ignora entradas marcadas como `DISABLED`.
      *
-     * A operação não altera cursores que estejam selecionando outros nós e não
-     * modifica a seleção, a posição ou o estado dos demais cursores.
-     *
-     * `newIdx` pode representar uma posição válida ou `UNKNOWN`, permitindo que
-     * a posição de um cursor seja invalidada quando não houver uma posição
-     * subsequente válida.
-     *
-     * @param {number} idx Identificador do nó cuja posição deve ser atualizada.
-     * @param {number} newIdx Identificador do novo nó selecionado pelos cursores
-     *                         que atualmente selecionam `idx`.
+     * @private
+     * @param {number} idx Identificador do nó que está sendo modificado ou removido.
+     * @param {number} newIdx Novo nó para o qual os cursores afetados devem apontar (podendo ser `UNKNOWN`).
      * @returns {void}
      */
     #updateCursors(idx, newIdx) {
@@ -169,18 +157,17 @@ export class LinkedList {
     }
 
     /**
-     * Insere um valor no final da lista.
+     * Adiciona um novo elemento ao final (cauda) da lista encadeada.
      *
-     * Em uma lista vazia, o novo nó passa a ser simultaneamente `head` e
-     * `tail`. Caso contrário, o sucessor do `tail` anterior passa a apontar
-     * para o novo nó, que se torna o novo `tail`.
+     * Aloca um novo nó através de `#allocateNode(value)`. Caso a lista esteja vazia (`head === UNKNOWN`),
+     * o novo nó se torna simultaneamente a cabeça (`head`) e a cauda (`tail`). Se a lista já contiver
+     * elementos, o sucessor da cauda atual é configurado para apontar para o novo nó e a cauda interna
+     * é atualizada para este índice.
      *
-     * A inserção não altera o cursor. Portanto, `current` permanece
-     * selecionando o mesmo nó, ou permanece `undefined` quando o cursor
-     * ainda não foi posicionado.
+     * A posição do cursor corrente não é alterada por esta operação.
      *
-     * @param {*} value Valor a ser armazenado no novo nó.
-     * @returns {*} O mesmo valor recebido em `value`.
+     * @param {*} value O dado a ser armazenado no nó.
+     * @returns {*} O mesmo valor fornecido no parâmetro `value`.
      */
     insert(value) {
         const idx = this.#allocateNode(value);
@@ -194,17 +181,16 @@ export class LinkedList {
     }
 
     /**
-     * Insere um valor no início da lista.
+     * Adiciona um novo elemento no início (cabeça) da lista encadeada.
      *
-     * Em uma lista vazia, delega a inserção para `insert()`. Caso contrário,
-     * o novo nó passa a apontar para o `head` anterior e se torna o novo
-     * `head`.
+     * Se a lista estiver vazia, delega a inclusão para o método `insert(value)`. Caso contrário,
+     * aloca um novo nó, faz com que ele aponte para a cabeça atual da lista e atualiza a cabeça
+     * para o novo índice alocado.
      *
-     * A inserção não altera o cursor. Consequentemente, `current` continua
-     * referenciando o mesmo nó anteriormente selecionado, quando houver um.
+     * O posicionamento dos cursores existentes permanece inalterado.
      *
-     * @param {*} value Valor a ser armazenado no novo nó.
-     * @returns {*} O mesmo valor recebido em `value`.
+     * @param {*} value O dado a ser inserido na primeira posição da lista.
+     * @returns {*} O mesmo valor fornecido no parâmetro `value`.
      */
     insertFirst(value) {
         if (this.#head === UNKNOWN) {
@@ -217,18 +203,13 @@ export class LinkedList {
     }
 
     /**
-     * Atualiza o valor armazenado no nó atualmente selecionado pelo cursor.
+     * Sobrescreve o conteúdo do nó atualmente selecionado pelo cursor ativo.
      *
-     * Substitui o valor associado ao nó selecionado sem
-     * modificar sua posição, os links da lista ou o estado dos demais
-     * cursores.
+     * A alteração ocorre in-place no bloco de memória de dados (`dataBus`), sem impactar
+     * a topologia da lista, encadeamentos ou ponteiros de cursores.
      *
-     * Se o cursor estiver desposicionado, nenhuma alteração é realizada
-     * e `false` é retornado.
-     *
-     * @param {*} value Novo valor a ser armazenado no nó selecionado.
-     * @returns {boolean} `true` quando o valor é atualizado; `false` quando
-     *                    nenhum nó está selecionado.
+     * @param {*} value O novo valor a ser atribuído ao nó apontado pelo cursor ativo.
+     * @returns {boolean} Retorna `true` se o valor foi atualizado com sucesso, ou `false` se o cursor não estiver selecionando um nó válido (`UNKNOWN`).
      */
     set(value) {
          if (this.#cursor === UNKNOWN) return false;
@@ -239,25 +220,18 @@ export class LinkedList {
     }
 
     /**
-     * Remove o nó imediatamente seguinte ao nó atualmente selecionado.
+     * Remove o elemento posicionado imediatamente após o cursor ativo da lista.
      *
-     * A operação depende diretamente de `current`: quando não existe um nó
-     * selecionado ou quando `current` corresponde ao `tail`, nenhum nó pode
-     * ser removido e `undefined` é retornado.
+     * Identifica o nó sucessor ao nó apontado pelo cursor corrente. Desconecta-o da cadeia lógica
+     * ajustando o ponteiro de próximo nó do cursor ativo. Se o nó removido for a cauda da lista,
+     * a cauda é redefinida para o nó do cursor atual.
      *
-     * O nó removido é obtido pelo sucessor do cursor. O sucessor desse nó
-     * passa a ser o sucessor do cursor, desconectando efetivamente o nó
-     * removido da sequência.
+     * Os cursores que porventura estiverem apontando para o nó removido são redirecionados para
+     * o elemento posterior (ou para a cabeça, caso a lista opere em modo cíclico e atinja o final).
+     * Se o nó desalocado estiver no fim físico da alocação contígua, ocorre pop; caso contrário,
+     * o índice é adicionado à pilha de nós livres (`freeStack`).
      *
-     * Quando o nó removido ocupa a última posição física da alocação, ele é
-     * removido diretamente de `values` e `idxNext`. Caso contrário, seu índice
-     * é colocado em `freeStack` para posterior reutilização.
-     *
-     * A operação não reposiciona o cursor: `current` continua representando
-     * o valor do nó que precede o nó removido.
-     *
-     * @returns {*} Valor do nó removido, ou `undefined` quando o cursor não
-     *              está selecionado ou quando `current` está no `tail`.
+     * @returns {*} O valor contido no nó removido, ou `undefined` caso o cursor esteja desposicionado (`UNKNOWN`) ou posicionado na cauda da lista.
      */
     delete() {
         if (this.#cursor === UNKNOWN || this.#cursor === this.#tail) {
@@ -295,21 +269,16 @@ export class LinkedList {
     }
 
     /**
-     * Remove o primeiro nó da lista.
+     * Remove o primeiro elemento (`head`) da lista encadeada.
      *
-     * O `head` é avançado para o sucessor do nó removido. Se o nó removido
-     * também estiver selecionado pelo cursor, `current` deixa de selecionar
-     * qualquer nó e passa a ser `undefined`.
+     * Desconecta a cabeça atual, promovendo seu sucessor a nova cabeça. Se a lista contiver apenas
+     * um elemento, a estrutura é completamente esvaziada e `head`, `tail` e o cursor ativo passam
+     * a ser `UNKNOWN`.
      *
-     * Quando o primeiro nó também é o `tail`, a lista torna-se vazia e
-     * `head`, `tail` e `current` são invalidados.
+     * Cursores apontando para o nó removido são atualizados para apontar para o novo `head` via `#updateCursors`.
+     * O índice de memória é reciclado para a pilha `freeStack` ou removido fisicamente se estiver no topo.
      *
-     * Assim como em `delete()`, o índice removido é retirado fisicamente
-     * quando ocupa a última posição da alocação; caso contrário, é colocado
-     * em `freeStack` para reutilização.
-     *
-     * @returns {*} Valor do primeiro nó removido, ou `undefined` quando
-     *              a lista está vazia.
+     * @returns {*} O valor que estava armazenado no primeiro nó, ou `undefined` caso a lista esteja vazia.
      */
     deleteFirst() {
         if (this.#head === UNKNOWN) {
@@ -331,7 +300,7 @@ export class LinkedList {
             this.#head = next;
 
             if (this.#cursor === idx) {
-                this.#cursor = UNKNOWN;
+                this.#cursor = next;
             }
         }
 
@@ -352,20 +321,15 @@ export class LinkedList {
         return value;
     }
 
-   /**
-     * Avança o cursor ativo e retorna `true` em caso de sucesso.
+    /**
+     * Move o cursor ativo para o próximo nó da lista encadeada.
      *
-     * Se o cursor estiver desposicionado, seleciona `head`. Caso contrário,
-     * avança para o sucessor do nó atual.
+     * Se o cursor estiver desposicionado (`UNKNOWN`), o método o inicializa na cabeça da lista (`head`).
+     * Se já estiver posicionado:
+     * - Em listas com navegação cíclica (`isCyclic === true`), atingir a cauda (`tail`) faz o cursor retornar para a cabeça (`head`).
+     * - Em listas lineares normais, tentar avançar além da cauda falha e mantém o cursor na cauda.
      *
-     * Em modo cíclico, avançar a partir de `tail` seleciona `head`.
-     * Em modo não cíclico, chamar `next()` quando o cursor já está em `tail`
-     * retorna `false` sem alterar sua posição.
-     *
-     * Se a lista estiver vazia, retorna `false`.
-     *
-     * @returns {boolean} `true` após o avanço, ou `fase` se não
-     *        houver nó selecionável.
+     * @returns {boolean} `true` se o cursor avançou para um nó válido; `false` se a lista estiver vazia ou se não houver próximo nó em modo linear.
      */
     next() {
         if (this.#tail === this.#head && this.#head == UNKNOWN) return false;
@@ -392,24 +356,14 @@ export class LinkedList {
     }
 
     /**
-     * Retorna o valor que seria selecionado pela próxima chamada a `next()`,
-     * sem alterar a posição do cursor.
+     * Consulta o valor do próximo nó da lista segundo a trajetória do cursor, sem alterar a posição do cursor ativo.
      *
-     * `peek()` observa a próxima posição de navegação sem produzir qualquer
-     * efeito sobre `current`. Quando o cursor ainda não foi posicionado,
-     * `peek()` retorna o valor de `head`, pois essa é a posição que `next()`
-     * selecionaria em seguida.
+     * - Se a lista estiver vazia, retorna `undefined`.
+     * - Se o cursor estiver desposicionado (`UNKNOWN`), retorna o valor da cabeça (`head`), pois é o próximo nó a ser visitado por `next()`.
+     * - Se o cursor estiver na cauda (`tail`): retorna o valor da cabeça (`head`) caso a lista seja cíclica, ou `undefined` em modo linear.
+     * - Nos demais cenários, inspeciona o nó sucessor e retorna seu respectivo valor.
      *
-     * Em uma lista não cíclica, quando `current` está em `tail`, não existe
-     * próximo nó e `peek()` retorna `undefined`.
-     *
-     * Em uma lista cíclica, quando `current` está em `tail`, a próxima posição
-     * é `head` e `peek()` retorna o valor do primeiro nó.
-     *
-     * Quando a lista está vazia, retorna `undefined`.
-     *
-     * @returns {*} Valor do nó que seria selecionado pela próxima chamada a
-     *              `next()`, ou `undefined` quando não existe próxima posição.
+     * @returns {*} O valor do nó subsequente na navegação, ou `undefined` caso não haja próximo nó acessível.
      */
     peek() {
         if (this.#head === UNKNOWN) return undefined;
@@ -427,13 +381,11 @@ export class LinkedList {
     }
 
     /**
-     * Desseleciona o nó atualmente selecionado pelo cursor.
+     * Redefine o cursor ativo para o estado desposicionado.
      *
-     * Depois de `reset()`, `current` passa a ser `undefined`. A próxima
-     * chamada a `next()` posicionará novamente o cursor no `head`.
-     *
-     * A operação não modifica os nós, seus valores, os links ou o
-     * comprimento lógico da lista.
+     * Atribui o estado sentinela `UNKNOWN` ao cursor corrente. Consequentemente, uma chamada
+     * subsequente a `current` retornará `undefined` e uma invocação de `next()` reiniciará a iteração
+     * a partir da cabeça da lista.
      *
      * @returns {void}
      */
@@ -442,14 +394,13 @@ export class LinkedList {
     }
 
     /**
-     * Remove todos os nós e reinicializa os blocos utilizados pela lista.
+     * Esvazia completamente a lista encadeada e redefine as estruturas internas de memória.
      *
-     * Libera as alocações atuais, executa a coleta de lixo dos alocadores
-     * e cria novos blocos vazios para os valores, sucessores e cursores.
-     * O cursor ativo retorna ao cursor padrão, identificado por `0`.
+     * Libera todos os blocos no `dataBus` e `idxBus`, invoca a coleta de lixo (`gc`) em ambos os
+     * barramentos e realoca os blocos para os valores, listas de nós e cursores. Reseta os ponteiros de
+     * `head`, `tail` e cursores para o estado inicial.
      *
-     * @param {boolean} [cyclic=this.#cyclic] Define o modo de navegação
-     *                                        da lista após a limpeza.
+     * @param {boolean} [cyclic=this.#cyclic] Define se a lista resultante manterá ou alterará a característica cíclica de iteração.
      * @returns {void}
      */
     clear(cyclic = this.#cyclic) {
@@ -476,20 +427,13 @@ export class LinkedList {
     }
 
     /**
-     * Cria um novo cursor independente para a lista.
+     * Registra um novo cursor independente para navegação na lista.
      *
-     * O novo cursor é criado em estado não posicionado. Seu `current` é
-     * inicialmente `undefined` e sua primeira chamada a `next()` o posicionará
-     * no `head`, seguindo as mesmas regras de navegação do cursor padrão.
+     * Tenta reaproveitar posições desativadas na pilha de cursores livres (`cursorFreeStack`).
+     * Caso não haja identificadores reciclados, aloca uma nova posição no barramento de índices.
+     * O cursor recém-criado é inicializado no estado desposicionado (`UNKNOWN`).
      *
-     * A criação de um cursor não altera o cursor atualmente selecionado, nem
-     * modifica os nós, seus valores ou os limites da lista.
-     *
-     * O identificador retornado é usado posteriormente por `setCursor()` para
-     * selecionar o cursor sobre o qual `current`, `next()`, `peek()`, `reset()`
-     * e as operações de mutação dependentes do cursor atuarão.
-     *
-     * @returns {number} Identificador do novo cursor.
+     * @returns {number} O identificador numérico (ID) do cursor criado.
      */
     createCursor() {
         if (this.idxBus.occupied(this.cursorFreeStack) > 0) {
@@ -505,23 +449,15 @@ export class LinkedList {
     }
 
     /**
-      * Remove um cursor independente da lista.
-      *
-      * O cursor padrão, identificado por `0`, não pode ser removido. Quando o
-      * identificador não corresponde a um cursor válido ou o cursor já foi
-      * removido, a operação não produz qualquer alteração e retorna `false`.
-      *
-      * Quando o cursor removido é o cursor atualmente selecionado, o cursor
-      * padrão passa a ser automaticamente o cursor ativo. O estado de navegação
-      * mantido pelo cursor padrão é preservado.
-      *
-      * A remoção de um cursor não altera a posição, o estado ou a validade dos
-      * demais cursores.
-      *
-      * @param {number} cursor Identificador do cursor a remover.
-      * @returns {boolean} `true` quando o cursor foi removido; `false` quando
-      *                    o identificador não corresponde a um cursor removível.
-      */
+     * Desativa e libera um cursor secundário da lista.
+     *
+     * O cursor primário padrão (ID 0) não pode ser excluído. Se o cursor removido for o cursor atualmente
+     * ativo, o foco é transferido de volta para o cursor padrão 0. O identificador removido é reciclado para
+     * `cursorFreeStack` ou desalocado via pop.
+     *
+     * @param {number} cursor Identificador numérico do cursor a ser desativado.
+     * @returns {boolean} Retorna `true` se o cursor foi excluído com sucesso; `false` se o identificador for inválido, for o cursor padrão (0) ou já estiver inativo.
+     */
     deleteCursor(cursor) {
         const length = this.idxBus.occupied(this.cursorStack);
         if (!Number.isInteger(cursor) || cursor <= 0 || cursor >= length) return false;
@@ -547,22 +483,14 @@ export class LinkedList {
     }
 
     /**
-     * Seleciona o cursor que passará a ser utilizado pelas operações dependentes
-     * de navegação.
+     * Altera o cursor ativo para o cursor especificado pelo identificador informado.
      *
-     * A seleção altera apenas qual estado de cursor é considerado ativo. O
-     * posicionamento armazenado no cursor selecionado é preservado, permitindo
-     * alternar entre cursores sem perder seus respectivos `current`.
+     * Salva o estado atual do cursor em execução de volta na pilha de cursores e carrega a posição
+     * persistida do novo cursor como ativo. Operações subsequentes dependentes de cursor (`current`, `next`,
+     * `set`, `delete`) atuarão sobre a nova posição carregada.
      *
-     * O cursor padrão possui identificador `0` e existe desde a criação da
-     * lista.
-     *
-     * Quando o identificador informado não corresponde a um cursor existente,
-     * a operação não altera o cursor atualmente selecionado e retorna `false`.
-     *
-     * @param {number} cursor Identificador do cursor a selecionar.
-     * @returns {boolean} `true` quando o cursor foi selecionado; `false` quando
-     *                    o identificador não corresponde a um cursor existente.
+     * @param {number} cursor Identificador numérico do cursor a ser selecionado.
+     * @returns {boolean} `true` se o cursor foi ativado com sucesso; `false` se o cursor informado for inválido ou estiver desativado.
      */
     setCursor(cursor) {
         const length = this.idxBus.occupied(this.cursorStack);
@@ -579,26 +507,13 @@ export class LinkedList {
     }
 
     /**
-     * Cria um novo cursor independente copiando a posição de outro cursor.
+     * Duplica a posição atual de um cursor existente em um novo cursor independente.
      *
-     * O cursor de origem não é alterado. O novo cursor recebe uma cópia do
-     * estado de navegação da origem, preservando sua posição atual ou seu
-     * estado não posicionado, caso ainda não tenha selecionado um nó.
+     * Obtém a posição do cursor informado (extraindo diretamente da variável privada caso seja o cursor
+     * ativo, ou da pilha interna caso inativo) e atribui esse mesmo nó ao novo cursor criado via `createCursor()`.
      *
-     * Quando a origem corresponde ao cursor ativo, sua posição é obtida de
-     * `#cursor`, que mantém o estado efetivo da navegação. Para cursores
-     * inativos, a posição é obtida de `cursorStack`.
-     *
-     * O novo cursor é criado por `createCursor()`, podendo reutilizar um
-     * identificador previamente liberado. A operação não altera qual cursor
-     * está ativo nem modifica os nós ou os links da lista.
-     *
-     * Identificadores inválidos, inexistentes ou pertencentes a cursores
-     * removidos são rejeitados sem modificar a lista.
-     *
-     * @param {number} cursor Identificador do cursor cuja posição será copiada.
-     * @returns {number | undefined} Identificador do novo cursor ou `undefined`
-     *                               quando o cursor de origem é inválido.
+     * @param {number} cursor Identificador do cursor de origem cujo posicionamento será copiado.
+     * @returns {number | undefined} O identificador do novo cursor clonado, ou `undefined` se o cursor de origem não for válido ou estiver desativado.
      */
     cloneCursor(cursor) {
         const length = this.idxBus.occupied(this.cursorStack);
@@ -613,18 +528,14 @@ export class LinkedList {
 
 
     /**
-     * Serializa o estado da lista.
+     * Serializa o estado estrutural e os blocos de dados da lista em formato binário CBOR.
      *
-     * O pacote contém a versão do formato, o modo de navegação, os limites
-     * da lista, o índice do cursor ativo e os dados serializados dos blocos
-     * de valores, sucessores e pilhas auxiliares.
+     * Captura os limites da lista (`head`, `tail`), metadados de ciclo, cursores e exporta o dump binário
+     * dos blocos mantidos pelo `dataBus` e `idxBus`. O resultado pode ser persistido ou transferido e
+     * posteriormente restaurado via `LinkedList.load`.
      *
-     * O pacote pode ser utilizado por `LinkedList.load()` para restaurar
-     * uma instância da lista.
-     *
-     * @param {{cursors?: boolean}} [options={cursors:false}] Define se os
-     *        dados dos cursores e de suas pilhas auxiliares devem ser incluídos.
-     * @returns {Uint8Array} Pacote binário com o estado serializado da lista.
+     * @param {{cursors?: boolean}} [options={cursors:false}] Define se as pilhas de cursores auxiliares devem ser incluídas na serialização.
+     * @returns {Uint8Array} Buffer binário contendo a estrutura serializada em CBOR.
      */
     dump(options = { cursors: false, }) {
         this.idxBus.set(this.cursorStack, this.#cursorIdx, this.#cursor);
@@ -653,99 +564,68 @@ export class LinkedList {
     }
 
     /**
-     * Restaura uma lista encadeada a partir de um pacote binário.
+     * Desserializa um pacote binário gerado por `dump()` e recria a instância correspondente da `LinkedList`.
      *
-     * Decodifica os dados produzidos por `dump()` e constrói uma nova
-     * instância de `LinkedList`, restaurando os blocos e o estado lógico
-     * da lista.
+     * Invocação delegada para o construtor usando o token de segurança privado `#token`.
      *
-     * Os dados dos cursores são restaurados somente quando estão presentes
-     * no pacote e `options.cursors` é `true`.
-     *
-     * @param {Buffer | Uint8Array} data Pacote serializado produzido por `dump()`.
-     * @param {{cursors?: boolean}} [options={cursors:false}] Define se os dados
-     *        de cursores presentes no pacote devem ser restaurados.
-     * @param {Balloc} [memory] Instância de Balloc utilizada para restaurar
-     *                          os valores. Quando omitida, uma nova instância
-     *                          é criada.
-     * @returns {LinkedList} Nova lista restaurada.
-     * @throws {TypeError} Quando o formato ou a versão do pacote são inválidos.
+     * @param {Buffer | Uint8Array} data Pacote binário CBOR contendo os dados exportados da lista.
+     * @param {{cursors?: boolean}} [options={cursors:false}] Define se o estado de cursores exportado deve ser restaurado.
+     * @param {Balloc} [memory] Instância de Balloc compartilhada opcional para acomodar os valores.
+     * @returns {LinkedList} Nova instância da lista contendo o estado recuperado.
+     * @throws {LinkedListDeserializationError} Lançada quando a desserialização falha por corrupção ou incompatibilidade de dados.
      */
     static load(data, options = { cursors: false, }, memory) {
         return new LinkedList(LinkedList.#token, data, options, memory);
     }
 
     /**
-     * Retorna o valor do nó atualmente selecionado pelo cursor sem avançá-lo.
+     * Obtém o valor armazenado no nó atualmente apontado pelo cursor ativo.
      *
-     * Esta é a propriedade que representa diretamente o estado atual da
-     * iteração: enquanto `next()` movimenta o cursor, `current` apenas
-     * observa o nó que ele está selecionando naquele momento.
+     * Não modifica a posição do cursor. Se o cursor estiver desposicionado (`UNKNOWN`), retorna `undefined`.
      *
-     * `current` não altera a posição do cursor e pode ser consultado
-     * repetidamente sem modificar o estado da lista.
-     *
-     * Após `reset()`, quando o cursor ainda não foi posicionado por
-     * `next()`, ou quando uma operação de remoção o invalida, `current`
-     * retorna `undefined`.
-     *
-     * @returns {*} Valor do nó atualmente selecionado, ou `undefined`
-     *              quando nenhum nó está selecionado.
+     * @returns {*} O valor contido no nó atual, ou `undefined` caso não haja nó selecionado.
      */
     get current() {
         return this.#cursor === UNKNOWN ? undefined : this.dataBus.get(this.values, this.#cursor);
     }
 
     /**
-     * Retorna o valor armazenado no primeiro nó da lista.
+     * Obtém o valor armazenado no primeiro elemento (`head`) da lista encadeada.
      *
-     * `head` representa o início estrutural da lista e não depende da
-     * posição do cursor. Portanto, consultar `head` não altera nem substitui
-     * o valor exposto por `current`.
+     * Não altera a posição de nenhum cursor. Se a lista estiver vazia, retorna `undefined`.
      *
-     * @returns {*} Valor do primeiro nó, ou `undefined` quando a lista está vazia.
+     * @returns {*} O valor da cabeça da lista, ou `undefined` caso esteja vazia.
      */
     get head() {
         return this.#head === UNKNOWN ? undefined : this.dataBus.get(this.values, this.#head);
     }
 
     /**
-     * Retorna o valor armazenado no último nó da lista.
+     * Obtém o valor armazenado no último elemento (`tail`) da lista encadeada.
      *
-     * `tail` representa o fim estrutural da lista e não depende da posição
-     * do cursor. A consulta não altera `current`.
+     * Não altera a posição de nenhum cursor. Se a lista estiver vazia, retorna `undefined`.
      *
-     * @returns {*} Valor do último nó, ou `undefined` quando a lista está vazia.
+     * @returns {*} O valor da cauda da lista, ou `undefined` caso esteja vazia.
      */
     get tail() {
         return this.#tail === UNKNOWN ? undefined : this.dataBus.get(this.values, this.#tail);
     }
 
     /**
-     * Indica se `next()` utiliza travessia cíclica.
+     * Informa se a lista está configurada para travessia cíclica de elementos.
      *
-     * Quando verdadeiro, alcançar `tail` faz a próxima movimentação retornar
-     * ao `head`. Quando falso, `next()` permanece em `tail` depois de atingir
-     * o fim e passa a retornar `false`.
-     *
-     * @returns {boolean} `true` quando a travessia é cíclica; caso contrário,
-     *                    `false`.
+     * @returns {boolean} `true` caso a navegação retorne ao início após atingir a cauda; `false` se for linear.
      */
     get isCyclic() {
         return this.#cyclic;
     }
 
     /**
-     * Retorna o número lógico de nós atualmente presentes na lista.
+     * Calcula a quantidade lógica de elementos atualmente armazenados na lista.
      *
-     * O valor é calculado pela quantidade de índices ocupados em `idxNext`
-     * menos a quantidade de índices mantidos em `freeStack`.
+     * Determinado pela diferença entre as posições totais ocupadas no barramento de índices e os nós marcados na pilha de reciclagem (`freeStack`).
      *
-     * A propriedade representa a quantidade de nós, não a posição do cursor:
-     * alterar `current`, chamar `next()` ou chamar `reset()` não altera
-     * `length`.
-     *
-     * @returns {number} Número lógico de nós presentes na lista.
+     * @returns {number} O número de nós válidos presentes na lista.
      */
     get length() {
         return this.idxBus.occupied(this.idxNext) - this.idxBus.occupied(this.freeStack);
@@ -755,39 +635,33 @@ export class LinkedList {
 export class LinkedListFactory {
 
     /**
-     * Cria uma fábrica que mantém uma instância compartilhada de Balloc.
+     * Cria uma fábrica de listas encadeadas associada a uma instância de alocador de memória contíguo compartilhado.
      *
-     * A instância é armazenada em `memory` e posteriormente pode ser
-     * utilizada na criação de listas.
-     *
-     * @param {number} memSize Tamanho inicial da memória do Balloc em bytes.
-     * @param {string} bucketSize Configuração dos buckets do Balloc.
-     * @param {number} metadataSize Tamanho dos metadados do Balloc.
+     * @param {number} [memSize=128] Capacidade de memória em bytes alocada para a instância compartilhada de Balloc.
+     * @param {string} [bucketSize="32u"] Dimensão e formato dos blocos suportados pelo barramento de alocação.
+     * @param {number} [metadataSize=64] Espaço reservado para cabeçalhos e metadados no alocador.
      */
     constructor(memSize = 128, bucketSize = "32u", metadataSize = 64) {
         this.memory = new Balloc(memSize, bucketSize, metadataSize);
     }
 
     /**
-     * Cria uma instância de `LinkedList` utilizando a memória compartilhada
-     * mantida pela factory.
+     * Instancia uma nova `LinkedList` utilizando o barramento de memória compartilhado mantido pela fábrica.
      *
-     * @param {boolean} cyclic Define se a navegação deve ser cíclica.
-     *                         Padrão: `false`.
-     * @returns {LinkedList} Nova instância de `LinkedList`.
+     * @param {boolean} [cyclic=false] Define se a nova lista encadeada terá comportamento de iteração cíclico.
+     * @returns {LinkedList} Nova instância de `LinkedList` acoplada ao alocador de memória da fábrica.
      */
     createLinkedList(cyclic = false) {
         return new LinkedList(cyclic, null, null, null, this.memory);
     }
 
     /**
-     * Restaura uma lista encadeada a partir de um pacote serializado,
-     * utilizando a memória compartilhada da fábrica.
+     * Restaura uma `LinkedList` a partir de um dump binário, associando-a à instância de memória compartilhada da fábrica.
      *
-     * @param {Buffer | Uint8Array} data Pacote produzido por `LinkedList.dump()`.
-     * @param {{cursors?: boolean}} [options={cursors:false}] Define se os dados
-     *        de cursores presentes no pacote devem ser restaurados.
-     * @returns {LinkedList} Nova lista restaurada.
+     * @param {Buffer | Uint8Array} data Buffer contendo o pacote serializado.
+     * @param {{cursors?: boolean}} [options={cursors:false}] Define se o estado dos cursores contidos no pacote deve ser recuperado.
+     * @returns {LinkedList} Instância de `LinkedList` restaurada.
+     * @throws {LinkedListDeserializationError} Se o pacote binário estiver corrompido ou for incompatível.
      */
     loadLinkedList(data, options = { cursors: false, }) {
         return LinkedList.load(data, options, this.memory);
@@ -805,10 +679,10 @@ export class LinkedListFactory {
  */
 export class LinkedListDeserializationError extends Error {
   /**
-   * Cria uma exceção de desserialização.
+   * Inicializa uma nova instância de erro para falhas ocorridas durante a desserialização de listas encadeadas.
    *
-   * @param {string} message - Descrição da falha de desserialização.
-   * @param {ErrorOptions} [options] - Opções da exceção.
+   * @param {string} message Mensagem descritiva da falha de desserialização.
+   * @param {ErrorOptions} [options] Opções de erro adicionais, incluindo a causa (`cause`) original do erro.
    */
   constructor(message, options) {
     super(message, options);

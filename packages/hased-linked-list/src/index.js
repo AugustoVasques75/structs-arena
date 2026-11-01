@@ -404,7 +404,7 @@ export class HashedLinkedList {
             this.#head = next;
 
             if (this.#cursor === idx) {
-                this.#cursor = UNKNOWN;
+                this.#cursor = next;
             }
         }
 

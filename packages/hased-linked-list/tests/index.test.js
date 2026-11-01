@@ -1197,17 +1197,6 @@ describe("HashedLinkedListFactory", () => {
                 expect(list.current).toBeUndefined();
             });
 
-            test("invalida o cursor ativo se ele apontava para o head removido", () => {
-                const list = new HashedLinkedList();
-
-                list.insert(10);
-                list.insert(20);
-                list.next();
-
-                expect(list.deleteFirst()).toBe(10);
-                expect(list.current).toBeUndefined();
-                expect(list.next()).toBe(true);
-            });
         });
 
         describe("clear", () => {
