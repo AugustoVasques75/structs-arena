@@ -103,27 +103,33 @@ export class HashedLinkedList {
      */
     constructor(arg1, arg2, arg3, arg4) {
         if (arg1 === HashedLinkedList.#token) {
-            const pack = decode(arg2);
-            if (pack.format !== "HashedLinkedList" || pack.version !== 1) throw new TypeError("Formato de dump inválido.");
+            try {
+                const pack = decode(arg2);
+                if (pack.format !== "HashedLinkedList") throw new TypeError(`Não é possivel ler a estrutura. Esperada HashedLinkedList, rebecida v${pack.format??"null"}.`);
+                if (pack.version !== 1) throw new RangeError(`Versão de dump inválido. Esperada v1, rebecida v${pack.version??"null"}.`);
 
-            this.#cyclic = pack.cyclic;
-            this.#head = pack.head;
-            this.#tail = pack.tail;
 
-            const cursors = !pack.cursors ? false : arg3?.cursors ?? false;
+                this.#cyclic = pack.cyclic;
+                this.#head = pack.head;
+                this.#tail = pack.tail;
 
-            this.#cursor = cursors ? pack.cursor : UNKNOWN;
-            this.#cursorIdx = cursors ? pack.cursorIdx : 0;
+                const cursors = !pack.cursors ? false : arg3?.cursors ?? false;
 
-            this.dataBus = new Balloc(128, "32u", 64);
-            this.hashTable = pack.data.values;
+                this.#cursor = cursors ? pack.cursor : UNKNOWN;
+                this.#cursorIdx = cursors ? pack.cursorIdx : 0;
 
-            this.idxNext = this.dataBus.load(pack.indexes.idxNext);
-            this.freeStack = this.dataBus.load(pack.indexes.freeStack);
-            this.cursorStack = cursors ? this.dataBus.load(pack.indexes.cursorStack) : this.dataBus.alloc();
-            this.cursorFreeStack = cursors ? this.dataBus.load(pack.indexes.cursorFreeStack) : this.dataBus.alloc();
-            if (!cursors) this.dataBus.push(this.cursorStack, UNKNOWN);
-            return;
+                this.dataBus = new Balloc(128, "32u", 64);
+                this.hashTable = pack.data.values;
+
+                this.idxNext = this.dataBus.load(pack.indexes.idxNext);
+                this.freeStack = this.dataBus.load(pack.indexes.freeStack);
+                this.cursorStack = cursors ? this.dataBus.load(pack.indexes.cursorStack) : this.dataBus.alloc();
+                this.cursorFreeStack = cursors ? this.dataBus.load(pack.indexes.cursorFreeStack) : this.dataBus.alloc();
+                if (!cursors) this.dataBus.push(this.cursorStack, UNKNOWN);
+                return;
+            } catch (e) {
+                 throw new HashedLinkedListDeserializationError("Não foi possivel desserializar o pacote de dados. Mais detalhes em cause...", {cause: e});
+            }
         } else if (arg1 === _factoryToken) {
             this.dataBus = arg3;
             this.hashTable = Object.create(null);
@@ -156,6 +162,9 @@ export class HashedLinkedList {
             if (!cursors) this.dataBus.push(this.cursorStack, UNKNOWN);
             return;
         } else {
+            if (arg1 !== null && arg1 !== undefined && typeof arg1 !== "boolean") {
+                throw new TypeError("O argumento deve ser boolean, null ou undefined.");
+            }
             this.dataBus = new Balloc(128, "32u", 64);
             this.hashTable = Object.create(null);
             this.#cyclic = arg1 ?? false;
@@ -847,4 +856,26 @@ export class HashedLinkedListFactory {
     loadHashedLinkedList(data, options = { cursors: false, }) {
         return HashedLinkedList.load(_loadToken, data, options, this.memory);
     }
+}
+
+/**
+ * Representa uma falha ocorrida durante a desserialização ou restauração
+ * de uma instância de HashedLinkedList.
+ *
+ * Esta exceção permite distinguir erros de reconstrução de estruturas
+ * serializadas de outras falhas operacionais da HashedLinkedList.
+ *
+ * @extends Error
+ */
+export class HashedLinkedListDeserializationError  extends Error {
+
+  /**
+   * Cria uma exceção de desserialização.
+   *
+   * @param {string} message - Descrição da falha de desserialização.
+   * @param {ErrorOptions} [options] - Opções da exceção.
+   */
+  constructor(message, options) {
+    super(message, options);
+  }
 }

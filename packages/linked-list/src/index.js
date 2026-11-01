@@ -49,36 +49,44 @@ export class LinkedList {
      *                          instância é criada com os parâmetros de memória
      *                          padrão.
      *
-     * @throws {TypeError} Quando o pacote serializado não possui o formato
+     * @throws {LinkedListDeserializationError} Quando o pacote serializado não possui o formato
      *                     ou a versão esperados.
      */
     constructor(arg1, arg2, arg3, arg4, arg5) {
         if (arg1 === LinkedList.#token) {
-            const pack = decode(arg2);
-            if (pack.format !== "LinkedList" || pack.version !== 1) throw new TypeError("Formato de dump inválido.");
+            try {
+                const pack = decode(arg2);
+                if (pack.format !== "LinkedList") throw new TypeError(`Não é possivel ler a estrutura. Esperada LinkedList, rebecida v${pack.format??"null"}.`);
+                if (pack.version !== 1) throw new RangeError(`Versão de dump inválido. Esperada v1, rebecida v${pack.version??"null"}.`);
 
-            this.#cyclic = pack.cyclic;
-            this.#head = pack.head;
-            this.#tail = pack.tail;
+                this.#cyclic = pack.cyclic;
+                this.#head = pack.head;
+                this.#tail = pack.tail;
 
-            const cursors = !pack.cursors ? false : arg3?.cursors ?? false;
+                const cursors = !pack.cursors ? false : arg3?.cursors ?? false;
 
-            this.#cursor = cursors ? pack.cursor : UNKNOWN;
-            this.#cursorIdx = cursors ? pack.cursorIdx : 0;
+                this.#cursor = cursors ? pack.cursor : UNKNOWN;
+                this.#cursorIdx = cursors ? pack.cursorIdx : 0;
 
-            this.dataBus = arg4 ?? new Balloc(128, pack.type, 64);
-            this.values = this.dataBus.load(pack.data.values);
+                this.dataBus = arg4 ?? new Balloc(128, pack.type, 64);
+                this.values = this.dataBus.load(pack.data.values);
 
-            this.idxBus = new Balloc(128, "32u", 64);
-            this.idxNext = this.idxBus.load(pack.indexes.idxNext);
-            this.freeStack = this.idxBus.load(pack.indexes.freeStack);
-            this.cursorStack = cursors ? this.idxBus.load(pack.indexes.cursorStack) : this.idxBus.alloc();
-            this.cursorFreeStack = cursors ? this.idxBus.load(pack.indexes.cursorFreeStack) : this.idxBus.alloc();
-            if (!cursors) this.idxBus.push(this.cursorStack, UNKNOWN);
-            return;
+                this.idxBus = new Balloc(128, "32u", 64);
+                this.idxNext = this.idxBus.load(pack.indexes.idxNext);
+                this.freeStack = this.idxBus.load(pack.indexes.freeStack);
+                this.cursorStack = cursors ? this.idxBus.load(pack.indexes.cursorStack) : this.idxBus.alloc();
+                this.cursorFreeStack = cursors ? this.idxBus.load(pack.indexes.cursorFreeStack) : this.idxBus.alloc();
+                if (!cursors) this.idxBus.push(this.cursorStack, UNKNOWN);
+                return;
+            } catch (e) {
+                throw new LinkedListDeserializationError("Não foi possivel desserializar o pacote de dados. Mais detalhes em cause...", {cause: e});
+            }
         } else {
-            this.dataBus = arg5 ??= new Balloc(arg2 ??= 128, arg3 ??= "32u", arg4 ??= 64);;
-            this.idxBus = new Balloc(arg5.size, "32u", arg5.headerSize);
+            if (arg1 !== null && arg1 !== undefined && typeof arg1 !== "boolean") {
+                throw new TypeError("O argumento deve ser boolean, null ou undefined.");
+            }
+            this.dataBus = arg5 ?? new Balloc(arg2 ??  128, arg3 ??  "32u", arg4 ??  64);
+            this.idxBus = new Balloc(this.dataBus.size, "32u", this.dataBus.headerSize);
             this.#cyclic = arg1 ?? false;
             this.values = this.dataBus.alloc();
             this.idxNext = this.idxBus.alloc();
@@ -86,7 +94,7 @@ export class LinkedList {
             this.cursorStack = this.idxBus.alloc();
             this.cursorFreeStack = this.idxBus.alloc();
             this.idxBus.push(this.cursorStack, UNKNOWN);
-        }
+        } 
     }
 
     /**
@@ -260,10 +268,7 @@ export class LinkedList {
         const value = this.dataBus.get(this.values, idx);
         const next = this.idxBus.get(this.idxNext, idx);
 
-        this.#updateCursors(
-            idx,
-            this.#cyclic && next === this.#tail ? this.#head : next
-        );
+        this.#updateCursors(idx, this.#cyclic && next === this.#tail ? this.#head : next);
 
         this.idxBus.set(this.idxNext, this.#cursor, next);
 
@@ -787,4 +792,25 @@ export class LinkedListFactory {
     loadLinkedList(data, options = { cursors: false, }) {
         return LinkedList.load(data, options, this.memory);
     }
+}
+
+/**
+ * Representa uma falha ocorrida durante a desserialização ou restauração
+ * de uma instância de LinkedList.
+ *
+ * Esta exceção permite distinguir erros de reconstrução de estruturas
+ * serializadas de outras falhas operacionais da LinkedList.
+ *
+ * @extends Error
+ */
+export class LinkedListDeserializationError extends Error {
+  /**
+   * Cria uma exceção de desserialização.
+   *
+   * @param {string} message - Descrição da falha de desserialização.
+   * @param {ErrorOptions} [options] - Opções da exceção.
+   */
+  constructor(message, options) {
+    super(message, options);
+  }
 }

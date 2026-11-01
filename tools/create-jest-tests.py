@@ -50,8 +50,9 @@ def generate_api_for_file(file_path: str):
 
     prompt = f"""
 # [BACKGROUND]
+Você é um Arquiteto de Software Sênior e Especialista em Engenharia de Dados e Sistemas de Alta Performance. 
 
-Serão produzidos testes unitários Jest para uma API JavaScript.
+Sua tarefa é produzir testes unitários Jest para uma API JavaScript.
 
 A API possui dependência arquitetural no módulo Balloc, um alocador de memória baseado em bump allocation. Sua documentação, caso necessária para compreender as capacidades e restrições da dependência, está disponível em `{balloc_docs_url}`.
 

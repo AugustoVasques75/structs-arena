@@ -71,6 +71,8 @@ O cbor-x package é um pacote extremamente rápido em conformidade com a impleme
 
     prompt = f"""
 # [BACKGROUND]
+Você é um Arquiteto de Software Sênior e Especialista em Engenharia de Dados e Sistemas de Alta Performance. 
+
 Sua tarefa é transformar os dados brutos de uma API Estruturada fornecido abaixo em uma documentação de usuário completa, didática, explicativa e agnóstica de implementação.
 
 Documentação arquitetural de referência:

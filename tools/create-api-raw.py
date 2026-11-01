@@ -70,6 +70,7 @@ O cbor-x package é um pacote extremamente rápido em conformidade com a impleme
 
     prompt = f"""
 # [BACKGROUND]
+Você é um Arquiteto de Software Sênior e Especialista em Engenharia de Dados e Sistemas de Alta Performance. 
 
 Documente a API Estruturada para o código JavaScript fornecido usando os JSDocs contidos no código como fonte da verdade.
 

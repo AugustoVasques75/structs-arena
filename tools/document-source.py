@@ -191,8 +191,9 @@ def generate_jsdoc_for_file(file_path: str):
 
     prompt = f"""
 # [BACKGROUND]
+Você é um Arquiteto de Software Sênior e Especialista em Engenharia de Dados e Sistemas de Alta Performance. 
 
-Documente o código JavaScript fornecido usando JSDoc.
+Sua tarefa é documentar o código JavaScript fornecido usando JSDoc.
 
 Documentação arquitetural de referência:
 

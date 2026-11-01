@@ -66,11 +66,11 @@ Sua tarefa é elaborar um Documento de Defesa Técnica formal, completo e tecnic
 ---
 
 ### Especificação da API do Módulo (Entrada):
-{api_key}
+{api_raw}
 """
 
     response = client.models.generate_content(
-        model="gemini-3.8-flash",
+        model="gemini-3.6-flash",
         contents=prompt,
         config=types.GenerateContentConfig(
             temperature=0.1,
