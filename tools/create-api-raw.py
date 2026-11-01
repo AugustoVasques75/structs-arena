@@ -71,7 +71,7 @@ O cbor-x package é um pacote extremamente rápido em conformidade com a impleme
     prompt = f"""
 # [BACKGROUND]
 
-Documente a API para o código JavaScript fornecido usando os JSDocs contidos no código como fonte da verdade.
+Documente a API Estruturada para o código JavaScript fornecido usando os JSDocs contidos no código como fonte da verdade.
 
 Documentação arquitetural de referência:
 
@@ -82,12 +82,12 @@ Considere a documentação arquitetural como contexto para compreender as abstra
 Não presuma que o conteúdo da URL foi consultado. Utilize informações arquiteturais somente quando estiverem efetivamente disponíveis no contexto fornecido. Na ausência dessas informações, baseie-se no código-fonte e não invente detalhes da arquitetura.
 
 # [CONTEXTO]
-Analise o módulo JavaScript fornecido e apartir do JSDocs documente a API.
+Analise o módulo JavaScript fornecido e apartir do JSDocs documente a API Estruturada.
 Quando não houver evidência suficiente, registre a incerteza.
 
 O objetivo é produzir documentação tecnicamente precisa, capaz de representar as formas de utilização dos métodos, seus contratos de chamada, seus comportamentos e seus efeitos sobre o estado do sistema.
 
-Seja detalhista e redija a documentação em tom didático, mantendo rigor técnico e precisão terminológica. Explique o funcionamento das operações de maneira progressiva, apresentando as relações entre condições, decisões internas, alterações de estado e consequências observáveis.
+Seja detalhista e redija a documentação em tom técnico, mantendo rigor e precisão terminológica. Explique o funcionamento das operações, apresentando as relações entre condições, decisões internas, alterações de estado e consequências observáveis.
 
 Não se limite a resumir a finalidade dos métodos, explore suas habilidades de escrita. Quando uma operação envolver múltiplas etapas, condições especiais ou interação entre diferentes estados, desenvolva a explicação suficientemente para tornar seu funcionamento compreensível.
 
@@ -98,8 +98,8 @@ Evite tanto descrições telegráficas quanto explicações redundantes. A prior
 
 # [METODOLOGIA DE DOCUMENTAÇÃO]
 
-A documentação seguirá uma estrutura padronizada de apresentação no formato 
-
+A documentação seguirá uma estrutura padronizada de apresentação no formato:
+```markdown
 ## 1. `Nome da classe principal`
 - Descrição da atividade fim da classe e descrição a arquitetura da classe.
 - Texto padrão: `{dependencies}`
@@ -121,8 +121,87 @@ A documentação seguirá uma estrutura padronizada de apresentação no formato
 
 ### B. Ambiguidades e inconsistências encontrada pelo modelo ao longo do processo de documentação, sob o título `Ambiguidades e inconsistências`.
 
+### C. Artefatos não documentados cujo o modelo encontrou dificuldades e ou impossibilidades de documentar, junto da motivação a não documentação.
 
 ---
+```
+
+Os métodos e propriedades serão documentados no formato abaixo, nem todos tem o preenchimento campo são obrigatórios, se o campo não for cabivel ou preenchivel o preencha com o caractere `_`(underline) o importante é não inventar dados e não invetar valores :
+/```markdown
+#### `[ASSINATURA_DO_MÉTODO/ASSINATURA_DA_PROPRIEDADE]`
+
+- **Identificação**:
+  - Categoria: [Mutação | Consulta | Construção | Iteração | Transformação | Outro].
+  - Visibilidade: [Público | Privado | Protegido | Interno | Outro].
+  - Natureza: [Modificador | Consultivo | Construtor | Destruidor | Transformador | Predicado | Fábrica | Adaptador | Utilitário | Outro].
+  - Dependências internas: [LISTA_DE_DEPENDÊNCIAS | Nenhuma].
+
+- **Operação**:
+  [DESCRIÇÃO_SEMÂNTICA_DA_OPERAÇÃO].
+
+- **Parâmetros**:
+  - `[NOME]` (`[TIPO]`):
+    - Obrigatório: [Sim | Não | Condicional].
+    - Nulidade: [Aceita Nulo | Não Aceita Nulo | Condicional | Não Aplicável].
+    - Mutabilidade: [Imutável | Mutável | Condicional | Não Aplicável].
+    - Restrições: [DESCRIÇÃO | Nenhuma].
+    - Valor padrão: [VALOR | Nenhum].
+
+- **Retorno**:
+  - Tipo: [TIPO].
+  - Significado: [DESCRIÇÃO].
+  - Garantias: [DESCRIÇÃO | Nenhuma].
+  - Ausência de retorno: [Possível | Impossível | Condicional | Não Aplicável].
+
+- **Pré-condições**:
+  1. [CONDIÇÃO | Nenhuma].
+
+- **Pós-condições**:
+  1. [CONDIÇÃO | Nenhuma].
+
+- **Efeitos Colaterais**:
+  1. [MODIFICAÇÃO | Nenhum].
+
+- **Comportamento e Transições de Estado**:
+  1. [ESTADO_INICIAL] → [OPERAÇÃO] → [ESTADO_FINAL]: [DESCRIÇÃO].
+
+- **Invariantes Preservados**:
+  1. [INVARIANTE | Nenhum].
+
+- **Condições Impeditivas**:
+  1. [CONDIÇÃO | Nenhuma].
+
+- **Tratamento de Falhas**:
+  - Mecanismo: [Exceção | Retorno Sentinela | Retorno Nulo | Retorno Booleano | Falha Silenciosa | Propagação | Outro].
+  - Recuperação: [DESCRIÇÃO | Não Existe].
+  - Estado após falha: [Preservado | Parcialmente Alterado | Indeterminado | Não Aplicável].
+
+- **Interações e Dependências**:
+  1. [DEPENDÊNCIA]: [DESCRIÇÃO].
+
+- **Complexidade**:
+  - Temporal: [O(1) | O(log n) | O(n) | O(n log n) | O(n²) | Outra | Não Determinada].
+  - Espacial: [O(1) | O(log n) | O(n) | O(n log n) | O(n²) | Outra | Não Determinada].
+  - Amortizada: [DESCRIÇÃO | Não Aplicável | Não Determinada].
+
+- **Observabilidade**:
+  1. [EFEITO EXTERNAMENTE OBSERVÁVEL | Nenhum].
+
+- **Casos-Limite**:
+  1. [CENÁRIO]: [COMPORTAMENTO ESPERADO].
+
+- **Rastreabilidade**:
+  - Requisito: [IDENTIFICADOR | Não Existe].
+  - Decisão arquitetural: [IDENTIFICADOR | Não Existe].
+  - Implementação: [REFERÊNCIA].
+  - Testes: [IDENTIFICADORES | Não Existem].
+
+- **Código Fonte**
+[código fonte original do método ou propriedade]
+
+---
+```
+# [REQUISITOS DE QUALIDADE]
 
 
 Antes de documentar cada método e cada propriedade, reconstrua seu contrato e seu comportamento a partir do código-fonte e do contexto arquitetural disponível em caso de inconsistencia o JSDocs é a fonte da verdade, mas anote no apêndice na sessão adequada as inconsistências encontradas.
@@ -313,8 +392,6 @@ Para cada variante, documente separadamente:
 
 A documentação deve permitir que cada variante seja posteriormente identificada como um caminho de teste independente.
 
-# [REQUISITOS DE QUALIDADE]
-
 - Descreva o comportamento efetivamente implementado, no caso de conflito ou inconsistência entre sua descrição e o JSDocs, o JSDoc é a fonte da verdade.
 - Reconstrua a intenção operacional a partir do contexto disponível, sem confundi-la com suposições.
 - Documente todas as formas de chamada reconhecidas pelo método.
@@ -414,14 +491,14 @@ Código-fonte:
     except ValueError:
         relative_path = Path(source_path.name)
 
-    output_path = REVIEW_DIR / f"{datetime.today():%d-%m-%Y}-API-{relative_path.name}.md"
+    output_path = REVIEW_DIR / f"{datetime.today():%d-%m-%Y}-API-{relative_path.name}.raw.md"
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(response.parsed.items[0].document, encoding="utf-8")
 
     print(f"Processamento concluído: {source_path}")
     print(f"Arquivo original preservado: {source_path}")
     print(f"Arquivo para revisão humana: {output_path}")
-    print(f"Métodos processados: {len(items)}")
+    print(f"Documentos processados: {len(items)}")
 
 def execute_with_retry(operation, max_retries=5, base_delay=1, max_delay=16):
     retries = 0
