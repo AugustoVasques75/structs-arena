@@ -70,6 +70,7 @@ export class DoubledLinkedList {
 
             this.idxBus = new Balloc(128, "32u", 64);
             this.idxNext = this.idxBus.load(pack.indexes.idxNext);
+            this.idxPrevious = this.idxBus.load(pack.indexes.idxPrevious);
             this.freeStack = this.idxBus.load(pack.indexes.freeStack);
             this.cursorStack = cursors ? this.idxBus.load(pack.indexes.cursorStack) : this.idxBus.alloc();
             this.cursorFreeStack = cursors ? this.idxBus.load(pack.indexes.cursorFreeStack) : this.idxBus.alloc();
@@ -89,19 +90,11 @@ export class DoubledLinkedList {
         }
     }
 
-    /**
-     * @returns {number} Índice de um nó reutilizável ou `UNKNOWN` quando
-     *                   não há nenhum índice disponível na pilha de reciclagem.
-     */
     #recycleNode() {
         return this.idxBus.occupied(this.freeStack) > 0 ? this.idxBus.pop(this.freeStack) : UNKNOWN;
     }
 
-    /**
-     *
-     * @param {*} value Valor a ser armazenado no nó.
-     * @returns {number} Índice interno do nó alocado.
-     */
+
     #allocateNode(value) {
         let idx = this.#recycleNode();
         if (idx === UNKNOWN) {
@@ -122,13 +115,7 @@ export class DoubledLinkedList {
         return idx;
     }
 
-    /**
-     *
-     * @param {number} idx Identificador do nó cuja posição deve ser atualizada.
-     * @param {number} newIdx Identificador do novo nó selecionado pelos cursores
-     *                         que atualmente selecionam `idx`.
-     * @returns {void}
-     */
+
     #updateCursors(idx, newIdx) {
         const length = this.idxBus.occupied(this.cursorStack);
         for (let i = 0; i < length; i++) {
@@ -138,42 +125,39 @@ export class DoubledLinkedList {
         }
     }
 
-    /**
-     * 
-     * @param {*} value Valor a ser armazenado no novo nó.
-     * @returns {*} O mesmo valor recebido em `value`.
-     */
+
     insertAfter(value) {
+        if (this.#cursor === UNKNOWN) return undefined;
+
         const newNode = this.#allocateNode(value);
-        const nextNode = this.idxBus.get(this.idxNext, this.#cursor);
 
         if (this.#head === UNKNOWN) {
             this.#head = this.#tail = newNode;
         } else {
+            const nextNode = this.idxBus.get(this.idxNext, this.#cursor);
             this.idxBus.set(this.idxNext, this.#cursor, newNode);
             this.idxBus.set(this.idxPrevious, newNode, this.#cursor);
+
             if (this.#cursor === this.#tail) {
                 this.#tail = newNode;
             } else {
                 this.idxBus.set(this.idxNext, newNode, nextNode);
                 this.idxBus.set(this.idxPrevious, nextNode, newNode);
-            }            
+            }
         }
         return value;
     }
 
-    /**
-     * 
-     * @param {*} value Valor a ser armazenado no novo nó.
-     * @returns {*} O mesmo valor recebido em `value`.
-     */
+
     insertBefore(value) {
+        if (this.#cursor === UNKNOWN) return undefined;
+
         const newNode = this.#allocateNode(value);
-        const previousNode = this.idxBus.get(this.idxPrevious, this.#cursor);
 
         if (this.#head === UNKNOWN) {
             this.#head = this.#tail = newNode;
         } else {
+            const previousNode = this.idxBus.get(this.idxPrevious, this.#cursor);
             this.idxBus.set(this.idxPrevious, this.#cursor, newNode);
             this.idxBus.set(this.idxNext, newNode, this.#cursor);
             if (this.#cursor === this.#head) {
@@ -181,197 +165,215 @@ export class DoubledLinkedList {
             } else {
                 this.idxBus.set(this.idxPrevious, newNode, previousNode);
                 this.idxBus.set(this.idxNext, previousNode, newNode);
-            }                  
+            }
         }
         return value;
     }
 
-    /**
-     * @param {*} value Valor a ser armazenado no novo nó.
-     * @returns {*} O mesmo valor recebido em `value`.
-     */
-    insertFirst(value) {
+
+    insertHead(value) {
         const newNode = this.#allocateNode(value);
         if (this.#head === UNKNOWN) {
             this.#head = this.#tail = newNode;
         } else {
             this.idxBus.set(this.idxPrevious, this.#head, newNode);
             this.idxBus.set(this.idxNext, newNode, this.#head);
-            this.#head = newNode;            
+            this.#head = newNode;
         }
         return value;
     }
 
-    /**
-     * @param {*} value Valor a ser armazenado no novo nó.
-     * @returns {*} O mesmo valor recebido em `value`.
-     */
-    insertLast(value) {
+
+    insertTail(value) {
         const newNode = this.#allocateNode(value);
         if (this.#head === UNKNOWN) {
             this.#head = this.#tail = newNode;
         } else {
             this.idxBus.set(this.idxNext, this.#tail, newNode);
             this.idxBus.set(this.idxPrevious, newNode, this.#tail);
-            this.#tail = newNode;    
+            this.#tail = newNode;
         }
         return value;
     }
 
-    /**
-     * Atualiza o valor armazenado no nó atualmente selecionado pelo cursor.
-     *
-     * Substitui o valor associado ao nó selecionado sem
-     * modificar sua posição, os links da lista ou o estado dos demais
-     * cursores.
-     *
-     * Se o cursor estiver desposicionado, nenhuma alteração é realizada
-     * e `false` é retornado.
-     *
-     * @param {*} value Novo valor a ser armazenado no nó selecionado.
-     * @returns {boolean} `true` quando o valor é atualizado; `false` quando
-     *                    nenhum nó está selecionado.
-     */
+
     set(value) {
-         if (this.#cursor === UNKNOWN) return false;
-         
-         this.dataBus.set(this.values, this.#cursor, value);
+        if (this.#cursor === UNKNOWN) return false;
+
+        this.dataBus.set(this.values, this.#cursor, value);
 
         return true;
     }
 
-    /**
-     * Remove o nó imediatamente seguinte ao nó atualmente selecionado.
-     *
-     * A operação depende diretamente de `current`: quando não existe um nó
-     * selecionado ou quando `current` corresponde ao `tail`, nenhum nó pode
-     * ser removido e `undefined` é retornado.
-     *
-     * O nó removido é obtido pelo sucessor do cursor. O sucessor desse nó
-     * passa a ser o sucessor do cursor, desconectando efetivamente o nó
-     * removido da sequência.
-     *
-     * Quando o nó removido ocupa a última posição física da alocação, ele é
-     * removido diretamente de `values` e `idxNext`. Caso contrário, seu índice
-     * é colocado em `freeStack` para posterior reutilização.
-     *
-     * A operação não reposiciona o cursor: `current` continua representando
-     * o valor do nó que precede o nó removido.
-     *
-     * @returns {*} Valor do nó removido, ou `undefined` quando o cursor não
-     *              está selecionado ou quando `current` está no `tail`.
-     */
-    delete() {
-        if (this.#cursor === UNKNOWN || this.#cursor === this.#tail) {
-            return undefined;
+
+    delete(forward = true) {
+        if (this.#cursor === UNKNOWN) return undefined;
+        if (this.#cursor === this.#head) return this.deleteHead(forward);
+        if (this.#cursor === this.#tail) return this.deleteTail(forward);
+
+        const oldNode = this.#cursor;
+        const nextNode = this.idxBus.get(this.idxNext, this.#cursor);
+        const previousNode = this.idxBus.get(this.idxPrevious, this.#cursor);
+        const value = this.dataBus.get(this.values, oldNode);
+
+        this.idxBus.set(this.idxNext, previousNode, nextNode);
+        this.idxBus.set(this.idxPrevious, nextNode, previousNode);
+
+        if (forward) {
+            this.#updateCursors(oldNode, nextNode);
+            this.#cursor = nextNode;
+        } else {
+            this.#updateCursors(oldNode, previousNode);
+            this.#cursor = previousNode;
         }
 
-        const idx = this.idxBus.get(this.idxNext, this.#cursor);
-        const value = this.dataBus.get(this.values, idx);
-        const next = this.idxBus.get(this.idxNext, idx);
-
-        this.#updateCursors(
-            idx,
-            this.#cyclic && next === this.#tail ? this.#head : next
-        );
-
-        this.idxBus.set(this.idxNext, this.#cursor, next);
-
-        // Atualiza a cauda independentemente de como o nó será liberado.
-        if (this.#tail === idx) {
-            this.#tail = this.#cursor;
-        }
-
-        if (idx === this.idxBus.occupied(this.idxNext) - 1) {
+        if (oldNode === this.idxBus.occupied(this.idxNext) - 1) {
             this.dataBus.pop(this.values);
             this.idxBus.pop(this.idxNext);
         } else {
-            if (
-                this.idxBus.occupied(this.freeStack) ===
-                this.idxBus.length(this.freeStack)
-            ) {
+            if (this.idxBus.occupied(this.freeStack) === this.idxBus.length(this.freeStack)) {
                 this.idxBus.realloc(this.freeStack);
             }
 
-            this.idxBus.push(this.freeStack, idx);
+            this.idxBus.push(this.freeStack, oldNode);
         }
 
         return value;
     }
 
-    /**
-     * Remove o primeiro nó da lista.
-     *
-     * O `head` é avançado para o sucessor do nó removido. Se o nó removido
-     * também estiver selecionado pelo cursor, `current` deixa de selecionar
-     * qualquer nó e passa a ser `undefined`.
-     *
-     * Quando o primeiro nó também é o `tail`, a lista torna-se vazia e
-     * `head`, `tail` e `current` são invalidados.
-     *
-     * Assim como em `delete()`, o índice removido é retirado fisicamente
-     * quando ocupa a última posição da alocação; caso contrário, é colocado
-     * em `freeStack` para reutilização.
-     *
-     * @returns {*} Valor do primeiro nó removido, ou `undefined` quando
-     *              a lista está vazia.
-     */
-    deleteFirst() {
+    deleteBefore(forward = true) {
+        if (this.#cursor === UNKNOWN) return undefined;
+
+        const oldNode = this.idxBus.get(this.idxPrevious, this.#cursor);
+        if (oldNode === this.#head) return this.deleteHead(forward);
+
+        const nextNode = this.#cursor;
+        const previousNode = this.idxBus.get(this.idxPrevious, oldNode);
+        const value = this.dataBus.get(this.values, oldNode);
+
+        this.idxBus.set(this.idxNext, previousNode, nextNode);
+        this.idxBus.set(this.idxPrevious, nextNode, previousNode);
+
+        if (oldNode == this.#cursor) this.#cursor = forward ? nextNode : previousNode;
+        this.#updateCursors(oldNode, forward ? nextNode : previousNode);
+
+        if (oldNode === this.idxBus.occupied(this.idxNext) - 1) {
+            this.dataBus.pop(this.values);
+            this.idxBus.pop(this.idxNext);
+        } else {
+            if (this.idxBus.occupied(this.freeStack) === this.idxBus.length(this.freeStack)) {
+                this.idxBus.realloc(this.freeStack);
+            }
+
+            this.idxBus.push(this.freeStack, oldNode);
+        }
+
+        return value;
+    }
+
+    deleteAfter(forward = true) {
+        if (this.#cursor === UNKNOWN) return undefined;
+
+        const oldNode = this.idxBus.get(this.idxNext, this.#cursor);
+        if (oldNode === this.#tail) return this.deleteTail(forward);
+
+        const nextNode = this.idxBus.get(this.idxNext, oldNode);
+        const previousNode = this.#cursor;
+        const value = this.dataBus.get(this.values, oldNode);
+
+        this.idxBus.set(this.idxNext, previousNode, nextNode);
+        this.idxBus.set(this.idxPrevious, nextNode, previousNode);
+
+        if (oldNode == this.#cursor) this.#cursor = forward ? nextNode : previousNode
+        this.#updateCursors(oldNode, forward ? nextNode : previousNode);
+
+        if (oldNode === this.idxBus.occupied(this.idxNext) - 1) {
+            this.dataBus.pop(this.values);
+            this.idxBus.pop(this.idxNext);
+        } else {
+            if (this.idxBus.occupied(this.freeStack) === this.idxBus.length(this.freeStack)) {
+                this.idxBus.realloc(this.freeStack);
+            }
+
+            this.idxBus.push(this.freeStack, oldNode);
+        }
+
+        return value;
+
+    }
+
+
+    deleteHead(forward = true) {
         if (this.#head === UNKNOWN) {
             return undefined;
         }
 
-        const idx = this.#head;
-        const value = this.dataBus.get(this.values, idx);
-        const next = this.idxBus.get(this.idxNext, idx);
+        const oldNode = this.#head;
+        const previousNode = UNKNOWN;
+        const value = this.dataBus.get(this.values, oldNode);
 
-        // Os cursores que apontavam para o nó removido passam para o sucessor.
-        this.#updateCursors(idx, next);
-
-        if (idx === this.#tail) {
-            this.#head = UNKNOWN;
-            this.#tail = UNKNOWN;
-            this.#cursor = UNKNOWN;
+        let nextNode;
+        if (this.#head === this.#tail) {
+            nextNode = UNKNOWN;
         } else {
-            this.#head = next;
-
-            if (this.#cursor === idx) {
-                this.#cursor = UNKNOWN;
-            }
+            nextNode = this.idxBus.get(this.idxNext, oldNode);
+            this.idxBus.set(this.idxPrevious, nextNode, previousNode);
         }
 
-        if (idx === this.idxBus.occupied(this.idxNext) - 1) {
+        this.#head = nextNode;
+        if (this.#cursor === oldNode) this.#cursor = forward ? nextNode : previousNode;
+        this.#updateCursors(oldNode, forward ? nextNode : previousNode);
+
+        if (oldNode === this.idxBus.occupied(this.idxNext) - 1) {
             this.dataBus.pop(this.values);
             this.idxBus.pop(this.idxNext);
         } else {
-            if (
-                this.idxBus.occupied(this.freeStack) ===
-                this.idxBus.length(this.freeStack)
-            ) {
+            if (this.idxBus.occupied(this.freeStack) === this.idxBus.length(this.freeStack)) {
                 this.idxBus.realloc(this.freeStack);
             }
 
-            this.idxBus.push(this.freeStack, idx);
+            this.idxBus.push(this.freeStack, oldNode);
         }
 
         return value;
     }
 
-   /**
-     * Avança o cursor ativo e retorna `true` em caso de sucesso.
-     *
-     * Se o cursor estiver desposicionado, seleciona `head`. Caso contrário,
-     * avança para o sucessor do nó atual.
-     *
-     * Em modo cíclico, avançar a partir de `tail` seleciona `head`.
-     * Em modo não cíclico, chamar `next()` quando o cursor já está em `tail`
-     * retorna `false` sem alterar sua posição.
-     *
-     * Se a lista estiver vazia, retorna `false`.
-     *
-     * @returns {boolean} `true` após o avanço, ou `fase` se não
-     *        houver nó selecionável.
-     */
+
+    deleteTail(forward = true) {
+        if (this.#tail === UNKNOWN) {
+            return undefined;
+        }
+
+        const oldNode = this.#tail;
+        const nextNode = UNKNOWN;
+        const value = this.dataBus.get(this.values, oldNode);
+
+        let previousNode;
+        if (this.#head === this.#tail) {
+            previousNode = UNKNOWN;
+        } else {
+            previousNode = this.idxBus.get(this.idxPrevious, oldNode);
+            this.idxBus.set(this.idxNext, previousNode, nextNode);
+        }
+
+        this.#tail = previousNode;
+        if (this.#cursor === oldNode) this.#cursor = forward ? previousNode : nextNode;
+        this.#updateCursors(oldNode, forward ? previousNode : nextNode);
+
+        if (oldNode === this.idxBus.occupied(this.idxNext) - 1) {
+            this.dataBus.pop(this.values);
+            this.idxBus.pop(this.idxNext);
+        } else {
+            if (this.idxBus.occupied(this.freeStack) === this.idxBus.length(this.freeStack)) {
+                this.idxBus.realloc(this.freeStack);
+            }
+
+            this.idxBus.push(this.freeStack, oldNode);
+        }
+
+        return value;
+    }
+
     next() {
         if (this.#tail === this.#head && this.#head == UNKNOWN) return false;
 
@@ -396,67 +398,66 @@ export class DoubledLinkedList {
         return true;
     }
 
-    /**
-     * Retorna o valor que seria selecionado pela próxima chamada a `next()`,
-     * sem alterar a posição do cursor.
-     *
-     * `peek()` observa a próxima posição de navegação sem produzir qualquer
-     * efeito sobre `current`. Quando o cursor ainda não foi posicionado,
-     * `peek()` retorna o valor de `head`, pois essa é a posição que `next()`
-     * selecionaria em seguida.
-     *
-     * Em uma lista não cíclica, quando `current` está em `tail`, não existe
-     * próximo nó e `peek()` retorna `undefined`.
-     *
-     * Em uma lista cíclica, quando `current` está em `tail`, a próxima posição
-     * é `head` e `peek()` retorna o valor do primeiro nó.
-     *
-     * Quando a lista está vazia, retorna `undefined`.
-     *
-     * @returns {*} Valor do nó que seria selecionado pela próxima chamada a
-     *              `next()`, ou `undefined` quando não existe próxima posição.
-     */
-    peek() {
+    previous() {
+        if (this.#tail === this.#head && this.#head == UNKNOWN) return false;
+
+        if (this.#cursor === UNKNOWN) {
+            this.#cursor = this.#tail;
+        } else {
+            if (this.#cyclic) {
+                if (this.#cursor === this.#head) {
+                    this.#cursor = this.#tail;
+                } else {
+                    this.#cursor = this.idxBus.get(this.idxPrevious, this.#cursor);
+                }
+            } else {
+                if (this.#cursor === this.#tail) {
+                    return false;
+                } else {
+                    this.#cursor = this.idxBus.get(this.idxPrevious, this.#cursor);
+                }
+            }
+        }
+
+        return true;
+    }
+
+
+    peekAfter() {
         if (this.#head === UNKNOWN) return undefined;
 
         if (this.#cursor === UNKNOWN) {
-            return this.head;
+            return this.dataBus.get(this.values, this.#head);
         }
 
         if (this.#cursor === this.#tail) {
-            return this.#cyclic ? this.head : undefined;
+            return this.#cyclic ? this.dataBus.get(this.values, this.#head) : undefined;
         }
 
         const idx = this.idxBus.get(this.idxNext, this.#cursor);
         return this.dataBus.get(this.values, idx);
     }
 
-    /**
-     * Desseleciona o nó atualmente selecionado pelo cursor.
-     *
-     * Depois de `reset()`, `current` passa a ser `undefined`. A próxima
-     * chamada a `next()` posicionará novamente o cursor no `head`.
-     *
-     * A operação não modifica os nós, seus valores, os links ou o
-     * comprimento lógico da lista.
-     *
-     * @returns {void}
-     */
+    peekBefore() {
+        if (this.#tail === UNKNOWN) return undefined;
+
+        if (this.#cursor === UNKNOWN) {
+            return this.dataBus.get(this.values, this.#tail);
+        }
+
+        if (this.#cursor === this.#head) {
+            return this.#cyclic ? this.dataBus.get(this.values, this.#tail) : undefined;
+        }
+
+        const idx = this.idxBus.get(this.idxPrevious, this.#cursor);
+        return this.dataBus.get(this.values, idx);
+    }
+
     reset() {
         this.#cursor = UNKNOWN;
     }
 
-    /**
-     * Remove todos os nós e reinicializa os blocos utilizados pela lista.
-     *
-     * Libera as alocações atuais, executa a coleta de lixo dos alocadores
-     * e cria novos blocos vazios para os valores, sucessores e cursores.
-     * O cursor ativo retorna ao cursor padrão, identificado por `0`.
-     *
-     * @param {boolean} [cyclic=this.#cyclic] Define o modo de navegação
-     *                                        da lista após a limpeza.
-     * @returns {void}
-     */
+
     clear(cyclic = this.#cyclic) {
         this.#cyclic = cyclic;
         this.#head = UNKNOWN;
@@ -465,6 +466,7 @@ export class DoubledLinkedList {
         this.#cursorIdx = 0;
         this.dataBus.free(this.values);
         this.idxBus.free(this.idxNext);
+        this.idxBus.free(this.idxPrevious);
         this.idxBus.free(this.freeStack);
         this.idxBus.free(this.cursorStack);
         this.idxBus.free(this.cursorFreeStack);
@@ -474,28 +476,14 @@ export class DoubledLinkedList {
 
         this.values = this.dataBus.alloc();
         this.idxNext = this.idxBus.alloc();
+        this.idxPrevious = this.idxBus.alloc();
         this.freeStack = this.idxBus.alloc();
         this.cursorStack = this.idxBus.alloc();
         this.cursorFreeStack = this.idxBus.alloc();
         this.idxBus.push(this.cursorStack, UNKNOWN);
     }
 
-    /**
-     * Cria um novo cursor independente para a lista.
-     *
-     * O novo cursor é criado em estado não posicionado. Seu `current` é
-     * inicialmente `undefined` e sua primeira chamada a `next()` o posicionará
-     * no `head`, seguindo as mesmas regras de navegação do cursor padrão.
-     *
-     * A criação de um cursor não altera o cursor atualmente selecionado, nem
-     * modifica os nós, seus valores ou os limites da lista.
-     *
-     * O identificador retornado é usado posteriormente por `setCursor()` para
-     * selecionar o cursor sobre o qual `current`, `next()`, `peek()`, `reset()`
-     * e as operações de mutação dependentes do cursor atuarão.
-     *
-     * @returns {number} Identificador do novo cursor.
-     */
+
     createCursor() {
         if (this.idxBus.occupied(this.cursorFreeStack) > 0) {
             const cursor = this.idxBus.pop(this.cursorFreeStack);
@@ -509,24 +497,6 @@ export class DoubledLinkedList {
         return cursor;
     }
 
-    /**
-      * Remove um cursor independente da lista.
-      *
-      * O cursor padrão, identificado por `0`, não pode ser removido. Quando o
-      * identificador não corresponde a um cursor válido ou o cursor já foi
-      * removido, a operação não produz qualquer alteração e retorna `false`.
-      *
-      * Quando o cursor removido é o cursor atualmente selecionado, o cursor
-      * padrão passa a ser automaticamente o cursor ativo. O estado de navegação
-      * mantido pelo cursor padrão é preservado.
-      *
-      * A remoção de um cursor não altera a posição, o estado ou a validade dos
-      * demais cursores.
-      *
-      * @param {number} cursor Identificador do cursor a remover.
-      * @returns {boolean} `true` quando o cursor foi removido; `false` quando
-      *                    o identificador não corresponde a um cursor removível.
-      */
     deleteCursor(cursor) {
         const length = this.idxBus.occupied(this.cursorStack);
         if (!Number.isInteger(cursor) || cursor <= 0 || cursor >= length) return false;
@@ -551,24 +521,7 @@ export class DoubledLinkedList {
         return true;
     }
 
-    /**
-     * Seleciona o cursor que passará a ser utilizado pelas operações dependentes
-     * de navegação.
-     *
-     * A seleção altera apenas qual estado de cursor é considerado ativo. O
-     * posicionamento armazenado no cursor selecionado é preservado, permitindo
-     * alternar entre cursores sem perder seus respectivos `current`.
-     *
-     * O cursor padrão possui identificador `0` e existe desde a criação da
-     * lista.
-     *
-     * Quando o identificador informado não corresponde a um cursor existente,
-     * a operação não altera o cursor atualmente selecionado e retorna `false`.
-     *
-     * @param {number} cursor Identificador do cursor a selecionar.
-     * @returns {boolean} `true` quando o cursor foi selecionado; `false` quando
-     *                    o identificador não corresponde a um cursor existente.
-     */
+
     setCursor(cursor) {
         const length = this.idxBus.occupied(this.cursorStack);
         if (!Number.isInteger(cursor) || cursor < 0 || cursor >= length) return false;
@@ -583,28 +536,7 @@ export class DoubledLinkedList {
         return true;
     }
 
-    /**
-     * Cria um novo cursor independente copiando a posição de outro cursor.
-     *
-     * O cursor de origem não é alterado. O novo cursor recebe uma cópia do
-     * estado de navegação da origem, preservando sua posição atual ou seu
-     * estado não posicionado, caso ainda não tenha selecionado um nó.
-     *
-     * Quando a origem corresponde ao cursor ativo, sua posição é obtida de
-     * `#cursor`, que mantém o estado efetivo da navegação. Para cursores
-     * inativos, a posição é obtida de `cursorStack`.
-     *
-     * O novo cursor é criado por `createCursor()`, podendo reutilizar um
-     * identificador previamente liberado. A operação não altera qual cursor
-     * está ativo nem modifica os nós ou os links da lista.
-     *
-     * Identificadores inválidos, inexistentes ou pertencentes a cursores
-     * removidos são rejeitados sem modificar a lista.
-     *
-     * @param {number} cursor Identificador do cursor cuja posição será copiada.
-     * @returns {number | undefined} Identificador do novo cursor ou `undefined`
-     *                               quando o cursor de origem é inválido.
-     */
+
     cloneCursor(cursor) {
         const length = this.idxBus.occupied(this.cursorStack);
         if (!Number.isInteger(cursor) || cursor < 0 || cursor >= length) return undefined;
@@ -634,6 +566,7 @@ export class DoubledLinkedList {
             },
             indexes: {
                 idxNext: this.idxBus.dump(this.idxNext),
+                idxPrevious: this.idxBus.dump(this.idxPrevious),
                 freeStack: this.idxBus.dump(this.freeStack),
                 ...(options.cursors && {
                     cursorStack: this.idxBus.dump(this.cursorStack),
@@ -643,76 +576,20 @@ export class DoubledLinkedList {
         });
     }
 
-    /**
-     * Restaura uma lista encadeada a partir de um pacote binário.
-     *
-     * Decodifica os dados produzidos por `dump()` e constrói uma nova
-     * instância de `DoubledLinkedList`, restaurando os blocos e o estado lógico
-     * da lista.
-     *
-     * Os dados dos cursores são restaurados somente quando estão presentes
-     * no pacote e `options.cursors` é `true`.
-     *
-     * @param {Buffer | Uint8Array} data Pacote serializado produzido por `dump()`.
-     * @param {{cursors?: boolean}} [options={cursors:false}] Define se os dados
-     *        de cursores presentes no pacote devem ser restaurados.
-     * @param {Balloc} [memory] Instância de Balloc utilizada para restaurar
-     *                          os valores. Quando omitida, uma nova instância
-     *                          é criada.
-     * @returns {DoubledLinkedList} Nova lista restaurada.
-     * @throws {TypeError} Quando o formato ou a versão do pacote são inválidos.
-     */
     static load(data, options = { cursors: false, }, memory) {
         return new DoubledLinkedList(DoubledLinkedList.#token, data, options, memory);
     }
 
-    /**
-     * Retorna o valor do nó atualmente selecionado pelo cursor sem avançá-lo.
-     *
-     * Esta é a propriedade que representa diretamente o estado atual da
-     * iteração: enquanto `next()` movimenta o cursor, `current` apenas
-     * observa o nó que ele está selecionando naquele momento.
-     *
-     * `current` não altera a posição do cursor e pode ser consultado
-     * repetidamente sem modificar o estado da lista.
-     *
-     * Após `reset()`, quando o cursor ainda não foi posicionado por
-     * `next()`, ou quando uma operação de remoção o invalida, `current`
-     * retorna `undefined`.
-     *
-     * @returns {*} Valor do nó atualmente selecionado, ou `undefined`
-     *              quando nenhum nó está selecionado.
-     */
+
     get current() {
         return this.#cursor === UNKNOWN ? undefined : this.dataBus.get(this.values, this.#cursor);
     }
 
-    /**
-     * Retorna o valor armazenado no primeiro nó da lista.
-     *
-     * `head` representa o início estrutural da lista e não depende da
-     * posição do cursor. Portanto, consultar `head` não altera nem substitui
-     * o valor exposto por `current`.
-     *
-     * @returns {*} Valor do primeiro nó, ou `undefined` quando a lista está vazia.
-     */
-    get head() {
-        return this.#head === UNKNOWN ? undefined : this.dataBus.get(this.values, this.#head);
-    }
-
-    /**
-     * Retorna o valor armazenado no último nó da lista.
-     *
-     * `tail` representa o fim estrutural da lista e não depende da posição
-     * do cursor. A consulta não altera `current`.
-     *
-     * @returns {*} Valor do último nó, ou `undefined` quando a lista está vazia.
-     */
     get tail() {
         return this.#tail === UNKNOWN ? undefined : this.dataBus.get(this.values, this.#tail);
     }
 
- 
+
     get isCyclic() {
         return this.#cyclic;
     }
@@ -727,6 +604,11 @@ export class DoubledLinkedListFactory {
 
 
     constructor(memSize = 128, bucketSize = "32u", metadataSize = 64) {
+        for (const [name, value] of Object.entries({ memSize, metadataSize })) {
+            if (!Number.isSafeInteger(value) || value < 2 || value > 0x80000000) {
+                throw new RangeError(`${name} deve ser um inteiro entre 2 e 0x80000000.`);
+            }
+        }
         this.memory = new Balloc(memSize, bucketSize, metadataSize);
     }
 
