@@ -10,7 +10,7 @@
 			"path": "./packages/hased-linked-list"
 		},
 		{
-			"path": "./packages/double-linked-list"
+			"path": "./packages/doubled-linked-list"
 		}
 	],
 	"settings": {}
