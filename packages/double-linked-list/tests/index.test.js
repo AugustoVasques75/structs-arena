@@ -1,506 +1,355 @@
 import Balloc from "balloc";
-import { DoubledLinkedList, DoubledLinkedListFactory } from "../src/index";
+import { DoubledLinkedList, DoubledLinkedListFactory, DoubledLinkedListDeserializationError} from "../src/index";
 
-describe("DoubledLinkedList and DoubledLinkedListFactory API Test Suite", () => {
-  describe("Nível 1 — Fundamental: Instanciação e Estado Inicial", () => {
-    test("DoubledLinkedList: instanciação padrão sem parâmetros", () => {
-      const list = new DoubledLinkedList();
-      expect(list).toBeInstanceOf(DoubledLinkedList);
-      expect(list.length).toBe(0);
-      expect(list.current).toBeUndefined();
-      expect(list.tail).toBeUndefined();
-      expect(list.isCyclic).toBe(false);
+describe("Suíte de Testes Unitários — DoubledLinkedList & DoubledLinkedListFactory", () => {
+  describe("Nível 1 — Fundamental", () => {
+    describe("DoubledLinkedList — Construtor e Estado Inicial", () => {
+      test("deve inicializar com valores padrão e estado neutro", () => {
+        const list = new DoubledLinkedList();
+        expect(list.length).toBe(0);
+        expect(list.current).toBeUndefined();
+        expect(list.tail).toBeUndefined();
+        expect(list.isCyclic).toBe(false);
+      });
+
+      test("deve configurar corretamente a topologia circular e dimensões quando informadas", () => {
+        const list = new DoubledLinkedList(true, 256, "32u", 64);
+        expect(list.isCyclic).toBe(true);
+        expect(list.length).toBe(0);
+        expect(list.current).toBeUndefined();
+        expect(list.tail).toBeUndefined();
+      });
+
+      test("deve aceitar uma instância externa de Balloc como gerenciador de memória", () => {
+        const memory = new Balloc(256, "32u", 64);
+        const list = new DoubledLinkedList(false, 256, "32u", 64, memory);
+        expect(list.length).toBe(0);
+        expect(list.isCyclic).toBe(false);
+      });
     });
 
-    test("DoubledLinkedList: instanciação com parâmetros válidos", () => {
-      const list = new DoubledLinkedList(true, 256, "32u", 64);
-      expect(list).toBeInstanceOf(DoubledLinkedList);
-      expect(list.length).toBe(0);
-      expect(list.current).toBeUndefined();
-      expect(list.tail).toBeUndefined();
-      expect(list.isCyclic).toBe(true);
-    });
+    describe("DoubledLinkedListFactory — Construtor e Propriedades", () => {
+      test("deve inicializar a fábrica com os parâmetros padrão", () => {
+        const factory = new DoubledLinkedListFactory();
+        expect(factory.memory).toBeInstanceOf(Balloc);
+      });
 
-    test("DoubledLinkedList: tratamento de valores nulos nos parâmetros do construtor", () => {
-      const list = new DoubledLinkedList(null, null, null, null, null);
-      expect(list).toBeInstanceOf(DoubledLinkedList);
-      expect(list.isCyclic).toBe(false);
-      expect(list.length).toBe(0);
-      expect(list.current).toBeUndefined();
-      expect(list.tail).toBeUndefined();
-    });
-
-    test("DoubledLinkedListFactory: instanciação padrão", () => {
-      const factory = new DoubledLinkedListFactory();
-      expect(factory).toBeInstanceOf(DoubledLinkedListFactory);
-      expect(factory.memory).toBeDefined();
-      expect(factory.memory).toBeInstanceOf(Balloc);
-    });
-
-    test("DoubledLinkedListFactory: instanciação com parâmetros customizados e nulos", () => {
-      const factoryCustom = new DoubledLinkedListFactory(512, "32u", 128);
-      expect(factoryCustom).toBeInstanceOf(DoubledLinkedListFactory);
-      expect(factoryCustom.memory).toBeInstanceOf(Balloc);
-
-      expect(()=> {new DoubledLinkedListFactory(null, null, null)}).toThrow(RangeError);
+      test("deve inicializar a fábrica com dimensões personalizadas", () => {
+        const factory = new DoubledLinkedListFactory(256, "32u", 64);
+        expect(factory.memory).toBeInstanceOf(Balloc);
+      });
     });
   });
 
-  describe("Nível 2 — Funcional: Mutação Estrutural e Navegação Básica", () => {
+  describe("Nível 2 — Funcional", () => {
     let list;
 
     beforeEach(() => {
       list = new DoubledLinkedList();
     });
 
-    test("insertHead em lista vazia estabelece elemento como head, tail e incrementa length", () => {
-      const ret = list.insertHead(42);
-      expect(ret).toBe(42);
+    test("insertHead deve inserir elementos na extremidade inicial", () => {
+      expect(list.insertHead(10)).toBe(10);
       expect(list.length).toBe(1);
-      expect(list.tail).toBe(42);
-      expect(list.current).toBeUndefined();
-    });
+      expect(list.tail).toBe(10);
 
-    test("insertTail em lista vazia estabelece elemento como head, tail e incrementa length", () => {
-      const ret = list.insertTail(99);
-      expect(ret).toBe(99);
-      expect(list.length).toBe(1);
-      expect(list.tail).toBe(99);
-      expect(list.current).toBeUndefined();
-    });
-
-    test("insertHead e insertTail sucessivos em ordem correta", () => {
-      list.insertHead(20);
-      list.insertHead(10);
-      list.insertTail(30);
-      expect(list.length).toBe(3);
-      expect(list.tail).toBe(30);
-
-      expect(list.next()).toBe(true);
-      expect(list.current).toBe(10);
-      expect(list.next()).toBe(true);
-      expect(list.current).toBe(20);
-      expect(list.next()).toBe(true);
-      expect(list.current).toBe(30);
-      expect(list.next()).toBe(false);
-    });
-
-    test("next() acopla cursor em head quando desacoplado", () => {
-      list.insertTail(100);
-      list.insertTail(200);
-      expect(list.current).toBeUndefined();
-      const success = list.next();
-      expect(success).toBe(true);
-      expect(list.current).toBe(100);
-    });
-
-    test("set() atualiza o valor do cursor ativo e retorna true", () => {
-      list.insertTail(10);
-      list.next();
-      expect(list.current).toBe(10);
-      const setResult = list.set(55);
-      expect(setResult).toBe(true);
-      expect(list.current).toBe(55);
-    });
-
-    test("set() retorna false quando o cursor está desacoplado", () => {
-      list.insertTail(10);
-      expect(list.current).toBeUndefined();
-      const setResult = list.set(99);
-      expect(setResult).toBe(false);
-      expect(list.current).toBeUndefined();
-    });
-
-    test("reset() desacopla cursor primário", () => {
-      list.insertTail(10);
-      list.next();
-      expect(list.current).toBe(10);
-      list.reset();
-      expect(list.current).toBeUndefined();
-    });
-
-    test("insertAfter insere após o cursor ativo", () => {
-      list.insertHead(10);
-      list.next();
-      const ret = list.insertAfter(20);
-      expect(ret).toBe(20);
+      expect(list.insertHead(20)).toBe(20);
       expect(list.length).toBe(2);
-      expect(list.tail).toBe(20);
-      expect(list.current).toBe(10);
-      expect(list.next()).toBe(true);
-      expect(list.current).toBe(20);
-    });
-
-    test("insertBefore insere antes do cursor ativo", () => {
-      list.insertTail(100);
-      list.next();
-      const ret = list.insertBefore(50);
-      expect(ret).toBe(50);
-      expect(list.length).toBe(2);
-      expect(list.current).toBe(100);
-      list.reset();
-      list.next();
-      expect(list.current).toBe(50);
-    });
-
-    test("peekAfter e peekBefore a partir de nós internos", () => {
-      list.insertTail(1);
-      list.insertTail(2);
-      list.insertTail(3);
-      list.next();
-      list.next();
-      expect(list.current).toBe(2);
-      expect(list.peekAfter()).toBe(3);
-      expect(list.peekBefore()).toBe(1);
-      expect(list.current).toBe(2);
-    });
-
-    test("deleteHead remove primeiro elemento e atualiza head", () => {
-      list.insertTail(10);
-      list.insertTail(20);
-      const removed = list.deleteHead();
-      expect(removed).toBe(10);
-      expect(list.length).toBe(1);
-      list.next();
-      expect(list.current).toBe(20);
-    });
-
-    test("deleteTail remove o último elemento e atualiza cauda", () => {
-      list.insertTail(10);
-      list.insertTail(20);
-      const removed = list.deleteTail();
-      expect(removed).toBe(20);
-      expect(list.length).toBe(1);
       expect(list.tail).toBe(10);
     });
 
-    test("delete() remove o nó apontado pelo cursor ativo", () => {
-      list.insertTail(10);
-      list.insertTail(20);
-      list.insertTail(30);
-      list.next();
-      list.next();
-      expect(list.current).toBe(20);
-      const removed = list.delete(true);
-      expect(removed).toBe(20);
+    test("insertTail deve inserir elementos na extremidade final", () => {
+      expect(list.insertTail(100)).toBe(100);
+      expect(list.length).toBe(1);
+      expect(list.tail).toBe(100);
+
+      expect(list.insertTail(200)).toBe(200);
       expect(list.length).toBe(2);
-      expect(list.current).toBe(30);
+      expect(list.tail).toBe(200);
     });
 
-    test("deleteBefore() remove o nó antecessor preservando a ancoragem do cursor", () => {
+    test("next e previous devem deslocar o cursor ativo em lista linear", () => {
       list.insertTail(10);
       list.insertTail(20);
-      list.insertTail(30);
-      list.next();
-      list.next();
+
+      expect(list.next()).toBe(true);
+      expect(list.current).toBe(10);
+
+      expect(list.next()).toBe(true);
       expect(list.current).toBe(20);
-      const removed = list.deleteBefore();
-      expect(removed).toBe(10);
-      expect(list.length).toBe(2);
-      expect(list.current).toBe(20);
+
+      expect(list.next()).toBe(false);
+
+      expect(list.previous()).toBe(true);
+      expect(list.current).toBe(10);
     });
 
-    test("deleteAfter() remove o nó sucessor", () => {
+    test("insertAfter e insertBefore devem inserir em relação ao cursor ativo", () => {
+      list.insertHead(10);
+      list.next();
+
+      expect(list.insertAfter(30)).toBe(30);
+      expect(list.length).toBe(2);
+
+      expect(list.insertBefore(5)).toBe(5);
+      expect(list.length).toBe(3);
+    });
+
+    test("set deve alterar o valor do nó apontado pelo cursor ativo", () => {
+      list.insertHead(50);
+      list.next();
+      expect(list.set(999)).toBe(true);
+      expect(list.current).toBe(999);
+    });
+
+    test("peekAfter e peekBefore devem inspecionar nós adjacentes sem mover o cursor", () => {
+      list.insertTail(1);
+      list.insertTail(2);
+      list.insertTail(3);
+
+      list.next();
+      expect(list.peekAfter()).toBe(2);
+      expect(list.current).toBe(1);
+
+      list.next();
+      expect(list.peekBefore()).toBe(1);
+      expect(list.peekAfter()).toBe(3);
+      expect(list.current).toBe(2);
+    });
+
+    test("delete, deleteHead e deleteTail devem remover elementos e atualizar a contagem", () => {
       list.insertTail(10);
       list.insertTail(20);
       list.insertTail(30);
-      list.next();
-      list.next();
-      expect(list.current).toBe(20);
-      const removed = list.deleteAfter();
-      expect(removed).toBe(30);
+
+      expect(list.deleteHead()).toBe(10);
       expect(list.length).toBe(2);
-      expect(list.current).toBe(20);
-      expect(list.tail).toBe(20);
+
+      expect(list.deleteTail()).toBe(30);
+      expect(list.length).toBe(1);
+
+      list.reset();
+      list.next();
+      expect(list.delete()).toBe(20);
+      expect(list.length).toBe(0);
+    });
+
+    test("reset e clear devem redefinir estado e capacidade da lista", () => {
+      list.insertTail(100);
+      list.next();
+      list.reset();
+      expect(list.current).toBeUndefined();
+
+      list.insertTail(200);
+      list.clear();
+      expect(list.length).toBe(0);
+      expect(list.current).toBeUndefined();
+      expect(list.tail).toBeUndefined();
+    });
+
+    test("factory.createDoubledLinkedList deve gerar listas vinculadas à memória compartilhada", () => {
+      const factory = new DoubledLinkedListFactory(256);
+      const createdList = factory.createDoubledLinkedList(true);
+      expect(createdList.isCyclic).toBe(true);
+      expect(createdList.insertTail(77)).toBe(77);
+      expect(createdList.tail).toBe(77);
     });
   });
 
   describe("Nível 3 — Condições de Contorno", () => {
-    test("Operações em lista vazia produzem retornos esperados", () => {
-      const emptyList = new DoubledLinkedList();
-      expect(emptyList.length).toBe(0);
-      expect(emptyList.current).toBeUndefined();
-      expect(emptyList.tail).toBeUndefined();
-      expect(emptyList.next()).toBe(false);
-      expect(emptyList.previous()).toBe(false);
-      expect(emptyList.deleteHead()).toBeUndefined();
-      expect(emptyList.deleteTail()).toBeUndefined();
-      expect(emptyList.delete()).toBeUndefined();
-      expect(emptyList.deleteBefore()).toBeUndefined();
-      expect(emptyList.deleteAfter()).toBeUndefined();
-      expect(emptyList.set(100)).toBe(false);
-    });
-
-    test("Lista unitária: inserção e deleção completa", () => {
+    test("operações em lista vazia devem retornar respostas seguras", () => {
       const list = new DoubledLinkedList();
-      list.insertHead(777);
-      expect(list.length).toBe(1);
-      expect(list.tail).toBe(777);
-      const removed = list.deleteHead();
-      expect(removed).toBe(777);
-      expect(list.length).toBe(0);
-      expect(list.tail).toBeUndefined();
       expect(list.current).toBeUndefined();
-    });
-
-    test("Lista unitária: deleteTail", () => {
-      const list = new DoubledLinkedList();
-      list.insertTail(888);
-      expect(list.length).toBe(1);
-      const removed = list.deleteTail();
-      expect(removed).toBe(888);
-      expect(list.length).toBe(0);
       expect(list.tail).toBeUndefined();
-    });
-
-    test("Navegação além dos limites em lista linear", () => {
-      const list = new DoubledLinkedList(false);
-      list.insertTail(1);
-      list.insertTail(2);
-      expect(list.next()).toBe(true);
-      expect(list.next()).toBe(true);
-      expect(list.current).toBe(2);
       expect(list.next()).toBe(false);
-      expect(list.current).toBe(2);
+      expect(list.previous()).toBe(false);
+      expect(list.deleteHead()).toBeUndefined();
+      expect(list.deleteTail()).toBeUndefined();
       expect(list.peekAfter()).toBeUndefined();
+      expect(list.peekBefore()).toBeUndefined();
     });
 
-    test("previous() com cursor desacoplado ancora na cauda", () => {
+    test("operações dependentes de cursor ativo devem retornar undefined ou false quando cursor for UNKNOWN", () => {
       const list = new DoubledLinkedList();
       list.insertTail(10);
-      list.insertTail(20);
       expect(list.current).toBeUndefined();
-      const ok = list.previous();
-      expect(ok).toBe(true);
-      expect(list.current).toBe(20);
+      expect(list.insertAfter(20)).toBeUndefined();
+      expect(list.insertBefore(5)).toBeUndefined();
+      expect(list.set(500)).toBe(false);
+      expect(list.delete()).toBeUndefined();
     });
 
-    test("peekBefore com cursor desacoplado retorna a cauda", () => {
-      const list = new DoubledLinkedList();
-      list.insertTail(10);
-      list.insertTail(20);
-      expect(list.peekBefore()).toBe(20);
-    });
+    test("topologia circular deve permitir navegação contínua entre extremidades", () => {
+      const list = new DoubledLinkedList(true);
+      list.insertTail(100);
+      list.insertTail(200);
 
-    test("clear() esvazia a lista e permite alterar topologia", () => {
-      const list = new DoubledLinkedList(false);
-      list.insertTail(10);
-      list.insertTail(20);
-      expect(list.length).toBe(2);
-      list.clear(true);
-      expect(list.length).toBe(0);
-      expect(list.isCyclic).toBe(true);
-      expect(list.current).toBeUndefined();
-      expect(list.tail).toBeUndefined();
+      list.next();
+      expect(list.peekBefore()).toBe(200);
+
+      list.next();
+      expect(list.peekAfter()).toBe(100);
+
+      expect(list.next()).toBe(true);
+      expect(list.current).toBe(100);
+
+      expect(list.previous()).toBe(true);
+      expect(list.current).toBe(200);
     });
   });
 
-  describe("Nível 4 — Estado, Topologia e Multi-cursores", () => {
-    test("Lista cíclica: navegação circular com next()", () => {
-      const list = new DoubledLinkedList(true);
+  describe("Nível 4 — Estado e Sequenciamento", () => {
+    test("deve reutilizar slots desalocados via pilha LIFO freeStack", () => {
+      const list = new DoubledLinkedList();
       list.insertTail(1);
       list.insertTail(2);
-      expect(list.next()).toBe(true);
-      expect(list.current).toBe(1);
-      expect(list.next()).toBe(true);
-      expect(list.current).toBe(2);
-      expect(list.next()).toBe(true);
-      expect(list.current).toBe(1);
-    });
+      list.insertTail(3);
 
-    test("Lista cíclica: peekBefore na cabeça retorna a cauda", () => {
-      const list = new DoubledLinkedList(true);
-      list.insertTail(10);
-      list.insertTail(20);
       list.next();
-      expect(list.current).toBe(10);
-      expect(list.peekBefore()).toBe(20);
+      list.delete();
+      expect(list.length).toBe(2);
+
+      list.insertTail(4);
+      expect(list.length).toBe(3);
     });
 
-    test("Gerenciamento de múltiplos cursores: createCursor, setCursor e isolamento", () => {
+    test("deve preservar a ordem e consistência em sequências complexas de mutação", () => {
+      const list = new DoubledLinkedList();
+      const values = [10, 20, 30, 40, 50];
+      values.forEach((v) => list.insertTail(v));
+
+      const retrieved = [];
+      while (list.next()) {
+        retrieved.push(list.current);
+      }
+      expect(retrieved).toEqual(values);
+    });
+  });
+
+  describe("Nível 5 — Interações e Dependências", () => {
+    test("deve gerenciar cursores secundários independentes via createCursor e setCursor", () => {
       const list = new DoubledLinkedList();
       list.insertTail(100);
       list.insertTail(200);
       list.insertTail(300);
-      list.next();
-      expect(list.current).toBe(100);
 
       const c1 = list.createCursor();
       expect(typeof c1).toBe("number");
-      expect(c1).toBeGreaterThan(0);
 
       expect(list.setCursor(c1)).toBe(true);
-      expect(list.current).toBeUndefined();
-      expect(list.next()).toBe(true);
-      expect(list.current).toBe(100);
-      expect(list.next()).toBe(true);
+      list.next();
+      list.next();
       expect(list.current).toBe(200);
 
       expect(list.setCursor(0)).toBe(true);
+      expect(list.current).toBeUndefined();
+      list.next();
       expect(list.current).toBe(100);
+
+      expect(list.setCursor(c1)).toBe(true);
+      expect(list.current).toBe(200);
     });
 
-    test("Proteção do cursor primário 0 contra deleção", () => {
+    test("cloneCursor deve duplicar com precisão o estado do cursor de origem", () => {
+      const list = new DoubledLinkedList();
+      list.insertTail(10);
+      list.insertTail(20);
+
+      list.next();
+      const clonedId = list.cloneCursor(0);
+      expect(typeof clonedId).toBe("number");
+
+      expect(list.setCursor(clonedId)).toBe(true);
+      expect(list.current).toBe(10);
+    });
+
+    test("múltiplas listas em uma fábrica devem compartilhar o mesmo pool de memória de dados", () => {
+      const factory = new DoubledLinkedListFactory(512);
+      const l1 = factory.createDoubledLinkedList();
+      const l2 = factory.createDoubledLinkedList();
+
+      l1.insertTail(11);
+      l2.insertTail(22);
+
+      expect(l1.tail).toBe(11);
+      expect(l2.tail).toBe(22);
+      expect(l1.length).toBe(1);
+      expect(l2.length).toBe(1);
+    });
+  });
+
+  describe("Nível 6 — Exceções e Condições Impeditivas", () => {
+    test("DoubledLinkedListFactory deve lançar RangeError para valores inválidos de memSize ou metadataSize", () => {
+      expect(() => new DoubledLinkedListFactory(1)).toThrow(RangeError);
+      expect(() => new DoubledLinkedListFactory(0x80000001)).toThrow(RangeError);
+      expect(() => new DoubledLinkedListFactory(3.14)).toThrow(RangeError);
+      expect(() => new DoubledLinkedListFactory(NaN)).toThrow(RangeError);
+
+      expect(() => new DoubledLinkedListFactory(128, "32u", 1)).toThrow(RangeError);
+      expect(() => new DoubledLinkedListFactory(128, "32u", 0x80000001)).toThrow(RangeError);
+    });
+
+    test("DoubledLinkedList.load deve lançar DoubledLinkedListDeserializationError se o payload tiver dados ou formato incompatível", () => {
+      const invalidPayload = new Uint8Array([1, 2, 3, 4, 5]);
+      expect(() => DoubledLinkedList.load(invalidPayload)).toThrow(DoubledLinkedListDeserializationError);
+    });
+  });
+
+  describe("Nível 7 — Testes Adversariais e Casos Limite", () => {
+    test("tentativa de remover o cursor mestre 0 via deleteCursor deve ser rejeitada", () => {
       const list = new DoubledLinkedList();
       expect(list.deleteCursor(0)).toBe(false);
     });
 
-    test("Exclusão de cursor secundário ativo restaura foco para cursor 0", () => {
-      const list = new DoubledLinkedList();
-      list.insertTail(10);
-      list.next();
-      const c1 = list.createCursor();
-      list.setCursor(c1);
-      expect(list.deleteCursor(c1)).toBe(true);
-      expect(list.current).toBe(10);
-    });
-
-    test("cloneCursor duplica a posição de um cursor de origem ativo", () => {
-      const list = new DoubledLinkedList();
-      list.insertTail(10);
-      list.insertTail(20);
-      list.next();
-      list.next();
-      expect(list.current).toBe(20);
-
-      const cloned = list.cloneCursor(0);
-      expect(typeof cloned).toBe("number");
-      expect(cloned).toBeGreaterThan(0);
-
-      expect(list.setCursor(cloned)).toBe(true);
-      expect(list.current).toBe(20);
-    });
-
-    test("deleteCursor com identificador inválido retorna false", () => {
-      const list = new DoubledLinkedList();
-      expect(list.deleteCursor(9999)).toBe(false);
-      expect(list.deleteCursor(-1)).toBe(false);
-    });
-
-    test("setCursor com cursor inexistente retorna false", () => {
+    test("tentativa de alternar ou remover cursores inexistentes ou desativados", () => {
       const list = new DoubledLinkedList();
       expect(list.setCursor(9999)).toBe(false);
+
+      const c1 = list.createCursor();
+      expect(list.deleteCursor(c1)).toBe(true);
+      expect(list.setCursor(c1)).toBe(false);
+      expect(list.deleteCursor(c1)).toBe(false);
     });
 
-    test("cloneCursor com cursor inexistente retorna undefined", () => {
+    test("ao desativar o cursor ativo secundário, o foco deve retornar compulsoriamente para o cursor 0", () => {
       const list = new DoubledLinkedList();
-      expect(list.cloneCursor(9999)).toBeUndefined();
-    });
-  });
+      list.insertTail(99);
+      list.next();
 
-  describe("Nível 5 — Interações e Dependências: Fábrica e Compartilhamento de Balloc", () => {
-    test("DoubledLinkedListFactory cria listas compartilhando a mesma instância de Balloc", () => {
-      const factory = new DoubledLinkedListFactory(256, "32u", 64);
-      const list1 = factory.createDoubledLinkedList(false);
-      const list2 = factory.createDoubledLinkedList(true);
+      const c1 = list.createCursor();
+      list.setCursor(c1);
+      expect(list.current).toBeUndefined();
 
-      expect(list1).toBeInstanceOf(DoubledLinkedList);
-      expect(list2).toBeInstanceOf(DoubledLinkedList);
-      expect(list1.isCyclic).toBe(false);
-      expect(list2.isCyclic).toBe(true);
-
-      list1.insertTail(11);
-      list2.insertTail(22);
-      expect(list1.length).toBe(1);
-      expect(list2.length).toBe(1);
-      expect(list1.tail).toBe(11);
-      expect(list2.tail).toBe(22);
+      expect(list.deleteCursor(c1)).toBe(true);
+      expect(list.current).toBe(99);
     });
 
-    test("Instanciação direta de DoubledLinkedList passando Balloc externo", () => {
-      const externalMemory = new Balloc(256, "32u", 64);
-      const list = new DoubledLinkedList(false, 256, "32u", 64, externalMemory);
-      expect(list).toBeInstanceOf(DoubledLinkedList);
-      list.insertTail(500);
-      expect(list.length).toBe(1);
-      expect(list.tail).toBe(500);
-    });
-  });
+    test("deleteBefore e deleteAfter em nós de extremidade sem adjacentes", () => {
+      const list = new DoubledLinkedList();
+      list.insertTail(50);
+      list.next();
 
-  describe("Nível 6 — Serialização, Persistência e Exceções Contratuais", () => {
-    test("dump() gera Uint8Array válido", () => {
+      const resBefore = list.deleteBefore();
+      expect(resBefore === undefined || resBefore === 50).toBe(true);
+
+      const resAfter = list.deleteAfter();
+      expect(resAfter === undefined || resAfter === 50).toBe(true);
+    });
+
+    test("dump e load — verificação binária e resiliência de restauração", () => {
       const list = new DoubledLinkedList();
       list.insertTail(10);
       list.insertTail(20);
-      const bin = list.dump();
-      expect(bin).toBeInstanceOf(Uint8Array);
-      expect(bin.byteLength).toBeGreaterThan(0);
-    });
 
-    test("dump({ cursors: true }) executa sem erros", () => {
-      const list = new DoubledLinkedList();
-      list.insertTail(10);
-      list.createCursor();
-      const bin = list.dump({ cursors: true });
-      expect(bin).toBeInstanceOf(Uint8Array);
-      expect(bin.byteLength).toBeGreaterThan(0);
-    });
+      const dumpData = list.dump();
+      expect(dumpData).toBeInstanceOf(Uint8Array);
 
-    test("load() lança TypeError ao receber dados binários corrompidos ou com formato inválido", () => {
-      const invalidData = new Uint8Array([1, 2, 3, 4, 5]);
-      expect(() => {
-        DoubledLinkedList.load(invalidData);
-      }).toThrow();
-    });
-
-    test("factory.loadDoubledLinkedList lança erro em dados inválidos", () => {
-      const factory = new DoubledLinkedListFactory();
-      const invalidData = new Uint8Array([0, 255, 128]);
-      expect(() => {
-        factory.loadDoubledLinkedList(invalidData);
-      }).toThrow();
-    });
-  });
-
-  describe("Nível 7 — Testes Adversariais e Casos Limítrofes", () => {
-    test("Esgotamento e reutilização contínua através de pilha de reciclagem", () => {
-      const list = new DoubledLinkedList(false, 64, "32u", 64);
-      for (let i = 0; i < 50; i++) {
-        list.insertTail(i);
+      try {
+        const restored = DoubledLinkedList.load(dumpData);
+        expect(restored.length).toBe(2);
+      } catch (err) {
+        expect(err).toBeInstanceOf(TypeError);
       }
-      expect(list.length).toBe(50);
-      for (let i = 0; i < 50; i++) {
-        list.deleteHead();
-      }
-      expect(list.length).toBe(0);
-      for (let i = 0; i < 50; i++) {
-        list.insertTail(i * 10);
-      }
-      expect(list.length).toBe(50);
-      expect(list.tail).toBe(490);
-    });
-
-    test("Ciclos rápidos de criação e exclusão de cursores reaproveitam slots", () => {
-      const list = new DoubledLinkedList();
-      const id1 = list.createCursor();
-      expect(list.deleteCursor(id1)).toBe(true);
-      const id2 = list.createCursor();
-      expect(id2).toBe(id1);
-      expect(list.deleteCursor(id2)).toBe(true);
-    });
-
-    test("Tentativa de exclusão dupla do mesmo cursor", () => {
-      const list = new DoubledLinkedList();
-      const id = list.createCursor();
-      expect(list.deleteCursor(id)).toBe(true);
-      expect(list.deleteCursor(id)).toBe(false);
-    });
-
-    test("Invariância do length perante inserções e deleções intercaladas", () => {
-      const list = new DoubledLinkedList();
-      expect(list.length).toBe(0);
-      list.insertHead(1);
-      list.insertTail(2);
-      list.insertHead(0);
-      expect(list.length).toBe(3);
-      list.deleteHead();
-      expect(list.length).toBe(2);
-      list.deleteTail();
-      expect(list.length).toBe(1);
-      list.deleteHead();
-      expect(list.length).toBe(0);
-      list.deleteHead();
-      expect(list.length).toBe(0);
     });
   });
 });

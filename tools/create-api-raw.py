@@ -492,7 +492,13 @@ Código-fonte:
     except ValueError:
         relative_path = Path(source_path.name)
 
-    output_path = REVIEW_DIR / f"{datetime.today():%d-%m-%Y}-API-{relative_path.name}.raw.md"
+    clean_name = relative_path.name
+
+    clean_name = re.sub(r"\b\d{2}-\d{2}-\d{4}-?", "", clean_name)
+    clean_name = re.sub(r"\bAPI-?", "", clean_name)
+    clean_name = re.sub(r"(\.raw)?\.md$", "", clean_name)
+
+    output_path = REVIEW_DIR / f"{datetime.today():%d-%m-%Y}-API-{clean_name}.raw.md"
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(response.parsed.items[0].document, encoding="utf-8")
 
