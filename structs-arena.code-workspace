@@ -8,6 +8,9 @@
 		},
 		{
 			"path": "./packages/hased-linked-list"
+		},
+		{
+			"path": "./packages/double-linked-list"
 		}
 	],
 	"settings": {}

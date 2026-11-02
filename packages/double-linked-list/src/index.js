@@ -10,10 +10,10 @@ export class DoubledLinkedList {
     #tail = UNKNOWN;
     #cursor = UNKNOWN;
     #cursorIdx = 0;
-    static #token = Symbol("SingledLinkedList");
+    static #token = Symbol("DoubledLinkedList");
 
     /**
-     * Cria uma lista encadeada simples armazenada em blocos de memória Balloc.
+     * Cria uma lista duplamente encadeada  armazenada em blocos de memória Balloc.
      * 
      * @overload
      * Cria os blocos necessários para armazenar os valores dos nós, 
@@ -22,8 +22,7 @@ export class DoubledLinkedList {
      * compartilhada para os valores dos nós, enquanto os índices são mantidos
      * em uma instância independente de Balloc.
      * 
-     * @param {boolean} [cyclic=false] Define se a navegação por `next()` é
-     *                                 cíclica.
+     * @param {boolean} [cyclic=false] Define se a navegação por `next()` e `previous()` é cíclica.
      * @param {number} [memSize=128] Tamanho inicial da memória do Balloc
      *                               utilizado para armazenar os valores.
      * @param {string} [bucketSize="32u"] Configuração dos buckets do Balloc
@@ -38,7 +37,7 @@ export class DoubledLinkedList {
      * 
      * Também permite restaurar uma lista a partir de um pacote serializado
      * produzido por `dump()`. Essa forma de construção é destinada ao uso 
-     * interno por `LinkedList.load()`.
+     * interno por `DoubledLinkedList.load()`.
      * 
      * @param {symbol} token Token privado da classe que autoriza a restauração.
      * @param {Buffer | Uint8Array} datapack Pacote serializado por `dump()`.
@@ -55,7 +54,7 @@ export class DoubledLinkedList {
     constructor(arg1, arg2, arg3, arg4, arg5) {
         if (arg1 === DoubledLinkedList.#token) {
             const pack = decode(arg2);
-            if (pack.format !== "LinkedList" || pack.version !== 1) throw new TypeError("Formato de dump inválido.");
+            if (pack.format !== "DoubleLinkedList" || pack.version !== 1) throw new TypeError("Formato de dump inválido.");
 
             this.#cyclic = pack.cyclic;
             this.#head = pack.head;
@@ -77,10 +76,11 @@ export class DoubledLinkedList {
             if (!cursors) this.idxBus.push(this.cursorStack, UNKNOWN);
             return;
         } else {
-            this.dataBus = arg5 ??= new Balloc(arg2 ??= 128, arg3 ??= "32u", arg4 ??= 64);;
-            this.idxBus = new Balloc(arg5.size, "32u", arg5.headerSize);
+            this.dataBus = arg5 ?? new Balloc(arg2 ?? 128, arg3 ?? "32u", arg4 ?? 64);;
+            this.idxBus = new Balloc(this.dataBus.size, "32u", this.dataBus.headerSize);
             this.#cyclic = arg1 ?? false;
             this.values = this.dataBus.alloc();
+            this.idxPrevious = this.idxBus.alloc();
             this.idxNext = this.idxBus.alloc();
             this.freeStack = this.idxBus.alloc();
             this.cursorStack = this.idxBus.alloc();
@@ -90,12 +90,6 @@ export class DoubledLinkedList {
     }
 
     /**
-     * Obtém um índice de nó disponível para reutilização.
-     *
-     * Os índices de nós removidos que não podem ser recuperados diretamente
-     * do final das alocações são armazenados em `freeStack`. Esta operação
-     * remove um desses índices da pilha quando ela não está vazia.
-     *
      * @returns {number} Índice de um nó reutilizável ou `UNKNOWN` quando
      *                   não há nenhum índice disponível na pilha de reciclagem.
      */
@@ -104,14 +98,6 @@ export class DoubledLinkedList {
     }
 
     /**
-     * Aloca um nó para o valor especificado.
-     *
-     * Primeiro tenta reutilizar um índice proveniente de `freeStack`.
-     * Quando nenhum índice pode ser reutilizado, expande as alocações de
-     * valores e sucessores quando necessário e cria um novo índice.
-     *
-     * O nó alocado recebe o valor informado e seu sucessor é inicializado
-     * como `UNKNOWN`.
      *
      * @param {*} value Valor a ser armazenado no nó.
      * @returns {number} Índice interno do nó alocado.
@@ -121,30 +107,22 @@ export class DoubledLinkedList {
         if (idx === UNKNOWN) {
             if (this.dataBus.occupied(this.values) === this.dataBus.length(this.values)) {
                 this.dataBus.realloc(this.values);
+                this.idxBus.realloc(this.idxPrevious);
                 this.idxBus.realloc(this.idxNext);
             }
             idx = this.idxBus.occupied(this.idxNext);
             this.dataBus.push(this.values, value);
+            this.idxBus.push(this.idxPrevious, UNKNOWN);
             this.idxBus.push(this.idxNext, UNKNOWN);
         } else {
             this.dataBus.set(this.values, idx, value);
+            this.idxBus.set(this.idxPrevious, idx, UNKNOWN);
             this.idxBus.set(this.idxNext, idx, UNKNOWN);
         }
         return idx;
     }
 
     /**
-     * Atualiza a posição dos cursores que estão selecionando um determinado nó.
-     *
-     * Todos os cursores que atualmente selecionam o nó identificado por `idx`
-     * passam a selecionar o nó identificado por `newIdx`.
-     *
-     * A operação não altera cursores que estejam selecionando outros nós e não
-     * modifica a seleção, a posição ou o estado dos demais cursores.
-     *
-     * `newIdx` pode representar uma posição válida ou `UNKNOWN`, permitindo que
-     * a posição de um cursor seja invalidada quando não houver uma posição
-     * subsequente válida.
      *
      * @param {number} idx Identificador do nó cuja posição deve ser atualizada.
      * @param {number} newIdx Identificador do novo nó selecionado pelos cursores
@@ -161,50 +139,82 @@ export class DoubledLinkedList {
     }
 
     /**
-     * Insere um valor no final da lista.
-     *
-     * Em uma lista vazia, o novo nó passa a ser simultaneamente `head` e
-     * `tail`. Caso contrário, o sucessor do `tail` anterior passa a apontar
-     * para o novo nó, que se torna o novo `tail`.
-     *
-     * A inserção não altera o cursor. Portanto, `current` permanece
-     * selecionando o mesmo nó, ou permanece `undefined` quando o cursor
-     * ainda não foi posicionado.
-     *
+     * 
      * @param {*} value Valor a ser armazenado no novo nó.
      * @returns {*} O mesmo valor recebido em `value`.
      */
-    insert(value) {
-        const idx = this.#allocateNode(value);
+    insertAfter(value) {
+        const newNode = this.#allocateNode(value);
+        const nextNode = this.idxBus.get(this.idxNext, this.#cursor);
+
         if (this.#head === UNKNOWN) {
-            this.#head = this.#tail = idx;
+            this.#head = this.#tail = newNode;
         } else {
-            this.idxBus.set(this.idxNext, this.#tail, idx);
-            this.#tail = idx;
+            this.idxBus.set(this.idxNext, this.#cursor, newNode);
+            this.idxBus.set(this.idxPrevious, newNode, this.#cursor);
+            if (this.#cursor === this.#tail) {
+                this.#tail = newNode;
+            } else {
+                this.idxBus.set(this.idxNext, newNode, nextNode);
+                this.idxBus.set(this.idxPrevious, nextNode, newNode);
+            }            
         }
         return value;
     }
 
     /**
-     * Insere um valor no início da lista.
-     *
-     * Em uma lista vazia, delega a inserção para `insert()`. Caso contrário,
-     * o novo nó passa a apontar para o `head` anterior e se torna o novo
-     * `head`.
-     *
-     * A inserção não altera o cursor. Consequentemente, `current` continua
-     * referenciando o mesmo nó anteriormente selecionado, quando houver um.
-     *
+     * 
+     * @param {*} value Valor a ser armazenado no novo nó.
+     * @returns {*} O mesmo valor recebido em `value`.
+     */
+    insertBefore(value) {
+        const newNode = this.#allocateNode(value);
+        const previousNode = this.idxBus.get(this.idxPrevious, this.#cursor);
+
+        if (this.#head === UNKNOWN) {
+            this.#head = this.#tail = newNode;
+        } else {
+            this.idxBus.set(this.idxPrevious, this.#cursor, newNode);
+            this.idxBus.set(this.idxNext, newNode, this.#cursor);
+            if (this.#cursor === this.#head) {
+                this.#head = newNode;
+            } else {
+                this.idxBus.set(this.idxPrevious, newNode, previousNode);
+                this.idxBus.set(this.idxNext, previousNode, newNode);
+            }                  
+        }
+        return value;
+    }
+
+    /**
      * @param {*} value Valor a ser armazenado no novo nó.
      * @returns {*} O mesmo valor recebido em `value`.
      */
     insertFirst(value) {
+        const newNode = this.#allocateNode(value);
         if (this.#head === UNKNOWN) {
-            return this.insert(value);
+            this.#head = this.#tail = newNode;
+        } else {
+            this.idxBus.set(this.idxPrevious, this.#head, newNode);
+            this.idxBus.set(this.idxNext, newNode, this.#head);
+            this.#head = newNode;            
         }
-        const idx = this.#allocateNode(value);
-        this.idxBus.set(this.idxNext, idx, this.#head);
-        this.#head = idx;
+        return value;
+    }
+
+    /**
+     * @param {*} value Valor a ser armazenado no novo nó.
+     * @returns {*} O mesmo valor recebido em `value`.
+     */
+    insertLast(value) {
+        const newNode = this.#allocateNode(value);
+        if (this.#head === UNKNOWN) {
+            this.#head = this.#tail = newNode;
+        } else {
+            this.idxBus.set(this.idxNext, this.#tail, newNode);
+            this.idxBus.set(this.idxPrevious, newNode, this.#tail);
+            this.#tail = newNode;    
+        }
         return value;
     }
 
@@ -610,7 +620,7 @@ export class DoubledLinkedList {
     dump(options = { cursors: false, }) {
         this.idxBus.set(this.cursorStack, this.#cursorIdx, this.#cursor);
         return encode({
-            format: "LinkedList",
+            format: "DoubledLinkedList",
             version: 1,
             cyclic: this.#cyclic,
             type: this.dataBus.wordType,
@@ -637,7 +647,7 @@ export class DoubledLinkedList {
      * Restaura uma lista encadeada a partir de um pacote binário.
      *
      * Decodifica os dados produzidos por `dump()` e constrói uma nova
-     * instância de `LinkedList`, restaurando os blocos e o estado lógico
+     * instância de `DoubledLinkedList`, restaurando os blocos e o estado lógico
      * da lista.
      *
      * Os dados dos cursores são restaurados somente quando estão presentes
@@ -721,12 +731,12 @@ export class DoubledLinkedListFactory {
     }
 
 
-    createLinkedList(cyclic = false) {
+    createDoubledLinkedList(cyclic = false) {
         return new DoubledLinkedList(cyclic, null, null, null, this.memory);
     }
 
 
-    loadLinkedList(data, options = { cursors: false, }) {
+    loadDoubledLinkedList(data, options = { cursors: false, }) {
         return DoubledLinkedList.load(data, options, this.memory);
     }
 }
