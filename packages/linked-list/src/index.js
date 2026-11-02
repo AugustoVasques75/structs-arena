@@ -493,6 +493,7 @@ export class LinkedList {
      * @returns {boolean} `true` se o cursor foi ativado com sucesso; `false` se o cursor informado for inválido ou estiver desativado.
      */
     setCursor(cursor) {
+        if (cursor === this.#cursorIdx) return true;
         const length = this.idxBus.occupied(this.cursorStack);
         if (!Number.isInteger(cursor) || cursor < 0 || cursor >= length) return false;
 

@@ -517,6 +517,7 @@ export class HashedLinkedList {
      * @returns {boolean} `true` se o cursor foi ativado com sucesso; `false` se o identificador for inválido ou desativado.
      */
     setCursor(cursor) {
+        if (cursor === this.#cursorIdx) return true;
         const length = this.dataBus.occupied(this.cursorStack);
         if (!Number.isInteger(cursor) || cursor < 0 || cursor >= length) return false;
 

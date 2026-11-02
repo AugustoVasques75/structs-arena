@@ -3,6 +3,7 @@ from datetime import datetime
 import os
 import json
 import random
+import re
 import sys
 import textwrap
 from pathlib import Path
@@ -473,7 +474,7 @@ Código-fonte:
 """
 
     response = client.models.generate_content(
-        model="gemini-3.8-flash",
+        model="gemini-3.6-flash",
         contents=prompt,
         config=types.GenerateContentConfig(
             temperature=0.1,

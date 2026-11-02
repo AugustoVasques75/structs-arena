@@ -455,6 +455,7 @@ export class DoubledLinkedList {
         let previousNode;
         if (this.#head === this.#tail) {
             previousNode = UNKNOWN;
+            this.#head = UNKNOWN;
         } else {
             previousNode = this.idxBus.get(this.idxPrevious, oldNode);
             this.idxBus.set(this.idxNext, previousNode, nextNode);
@@ -467,12 +468,11 @@ export class DoubledLinkedList {
         if (oldNode === this.idxBus.occupied(this.idxNext) - 1) {
             this.dataBus.pop(this.values);
             this.idxBus.pop(this.idxNext);
+            this.idxBus.pop(this.idxPrevious);
         } else {
             if (this.idxBus.occupied(this.freeStack) === this.idxBus.length(this.freeStack)) {
                 this.idxBus.realloc(this.freeStack);
-                this.idxBus.pop(this.idxPrevious);
             }
-
             this.idxBus.push(this.freeStack, oldNode);
         }
 
@@ -694,6 +694,7 @@ export class DoubledLinkedList {
      * @returns {boolean} Retorna true se o cursor foi ativado com sucesso; false caso o índice informado seja inválido ou o cursor esteja desabilitado.
      */
     setCursor(cursor) {
+        if (cursor === this.#cursorIdx) return true;
         const length = this.idxBus.occupied(this.cursorStack);
         if (!Number.isInteger(cursor) || cursor < 0 || cursor >= length) return false;
 
@@ -885,5 +886,6 @@ export class DoubledLinkedListDeserializationError extends Error {
      */
     constructor(message, options) {
         super(message, options);
+        this.name = "DoubledLinkedListDeserializationError";
     }
 }
