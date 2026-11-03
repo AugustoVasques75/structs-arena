@@ -11,6 +11,9 @@
 		},
 		{
 			"path": "./packages/doubled-linked-list"
+		},
+		{
+			"path": "./packages/hashed-doubled-linked-list"
 		}
 	],
 	"settings": {}
