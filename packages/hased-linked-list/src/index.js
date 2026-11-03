@@ -189,6 +189,40 @@ export class HashedLinkedList {
     }
 
     /**
+     * Insere um novo nó imediatamente após o nó atualmente selecionado
+     * pelo cursor ativo.
+     *
+     * A operação insere um valor somente quando a lista estiver vazia. 
+     * Caso contrário, não realiza nenhuma alteração e retorna `undefined`.
+     *
+     * Quando o cursor estiver posicionado, aloca um novo nó e o insere
+     * entre o nó atual e seu sucessor, atualizando as conexões em `idxNext`.
+     * Se o nó atual for a cauda (`tail`), o novo nó passa a ser a nova cauda.
+     *
+     * Não altera a posição do cursor ativo nem dos demais cursores.
+     *
+     * @param {*} value Valor a ser inserido após o nó selecionado.
+     * @returns {*} O mesmo valor fornecido em `value`, ou `undefined` se
+     * a inserção não puder ser realizada.
+     */
+    insertNext(value) {
+        if (this.#cursor === UNKNOWN) {
+            return this.#head === UNKNOWN ? this.insertTail(value): undefined;
+        }
+        const idx = this.#allocateNode(value);
+        const next = this.dataBus.get(this.idxNext, this.#cursor);
+
+        this.dataBus.set(this.idxNext, idx, next);
+        this.dataBus.set(this.idxNext, this.#cursor, idx);
+
+        if (this.#tail === this.#cursor) {
+            this.#tail = idx;
+        }
+
+        return value;
+    }
+
+    /**
      * Insere um valor no final da lista encadeada (cauda).
      *
      * Aloca um novo nó contendo `value`. Se a lista estiver vazia (`head === UNKNOWN`),
@@ -200,7 +234,7 @@ export class HashedLinkedList {
      * @param {*} value Valor a ser inserido.
      * @returns {*} O mesmo valor fornecido no parâmetro `value`.
      */
-    insert(value) {
+    insertTail(value) {
         const idx = this.#allocateNode(value);
         if (this.#head === UNKNOWN) {
             this.#head = this.#tail = idx;
@@ -222,9 +256,9 @@ export class HashedLinkedList {
      * @param {*} value Valor a ser inserido no início.
      * @returns {*} O mesmo valor fornecido no parâmetro `value`.
      */
-    insertFirst(value) {
+    insertHead(value) {
         if (this.#head === UNKNOWN) {
-            return this.insert(value);
+            return this.insertTail(value);
         }
         const idx = this.#allocateNode(value);
         this.dataBus.set(this.idxNext, idx, this.#head);
@@ -259,7 +293,7 @@ export class HashedLinkedList {
      *
      * @returns {*} Valor do nó removido, ou `undefined` se nenhuma remoção pôde ser realizada.
      */
-    delete() {
+    deleteNext() {
         if (this.#cursor === UNKNOWN || this.#cursor === this.#tail) {
             return undefined;
         }
@@ -302,7 +336,7 @@ export class HashedLinkedList {
      *
      * @returns {*} Valor armazenado no nó removido, ou `undefined` se a lista estava vazia.
      */
-    deleteFirst() {
+    deleteHead() {
         if (this.#head === UNKNOWN) {
             return undefined;
         }

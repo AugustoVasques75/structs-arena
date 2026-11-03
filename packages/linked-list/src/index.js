@@ -51,8 +51,8 @@ export class LinkedList {
         if (arg1 === LinkedList.#token) {
             try {
                 const pack = decode(arg2);
-                if (pack.format !== "LinkedList") throw new TypeError(`Não é possivel ler a estrutura. Esperada LinkedList, rebecida v${pack.format??"null"}.`);
-                if (pack.version !== 1) throw new RangeError(`Versão de dump inválido. Esperada v1, rebecida v${pack.version??"null"}.`);
+                if (pack.format !== "LinkedList") throw new TypeError(`Não é possivel ler a estrutura. Esperada LinkedList, rebecida v${pack.format ?? "null"}.`);
+                if (pack.version !== 1) throw new RangeError(`Versão de dump inválido. Esperada v1, rebecida v${pack.version ?? "null"}.`);
 
                 this.#cyclic = pack.cyclic;
                 this.#head = pack.head;
@@ -74,13 +74,13 @@ export class LinkedList {
                 if (!cursors) this.idxBus.push(this.cursorStack, UNKNOWN);
                 return;
             } catch (e) {
-                throw new LinkedListDeserializationError("Não foi possivel desserializar o pacote de dados. Mais detalhes em cause...", {cause: e});
+                throw new LinkedListDeserializationError("Não foi possivel desserializar o pacote de dados. Mais detalhes em cause...", { cause: e });
             }
         } else {
             if (arg1 !== null && arg1 !== undefined && typeof arg1 !== "boolean") {
                 throw new TypeError("O argumento deve ser boolean, null ou undefined.");
             }
-            this.dataBus = arg5 ?? new Balloc(arg2 ??  128, arg3 ??  "32u", arg4 ??  64);
+            this.dataBus = arg5 ?? new Balloc(arg2 ?? 128, arg3 ?? "32u", arg4 ?? 64);
             this.idxBus = new Balloc(this.dataBus.size, "32u", this.dataBus.headerSize);
             this.#cyclic = arg1 ?? false;
             this.values = this.dataBus.alloc();
@@ -89,7 +89,7 @@ export class LinkedList {
             this.cursorStack = this.idxBus.alloc();
             this.cursorFreeStack = this.idxBus.alloc();
             this.idxBus.push(this.cursorStack, UNKNOWN);
-        } 
+        }
     }
 
     /**
@@ -157,6 +157,40 @@ export class LinkedList {
     }
 
     /**
+     * Insere um novo nó imediatamente após o nó atualmente selecionado
+     * pelo cursor ativo.
+     *
+     * A operação insere um valor somente quando a lista estiver vazia. 
+     * Caso contrário, não realiza nenhuma alteração e retorna `undefined`.
+     *
+     * Quando o cursor estiver posicionado, aloca um novo nó e o insere
+     * entre o nó atual e seu sucessor, atualizando as conexões em `idxNext`.
+     * Se o nó atual for a cauda (`tail`), o novo nó passa a ser a nova cauda.
+     *
+     * Não altera a posição do cursor ativo nem dos demais cursores.
+     *
+     * @param {*} value Valor a ser inserido após o nó selecionado.
+     * @returns {*} O mesmo valor fornecido em `value`, ou `undefined` se
+     * a inserção não puder ser realizada.
+     */
+    insertNext(value) {
+        if (this.#cursor === UNKNOWN) {
+            return this.#head === UNKNOWN ? this.insertTail(value): undefined;
+        }
+        const idx = this.#allocateNode(value);
+        const next = this.idxBus.get(this.idxNext, this.#cursor);
+
+        this.idxBus.set(this.idxNext, idx, next);
+        this.idxBus.set(this.idxNext, this.#cursor, idx);
+
+        if (this.#tail === this.#cursor) {
+            this.#tail = idx;
+        }
+
+        return value;
+    }
+
+    /**
      * Adiciona um novo elemento ao final (cauda) da lista encadeada.
      *
      * Aloca um novo nó através de `#allocateNode(value)`. Caso a lista esteja vazia (`head === UNKNOWN`),
@@ -169,7 +203,7 @@ export class LinkedList {
      * @param {*} value O dado a ser armazenado no nó.
      * @returns {*} O mesmo valor fornecido no parâmetro `value`.
      */
-    insert(value) {
+    insertTail(value) {
         const idx = this.#allocateNode(value);
         if (this.#head === UNKNOWN) {
             this.#head = this.#tail = idx;
@@ -192,9 +226,9 @@ export class LinkedList {
      * @param {*} value O dado a ser inserido na primeira posição da lista.
      * @returns {*} O mesmo valor fornecido no parâmetro `value`.
      */
-    insertFirst(value) {
+    insertHead(value) {
         if (this.#head === UNKNOWN) {
-            return this.insert(value);
+            return this.insertTail(value);
         }
         const idx = this.#allocateNode(value);
         this.idxBus.set(this.idxNext, idx, this.#head);
@@ -212,9 +246,9 @@ export class LinkedList {
      * @returns {boolean} Retorna `true` se o valor foi atualizado com sucesso, ou `false` se o cursor não estiver selecionando um nó válido (`UNKNOWN`).
      */
     set(value) {
-         if (this.#cursor === UNKNOWN) return false;
-         
-         this.dataBus.set(this.values, this.#cursor, value);
+        if (this.#cursor === UNKNOWN) return false;
+
+        this.dataBus.set(this.values, this.#cursor, value);
 
         return true;
     }
@@ -233,7 +267,7 @@ export class LinkedList {
      *
      * @returns {*} O valor contido no nó removido, ou `undefined` caso o cursor esteja desposicionado (`UNKNOWN`) ou posicionado na cauda da lista.
      */
-    delete() {
+    deleteNext() {
         if (this.#cursor === UNKNOWN || this.#cursor === this.#tail) {
             return undefined;
         }
@@ -280,7 +314,7 @@ export class LinkedList {
      *
      * @returns {*} O valor que estava armazenado no primeiro nó, ou `undefined` caso a lista esteja vazia.
      */
-    deleteFirst() {
+    deleteHead() {
         if (this.#head === UNKNOWN) {
             return undefined;
         }
@@ -679,13 +713,13 @@ export class LinkedListFactory {
  * @extends Error
  */
 export class LinkedListDeserializationError extends Error {
-  /**
-   * Inicializa uma nova instância de erro para falhas ocorridas durante a desserialização de listas encadeadas.
-   *
-   * @param {string} message Mensagem descritiva da falha de desserialização.
-   * @param {ErrorOptions} [options] Opções de erro adicionais, incluindo a causa (`cause`) original do erro.
-   */
-  constructor(message, options) {
-    super(message, options);
-  }
+    /**
+     * Inicializa uma nova instância de erro para falhas ocorridas durante a desserialização de listas encadeadas.
+     *
+     * @param {string} message Mensagem descritiva da falha de desserialização.
+     * @param {ErrorOptions} [options] Opções de erro adicionais, incluindo a causa (`cause`) original do erro.
+     */
+    constructor(message, options) {
+        super(message, options);
+    }
 }
