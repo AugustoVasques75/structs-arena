@@ -935,7 +935,9 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
         mutate(pack);
         return encode(pack);
       };
+
+ 
     });
   });
-
+  
 });
