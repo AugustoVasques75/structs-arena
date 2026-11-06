@@ -9,7 +9,7 @@ function runBenchmark() {
     // Teste de inserção (insert)
     let start = performance.now();
     for (let i = 0; i < iterations; i++) {
-        list.insert(i);
+        list.insertTail(i);
     }
     let duration = performance.now() - start;
     let opsPerSec = (iterations / (duration / 1000));
@@ -33,7 +33,7 @@ function runBenchmark() {
     // Teste de remoção (deleteFirst)
     start = performance.now();
     for (let i = 0; i < iterations; i++) {
-        list.deleteFirst();
+        list.deleteHead();
     }
     duration = performance.now() - start;
     opsPerSec = (iterations / (duration / 1000));

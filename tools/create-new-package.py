@@ -31,7 +31,7 @@ def create_vscode(vscode_dir):
   "configurations": [
     {{
       "type": "node",
-      "name": "vscode-jest-tests.v2.linked-list",
+      "name": "vscode-jest-tests.v2.{package_name}",
       "request": "launch",
       "runtimeExecutable": "node",
       "runtimeArgs": ["--experimental-vm-modules"],

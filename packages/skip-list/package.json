@@ -12,6 +12,7 @@
          "test:debug": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js"
     },
     "dependencies": {
-        "balloc": "^1.0.1"
+        "balloc": "^1.0.1",
+        "@structs-arena/hashed-doubled-linked-list": "1.0.0"
     }
 }

@@ -929,15 +929,6 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       });
     });
 
-    describe("5. Desserialização estrutural adversarial", () => {
-      const corruptedPayload = (list, mutate) => {
-        const pack = decode(list.dump({ cursors: true }));
-        mutate(pack);
-        return encode(pack);
-      };
-
- 
-    });
   });
   
 });
