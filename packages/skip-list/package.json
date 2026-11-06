@@ -13,6 +13,6 @@
     },
     "dependencies": {
         "balloc": "^1.0.1",
-        "@structs-arena/hashed-doubled-linked-list": "1.0.0"
+        "@structs-arena/doubled-linked-list": "1.0.0"
     }
 }

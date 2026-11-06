@@ -1,5 +1,5 @@
 {
-    "name": "@structs-arena/double-linked-list",
+    "name": "@structs-arena/doubled-linked-list",
     "version": "1.0.0",
     "type": "module",
     "main": "./src/index.js",

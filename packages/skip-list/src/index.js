@@ -1,5 +1,5 @@
 import Balloc from "balloc";
-import {} from ""
+import {DoubledLinkedList} from "@structs-arena/doubled-linked-list"
 import { decode, encode } from "cbor-x";
 
 const UNKNOWN = 0xFFFFFFFF >>> 0;
@@ -9,6 +9,7 @@ const DISABLED = 0xFFFFFFFE >>> 0;
 export class SkipList {
 
     constructor() {
+       this.root = new DoubledLinkedList();
 
     }
 }

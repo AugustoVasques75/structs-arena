@@ -6,15 +6,10 @@
   ],
   "type": "module",
   "scripts": {
-    "test": "vitest run",
+    "test": "vitest run --reporter=tree",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-
-
-    "perf": "node run-perf.js",
-    "new::package": "python create-new-package.py",
-    "test:old": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
-    "test:cjs": "jest test/test.cjs"
+    "perf": "node run-perf.js"
   },
   "overrides": {
     "esbuild": "^0.28.1",
