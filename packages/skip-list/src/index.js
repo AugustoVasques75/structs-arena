@@ -1,55 +1,72 @@
 import Balloc from "balloc";
-import {DoubledLinkedList} from "@structs-arena/doubled-linked-list";
-import {HashedDoubledLinkedList} from "@structs-arena/hashed-doubled-linked-list";
+import { DoubledLinkedList } from "@structs-arena/doubled-linked-list";
+import { HashedDoubledLinkedList } from "@structs-arena/hashed-doubled-linked-list";
 import { decode, encode } from "cbor-x";
 
 const UNKNOWN = 0xFFFFFFFF >>> 0;
 const DISABLED = 0xFFFFFFFE >>> 0;
 
+const KEYS = 0X00000000 >>> 0;
+const VALUES = 0X00000001 >>> 0;
 
 export class SkipList {
 
-    #cursor = 0;
+    #probality = 0;
+    #count = 0;
+    #height = 0;
+    #head = UNKNOWN;
 
-    constructor() {
-        this.dataBus = new Balloc(16,"32u");
-        this.values = this.dataBus.alloc();
-        this.head = this.dataBus.alloc();
-        this.dataBus.push(this.head, UNKNOWN);             //Reservado para ponteiros de keys no head deve ser UNKNOWN.
-        this.dataBus.push(this.head, UNKNOWN);             //Reservado para ponteiros de values no head deve ser UNKNOWN.
+    get #normalizedHeight() {
+        return this.#height - 2;
+    }
+
+    get #maxHeight() {
+        return Math.ceil(Math.log(this.#count) / Math.log(1/this.#probality));
+    }
+
+    #getKey(node) {
+        return node === UNKNOWN ? undefined : this.dataBus.get(node, 0);
+    }
+
+
+    constructor(probality = 0.2) {
+        this.#probality = probality;
+        this.dataBus = new Balloc(16, "32u");
+        this.#head = this.dataBus.alloc();
+        this.dataBus.push(this.#head, UNKNOWN);             //índice 0 Reservado para keys no head deve ser UNKNOWN.
+        this.dataBus.push(this.#head, UNKNOWN);             //índice 1 Reservado para values no head deve ser UNKNOWN.
+        this.dataBus.push(this.#head, UNKNOWN);             //índices maiores ou iguais a 2 são ponteiros para skip lanes.
+        this.#height = 1;
     }
 
     insert(key, value) {
-        let height = this.dataBus.occupied - 1;
-        const lanes = this.dataBus.alloc(this.dataBus.occupied - 2);
-        let current = this.head;
-        while (height > 2) {
-            const next = this.dataBus.get(curret, height);
-            const val = this.dataBus.get(next, 0);
-            if (value < val) {
-                this.dataBus.nudge(lanes, next);
-                current = next;
-                height--;
-                continue;
-            } else break;            
+        let current = this.#head;
+        const update = this.dataBus.alloc(this.#height + VALUES);
+        let next;
+        let k;
+        for(let height = this.#height + VALUES; height > VALUES ; height--) {
+            next = this.dataBus.get(current, height);
+            while((k = this.#getKey(next)) !== undefined) {
+                if (k === key) {
+                    this.dataBus.set(next, VALUES, value);
+                    this.dataBus.free(update);
+                    return;
+                } else if (k < key) {
+                    next = this.dataBus.get(next, height);
+                    current = next;
+                    continue;                    
+                }
+                this.dataBus.nudge(update, current);
+                break;
+            }
         }
-        this.dataBus.free(lanes);
+
+
+        this.dataBus.free(update);
     }
 
     delete() {
 
-    }
-
-    createCursor() {
-
-    }
-
-    deleteCursor() {
-        
-    }
-
-    setCursor() {
-        
     }
 
 
