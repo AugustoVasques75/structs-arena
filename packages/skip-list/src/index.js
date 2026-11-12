@@ -1,8 +1,8 @@
 import Balloc from "balloc";
 import { decode, encode } from "cbor-x";
 
-const UNKNOWN = 0xFFFFFFFF >>> 0;
-const DISABLED = 0xFFFFFFFE >>> 0;
+const UNKNOWN = 0xFFFFFFFF >> 0;
+const DISABLED = 0xFFFFFFFE >> 0;
 
 const KEYS = 0X00000000 >>> 0;
 const VALUES = 0X00000001 >>> 0;
@@ -37,7 +37,7 @@ export class SkipList {
         let level = 0;
 
         for (let i = 0; i < words; i++) {
-            level += Xorshift32.next() / this.#odds;
+            level += Math.clz32(Xorshift32.next() / this.#odds);
         }
 
         level = Math.floor(level);
@@ -64,14 +64,57 @@ export class SkipList {
         this.#invProbLn = Math.log(1 / this.#probality)
 
         this.dataBus = new Balloc(16, "32u");
-        this.#head = this.dataBus.alloc();
-        this.dataBus.push(this.#head, UNKNOWN);             //índice 0 Reservado para keys no head deve ser UNKNOWN.
-        this.dataBus.push(this.#head, UNKNOWN);             //índice 1 Reservado para values no head deve ser UNKNOWN.
-        this.dataBus.push(this.#head, UNKNOWN);             //índices maiores ou iguais a 2 são ponteiros para skip lanes.
-        this.#height = 1;
+        this.keys = this.dataBus.alloc();
+        this.values = this.dataBus.alloc();
+        this.recycle= this.dataBus.alloc();
+
+        this.levels = [{
+            next: this.dataBus.alloc(),
+            bottom: this.dataBus.alloc(),
+            idx: this.dataBus.alloc(),
+            recycle: this.dataBus.alloc()
+        }];
+        //índice 0 de cada nível é o HEAD.
+        this.dataBus.push(this.levels[0].next, UNKNOWN);         //a lane é inicializado apontando para UNKNOWN.
+        this.dataBus.push(this.levels[0].bottom, UNKNOWN);       //no nível 0 o HEAD não aponta para lane inferior. 
+        this.dataBus.push(this.levels[0].idx, UNKNOWN);          //HEAD não possui valor ou chave associada.
     }
 
     insert(key, value) {
+        const update = this.dataBus.alloc(this.levels.length);
+
+        main: for (let height = this.levels.length - 1; height >= 0 ; height--) {
+            let current = 0 >>> 0;
+            while (true) {
+                let next = this.dataBus.get(this.levels[height].next, current);
+                if (next === UNKNOWN) {
+                    this.dataBus.nudge(update, current);
+                    break;
+                } 
+                let idx = this.dataBus.get(this.levels[height].idx, next);
+                let k = this.dataBus.get(this.keys, idx);
+                if (k === key) {
+                    this.dataBus.set(this.values, idx, value);
+                    break main;
+                } else if (k < key) {
+                    current = next;
+                    continue;
+                }
+                this.dataBus.nudge(update, current);
+                break;
+            }
+        }
+
+
+
+
+
+        
+        this.dataBus.free(update);
+
+/*
+        key = typeof key === "number" ? BigInt(key) : key;
+        value = typeof value === "number" ? BigInt(value) : value;
         let current = this.#head;
         const update = this.dataBus.alloc(this.#height + VALUES);
         let next;
@@ -99,7 +142,7 @@ export class SkipList {
 
 
 
-        const nodeLevel = this.dataBus.occupied(n) - 2; 
+        const nodeLevel = this.dataBus.occupied(n); 
 
         // Se o novo nó excede a altura atual, o head absorve os níveis novos
         if (nodeLevel > this.#height) {
@@ -125,7 +168,15 @@ export class SkipList {
 
         this.dataBus.free(update);
         return n;
+        */
     }
+/*
+get(key){}
+has(key){}
+get size(){}
+keys(){}
+entries(){}
+*/
 
     delete() {
 
