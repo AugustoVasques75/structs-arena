@@ -43,7 +43,12 @@ describe("SkipList — inserção", () => {
             list.insert(key, key * 10);
         }
 
-        expect([...list.keys()]).toEqual([
+        let l = [];
+        for (const key of list.keys()) {
+            l.push(key);
+        }
+
+        expect(l).toEqual([
             10, 20, 30, 40, 50, 60, 70, 80
         ]);
     });

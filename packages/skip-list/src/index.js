@@ -1,218 +1,317 @@
 import Balloc from "balloc";
-import { decode, encode } from "cbor-x";
 
-const UNKNOWN = 0xFFFFFFFF >> 0;
-const DISABLED = 0xFFFFFFFE >> 0;
-
-const KEYS = 0X00000000 >>> 0;
-const VALUES = 0X00000001 >>> 0;
-
-
+const UNKNOWN = 0xFFFFFFFF >>> 0;
 
 export class SkipList {
-
-    static #lnTable = {};
-    #odds;
-    #probality = 0;
-    #invProbLn = 1;
+    #probality;
     #count = 0;
-    #height = 0;
-    #head = UNKNOWN;
+    #maxHeight = 1;
 
-    get #normalizedHeight() {
-        return this.#height - 2;
+    #dataBus;
+    #keys;
+    #values;
+    #recycle;
+    #levels;
+
+
+    #updateMaxHeight() {
+        this.#maxHeight = Math.max(1, Math.ceil(Math.log(Math.max(1, this.#count)) / Math.log(1 / this.#probality)));
     }
 
-    get #maxHeight() {
-        if (this.#count <= 1) return 1;
-        return Math.ceil(SkipList.fastLn(this.#count) / this.#invProbLn);
-    }
+    #createNode(key, value, updates) {
+        let level = 1;
+        while (Xorshift32.next() / 0x100000000 < this.#probality) level++;
+        level = Math.min(level, this.#maxHeight);
 
-    #getKey(node) {
-        return node === UNKNOWN ? undefined : this.dataBus.get(node, 0);
-    }
+        let idx;
 
-    #createNode(key, value) {
-        const words = Math.ceil(this.#odds / 2);
-        let level = 0;
+        if (this.#dataBus.occupied(this.#recycle) > 0) {
+            idx = this.#dataBus.pop(this.#recycle);
+        } else {
+            idx = this.#dataBus.occupied(this.#values);
 
-        for (let i = 0; i < words; i++) {
-            level += Math.clz32(Xorshift32.next() / this.#odds);
+            if (idx >= this.#dataBus.length(this.#values)) {
+                this.#dataBus.realloc(this.#values);
+                this.#dataBus.realloc(this.#keys);
+            }
+
+            this.#dataBus.push(this.#values, UNKNOWN);
+            this.#dataBus.push(this.#keys, UNKNOWN);
         }
 
-        level = Math.floor(level);
+        this.#dataBus.set(this.#keys, idx, key);
+        this.#dataBus.set(this.#values, idx, value);
 
-        const newNode = this.dataBus.alloc(level);
-        this.dataBus.push(newNode, key);                    //índice 0 Reservado para keys no head deve ser UNKNOWN.
-        this.dataBus.push(newNode, value);                  //índice 1 Reservado para values no head deve ser UNKNOWN.
+        while (level > this.#levels.length) {
+            const lane = {
+                next: this.#dataBus.alloc(),
+                bottom: this.#dataBus.alloc(),
+                idx: this.#dataBus.alloc(),
+                recycle: this.#dataBus.alloc()
+            };
+
+            this.#levels.push(lane);
+
+            this.#dataBus.push(lane.next, UNKNOWN);
+            this.#dataBus.push(lane.bottom, 0);
+            this.#dataBus.push(lane.idx, UNKNOWN);
+
+            if (this.#dataBus.occupied(updates) >= this.#dataBus.length(updates)) {
+                this.#dataBus.realloc(updates);
+            }
+
+            this.#dataBus.push(updates, 0);
+        }
+
+        let bottom = idx;
+
         for (let i = 0; i < level; i++) {
-            this.dataBus.push(newNode, UNKNOWN);            //índices maiores ou iguais a 2 são ponteiros para skip lanes.            
-        }
-        return newNode;
-    }
+            const lane = this.#levels[i];
+            const update = this.#dataBus.get(updates, i);
+            const successor = this.#dataBus.get(lane.next, update);
+            let newNode;
 
-    static {
-        for (let i = 0; i <= 32; i++) {
-            let val = Math.pow(2, i);
-            this.#lnTable[val] = Math.log(val);
+            if (this.#dataBus.occupied(lane.recycle) > 0) {
+                newNode = this.#dataBus.pop(lane.recycle);
+                this.#dataBus.set(lane.next, newNode, successor);
+                this.#dataBus.set(lane.next, update, newNode);
+                this.#dataBus.set(lane.bottom, newNode, bottom);
+                this.#dataBus.set(lane.idx, newNode, idx);
+            } else {
+                newNode = this.#dataBus.occupied(lane.next);
+
+                if (newNode >= this.#dataBus.length(lane.next)) {
+                    this.#dataBus.realloc(lane.next);
+                    this.#dataBus.realloc(lane.bottom);
+                    this.#dataBus.realloc(lane.idx);
+                }
+
+                this.#dataBus.push(lane.next, successor);
+                this.#dataBus.push(lane.bottom, bottom);
+                this.#dataBus.push(lane.idx, idx);
+                this.#dataBus.set(lane.next, update, newNode);
+            }
+
+            bottom = newNode;
         }
     }
 
     constructor(probality = 0.5) {
+        if (!(probality > 0 && probality < 1)) {
+            throw new RangeError("probality must be between 0 and 1");
+        }
+
         this.#probality = probality;
-        this.#odds = Math.ceil(1 / this.#probality);
-        this.#invProbLn = Math.log(1 / this.#probality)
+        this.#dataBus = new Balloc(16, "32u");
 
-        this.dataBus = new Balloc(16, "32u");
-        this.keys = this.dataBus.alloc();
-        this.values = this.dataBus.alloc();
-        this.recycle= this.dataBus.alloc();
+        this.#keys = this.#dataBus.alloc();
+        this.#values = this.#dataBus.alloc();
+        this.#recycle = this.#dataBus.alloc();
 
-        this.levels = [{
-            next: this.dataBus.alloc(),
-            bottom: this.dataBus.alloc(),
-            idx: this.dataBus.alloc(),
-            recycle: this.dataBus.alloc()
+        this.#levels = [{
+            next: this.#dataBus.alloc(),
+            bottom: this.#dataBus.alloc(),
+            idx: this.#dataBus.alloc(),
+            recycle: this.#dataBus.alloc()
         }];
-        //índice 0 de cada nível é o HEAD.
-        this.dataBus.push(this.levels[0].next, UNKNOWN);         //a lane é inicializado apontando para UNKNOWN.
-        this.dataBus.push(this.levels[0].bottom, UNKNOWN);       //no nível 0 o HEAD não aponta para lane inferior. 
-        this.dataBus.push(this.levels[0].idx, UNKNOWN);          //HEAD não possui valor ou chave associada.
+
+        this.#dataBus.push(this.#levels[0].next, UNKNOWN);
+        this.#dataBus.push(this.#levels[0].bottom, UNKNOWN);
+        this.#dataBus.push(this.#levels[0].idx, UNKNOWN);
     }
 
     insert(key, value) {
-        const update = this.dataBus.alloc(this.levels.length);
+        const updates = this.#dataBus.alloc(Math.max(this.#levels.length, 2));
 
-        main: for (let height = this.levels.length - 1; height >= 0 ; height--) {
-            let current = 0 >>> 0;
+        for (let i = 0; i < this.#levels.length; i++) {
+            this.#dataBus.push(updates, 0);
+        }
+
+        let current = 0;
+
+        for (let height = this.#levels.length - 1; height >= 0; height--) {
             while (true) {
-                let next = this.dataBus.get(this.levels[height].next, current);
-                if (next === UNKNOWN) {
-                    this.dataBus.nudge(update, current);
-                    break;
-                } 
-                let idx = this.dataBus.get(this.levels[height].idx, next);
-                let k = this.dataBus.get(this.keys, idx);
+                const next = this.#dataBus.get(this.#levels[height].next, current);
+                if (next === UNKNOWN) break;
+
+                const idx = this.#dataBus.get(this.#levels[height].idx, next);
+                const k = this.#dataBus.get(this.#keys, idx);
+
                 if (k === key) {
-                    this.dataBus.set(this.values, idx, value);
-                    break main;
-                } else if (k < key) {
-                    current = next;
-                    continue;
-                }
-                this.dataBus.nudge(update, current);
-                break;
-            }
-        }
-
-
-
-
-
-        
-        this.dataBus.free(update);
-
-/*
-        key = typeof key === "number" ? BigInt(key) : key;
-        value = typeof value === "number" ? BigInt(value) : value;
-        let current = this.#head;
-        const update = this.dataBus.alloc(this.#height + VALUES);
-        let next;
-        let k;
-        for (let height = this.#height + VALUES; height > VALUES; height--) {
-            next = this.dataBus.get(current, height);
-            while ((k = this.#getKey(next)) !== undefined) {
-                if (k === key) {
-                    this.dataBus.set(next, VALUES, value);
-                    this.dataBus.free(update);
+                    this.#dataBus.set(this.#values, idx, value);
+                    this.#dataBus.free(updates);
                     return;
-                } else if (k < key) {
-                    next = this.dataBus.get(next, height);
+                }
+
+                if (k >= key) break;
+                current = next;
+            }
+
+            this.#dataBus.set(updates, height, current);
+
+            if (height > 0) {
+                current = this.#dataBus.get(this.#levels[height].bottom, current);
+            }
+        }
+
+        this.#count++;
+        this.#updateMaxHeight();
+
+        this.#createNode(key, value, updates);
+        this.#dataBus.free(updates);
+    }
+
+    get(key) {
+        let current = 0;
+
+        for (let height = this.#levels.length - 1; height >= 0; height--) {
+            while (true) {
+                const next = this.#dataBus.get(this.#levels[height].next, current);
+                if (next === UNKNOWN) break;
+
+                const idx = this.#dataBus.get(this.#levels[height].idx, next);
+                const k = this.#dataBus.get(this.#keys, idx);
+
+                if (k === key) return this.#dataBus.get(this.#values, idx);
+                if (k > key) break;
+
+                current = next;
+            }
+
+            if (height > 0) {
+                current = this.#dataBus.get(this.#levels[height].bottom, current);
+            }
+        }
+    }
+
+    delete(key) {
+        const updates = this.#dataBus.alloc(Math.max(this.#levels.length, 2));
+
+        for (let i = 0; i < this.#levels.length; i++) {
+            this.#dataBus.push(updates, 0);
+        }
+
+        let current = 0;
+        let target = UNKNOWN;
+
+        for (let height = this.#levels.length - 1; height >= 0; height--) {
+            while (true) {
+                const next = this.#dataBus.get(this.#levels[height].next, current);
+                if (next === UNKNOWN) break;
+
+                const idx = this.#dataBus.get(this.#levels[height].idx, next);
+                const k = this.#dataBus.get(this.#keys, idx);
+
+                if (k === key) {
+                    target = idx;
+                    break;
+                }
+
+                if (k > key) break;
+                current = next;
+            }
+
+            this.#dataBus.set(updates, height, current);
+
+            if (height > 0) {
+                current = this.#dataBus.get(this.#levels[height].bottom, current);
+            }
+        }
+
+        if (target === UNKNOWN) {
+            this.#dataBus.free(updates);
+            return false;
+        }
+
+        for (let height = 0; height < this.#levels.length; height++) {
+            const lane = this.#levels[height];
+            const predecessor = this.#dataBus.get(updates, height);
+            const next = this.#dataBus.get(lane.next, predecessor);
+
+            if (next === UNKNOWN || this.#dataBus.get(lane.idx, next) !== target) break;
+
+            const successor = this.#dataBus.get(lane.next, next);
+            this.#dataBus.set(lane.next, predecessor, successor);
+
+            this.#dataBus.push(lane.recycle, next);
+        }
+
+        this.#dataBus.push(this.#recycle, target);
+        this.#dataBus.set(this.#keys, target, UNKNOWN);
+        this.#dataBus.set(this.#values, target, UNKNOWN);
+
+        this.#count--;
+
+        this.#dataBus.free(updates);
+        return true;
+    }
+
+    has(key) {
+        for (let height = this.#levels.length - 1; height >= 0; height--) {
+            let current = 0;
+
+            while (true) {
+                const next = this.#dataBus.get(this.#levels[height].next, current);
+                if (next === UNKNOWN) break;
+
+                const idx = this.#dataBus.get(this.#levels[height].idx, next);
+                const k = this.#dataBus.get(this.#keys, idx);
+
+                if (k === key) return true;
+                if (k < key) {
                     current = next;
                     continue;
                 }
-                this.dataBus.nudge(update, current);
                 break;
             }
         }
 
-        const n = this.#createNode(key, value);
+        return false;
+    }
 
+    *keys() {
+        let current = this.#dataBus.get(this.#levels[0].next, 0);
 
-
-
-
-        const nodeLevel = this.dataBus.occupied(n); 
-
-        // Se o novo nó excede a altura atual, o head absorve os níveis novos
-        if (nodeLevel > this.#height) {
-            for (let h = this.#height; h < nodeLevel; h++) {
-                // Os novos níveis do head passam a apontar para o novo nó
-                this.dataBus.set(this.#head, h + VALUES, n);
-            }
-            this.#height = nodeLevel;
+        while (current !== UNKNOWN) {
+            const idx = this.#dataBus.get(this.#levels[0].idx, current);
+            yield this.#dataBus.get(this.#keys, idx);
+            current = this.#dataBus.get(this.#levels[0].next, current);
         }
+    }
 
-        // Insere o novo nó em cada nível onde ele está presente
-        for (let h = 0; h < nodeLevel; h++) {
-            // Pega o antecessor guardado no update para este nível
-            const pred = this.dataBus.get(update, h + VALUES);
+    *values() {
+        let current = this.#dataBus.get(this.#levels[0].next, 0);
 
-            // O sucessor atual do antecessor passa a ser o sucessor do novo nó
-            const succ = this.dataBus.get(pred, h + VALUES);
-            this.dataBus.set(n, h + VALUES, succ);
-
-            // O antecessor passa a apontar para o novo nó
-            this.dataBus.set(pred, h + VALUES, n);
+        while (current !== UNKNOWN) {
+            const idx = this.#dataBus.get(this.#levels[0].idx, current);
+            yield this.#dataBus.get(this.#values, idx);
+            current = this.#dataBus.get(this.#levels[0].next, current);
         }
-
-        this.dataBus.free(update);
-        return n;
-        */
-    }
-/*
-get(key){}
-has(key){}
-get size(){}
-keys(){}
-entries(){}
-*/
-
-    delete() {
-
     }
 
-    static fastLn(n) {
-        if (n <= 1) return 0;
-        if (n >= 4294967296) return this.#lnTable[4294967296];
+    *entries() {
+        let current = this.#dataBus.get(this.#levels[0].next, 0);
 
-        let k = 31 - Math.clz32(n);
-        let lowerX = 1 << k;
-        let upperX = 1 << (k + 1);
-
-        let l1 = this.#lnTable[lowerX];
-        let l2 = this.#lnTable[upperX];
-
-        return l1 + (n - lowerX) * (l2 - l1) / (upperX - lowerX);
+        while (current !== UNKNOWN) {
+            const idx = this.#dataBus.get(this.#levels[0].idx, current);
+            yield [
+                this.#dataBus.get(this.#keys, idx),
+                this.#dataBus.get(this.#values, idx)
+            ];
+            current = this.#dataBus.get(this.#levels[0].next, current);
+        }
     }
 
+    [Symbol.iterator]() {
+        return this.entries();
+    }
 
+    get size() {
+        return this.#count;
+    }
 }
 
-
 export class SkipListDeserializationError extends Error {
-    /**
-     * Inicializa o erro de desserialização e preserva a causa original, quando fornecida.
-     *
-     * O construtor delega a mensagem e as opções ao construtor de `Error` e define
-     * explicitamente `name` como `SkipListDeserializationError`.
-     * Isso permite identificar a categoria específica da falha sem descartar o erro
-     * subjacente armazenado em `cause`.
-     *
-     * @param {string} message Mensagem que descreve a falha de desserialização.
-     * @param {ErrorOptions} [options] Opções padrão de `Error`, incluindo a propriedade
-     * `cause` para preservar o erro original.
-     */
     constructor(message, options) {
         super(message, options);
         this.name = "SkipListDeserializationError";
@@ -223,19 +322,15 @@ class Xorshift32 {
     static state;
 
     static {
-        const seed = Date.now();
-        this.state = (seed === 0 ? 1 : seed) >>> 0;
+        this.state = (Date.now() >>> 0) || 1;
     }
 
     static next() {
         let x = this.state;
         x ^= x << 13;
-        x ^= x >> 17;
+        x ^= x >>> 17;
         x ^= x << 5;
-        this.state = x >>> 1;
+        this.state = x >>> 0;
         return this.state;
     }
-
 }
-
-
