@@ -12,14 +12,14 @@ const IS_HEAD = 0xFFFFFFFE >>> 0;
  *  | KEY | NEXT | BOTTOM | LEVEL |
  *   ‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾
  */
-const KEY    = 0 >>> 0;
-const NEXT   = 1 >>> 0;
+const KEY = 0 >>> 0;
+const NEXT = 1 >>> 0;
 const BOTTOM = 2 >>> 0;
-const LEVEL  = 3 >>> 0;
+const LEVEL = 3 >>> 0;
 
 const STRIDE = 4;    //Tamanho de cada nó.
 
-const HEAD   = 0;    //O primeiro bloco(0) sempre será o HEAD do nível mais elevado.
+const HEAD = 0;    //O primeiro bloco(0) sempre será o HEAD do nível mais elevado.
 
 class Xorshift32 {
     #state;
@@ -40,6 +40,7 @@ class Xorshift32 {
 export class SkipList {
     #memory;
     #arena;
+    #recycle;
     #values;
 
     #random;
@@ -52,9 +53,9 @@ export class SkipList {
     #size = 0;
 
 
- 
 
-    constructor( probability = 0.25, seed = 0x9E3779B9, size = 1024) {
+
+    constructor(probability = 0.25, seed = 0x9E3779B9, size = 1024) {
 
         this.#size = size;
         this.#memory = new Balloc(size, "32u");
@@ -66,7 +67,9 @@ export class SkipList {
         this.#memory.fillAll(this.#arena, 0);
         this.#freeSlots = Math.trunc(size / STRIDE);
 
-        this.#memory.withView(this.#arena, view =>{
+        this.#recycle = this.#memory.alloc();
+
+        this.#memory.withView(this.#arena, view => {
             view.set([
                 IS_HEAD,            //KEY
                 UNKNOWN,            //NEXT
@@ -109,6 +112,46 @@ export class SkipList {
 
     }
 
+    delete(key) {
+        if (!Number.isInteger(key) || key < 0 || key >= IS_HEAD) {
+            throw new RangeError("Invalid key");
+        }
+
+        this.#memory.withView(this.#arena, view => {
+            let cursor = HEAD;
+            let k = UNKNOWN;
+            let next = UNKNOWN;
+            let bottom = UNKNOWN;
+            let offset = UNKNOWN;             //Offset do último nó na arena.
+            while (true) {
+                k = view[cursor + KEY];
+                next = view[cursor + NEXT];
+                bottom = view[cursor + BOTTOM];
+                offset = STRIDE * (this.#count - 1);
+
+                if (offset === HEAD) break;
+                if (cursor === UNKNOWN) break;
+                if (next === UNKNOWN || view[next + KEY] > key) {
+                    cursor = bottom;
+                    continue;
+                }
+                if (view[next + KEY] === key) {
+                    view[cursor + NEXT] = view[next + NEXT];
+                    if (offset === cursor) {
+                        this.#count--;
+                    } else {
+                        this.#memory.push(cursor);
+                    }
+                    cursor = bottom;
+                    continue;
+                }
+                cursor = next;
+            }
+
+        });
+        delete this.#values[key];
+    }
+
     get(key) {
         if (!Number.isInteger(key) || key < 0 || key >= IS_HEAD) {
             throw new RangeError("Invalid key");
@@ -119,7 +162,7 @@ export class SkipList {
             let k = UNKNOWN;
             let next = UNKNOWN;
             let bottom = UNKNOWN;
-            while(true) {
+            while (true) {
                 k = view[cursor + KEY];
                 next = view[cursor + NEXT];
                 bottom = view[cursor + BOTTOM];
@@ -127,11 +170,11 @@ export class SkipList {
                 if (k === key) return this.#values[key];
                 if (cursor === UNKNOWN) return undefined;
 
-                if (k === IS_HEAD) {                    
+                if (k === IS_HEAD) {
                     cursor = next === UNKNOWN ? bottom : next;
                     continue;
                 }
-                if (next === UNKNOWN && view[next + KEY] > key) {
+                if (next === UNKNOWN || view[next + KEY] > key) {
                     cursor = bottom;
                     continue;
                 }
@@ -140,7 +183,7 @@ export class SkipList {
         });
     }
 
-    has(key)  {
+    has(key) {
         if (!Number.isInteger(key) || key < 0 || key >= IS_HEAD) {
             throw new RangeError("Invalid key");
         }
@@ -150,7 +193,7 @@ export class SkipList {
             let k = UNKNOWN;
             let next = UNKNOWN;
             let bottom = UNKNOWN;
-            while(true) {
+            while (true) {
                 k = view[cursor + KEY];
                 next = view[cursor + NEXT];
                 bottom = view[cursor + BOTTOM];
@@ -158,11 +201,11 @@ export class SkipList {
                 if (k === key) return true;
                 if (cursor === UNKNOWN) return false;
 
-                if (k === IS_HEAD) {                    
+                if (k === IS_HEAD) {
                     cursor = next === UNKNOWN ? bottom : next;
                     continue;
                 }
-                if (next === UNKNOWN  && view[next + KEY] > key) {
+                if (next === UNKNOWN || view[next + KEY] > key) {
                     cursor = bottom;
                     continue;
                 }
@@ -171,17 +214,16 @@ export class SkipList {
         });
     }
 
-    delete(key) {
-    }
-
-    clear() { 
+    clear() {
         this.#memory.free(this.#arena);
+        this.#memory.free(this.#recycle);
         this.#memory.gc();
         this.#arena = this.#memory.alloc(this.#size);
         this.#memory.fillAll(this.#arena, 0);
         this.#freeSlots = Math.trunc(this.#size / STRIDE);
+        this.#recycle = this.#memory.alloc();
 
-        this.#memory.withView(this.#arena, view =>{
+        this.#memory.withView(this.#arena, view => {
             view.set([
                 IS_HEAD,            //KEY
                 UNKNOWN,            //NEXT
@@ -203,7 +245,7 @@ export class SkipList {
             cursor = this.#memory.get(this.#arena, cursor + NEXT);
             if (cursor === UNKNOWN) break;
             k = this.#memory.get(this.#arena, cursor + KEY)
-             yield [k, this.#values[k]];
+            yield [k, this.#values[k]];
 
         }
     }
