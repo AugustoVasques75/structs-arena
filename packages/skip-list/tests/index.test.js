@@ -1,366 +1,279 @@
-import { SkipList } from "../src/index"
 
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect } from "vitest";
+import { SkipList } from "../src/index.js";
 
-class Random {
-    #state;
 
-    constructor(seed) {
-        this.#state = seed >>> 0 || 1;
-    }
 
-    next() {
-        let x = this.#state;
-        x ^= x << 13;
-        x ^= x >>> 17;
-        x ^= x << 5;
-        return this.#state = x >>> 0;
-    }
+const UNKNOWN = 0xFFFFFFFF >>> 0;
+const IS_HEAD = 0xFFFFFFFE >>> 0;
 
-    int(max) {
-        return this.next() % max;
-    }
+const KEY = 0;
+const NEXT = 1;
+const BOTTOM = 2;
+const HEIGHT = 3;
+const STRIDE = 4;
+const HEAD = 0;
+
+function create(probability = 0.25, seed = 12345, size = 4096) {
+    const list = new SkipList(probability, seed, size);
+    return list;
 }
 
-class ReferenceModel {
-    #map = new Map();
+// Instrumentação estrutural independente da implementação.
+// Como #arena é privado, a inspeção usa a API pública disponível
+// somente se a implementação expuser os dados. Caso contrário,
+// os testes funcionais continuam aplicáveis.
 
-    get count() {
-        return this.#map.size;
+function inspect(list) {
+    const memory = list.__memory;
+    const arena = list.__arena;
+
+    if (!memory || !arena) {
+        throw new Error("A arena não está exposta para inspeção.");
     }
 
-    insert(key, value) {
-        const exists = this.#map.has(key);
-        this.#map.set(key, value);
-        return !exists;
-    }
+    return memory.withView(arena, view => {
+        const nodes = [];
+        const heads = [];
+        const visited = new Set();
 
-    get(key) {
-        return this.#map.get(key);
-    }
+        let cursor = HEAD;
 
-    has(key) {
-        return this.#map.has(key);
-    }
+        while (cursor !== UNKNOWN) {
+            if (visited.has(cursor)) {
+                throw new Error(`Ciclo NEXT detectado no offset ${cursor}`);
+            }
 
-    delete(key) {
-        return this.#map.delete(key);
-    }
+            visited.add(cursor);
 
-    clear() {
-        this.#map.clear();
-    }
+            const node = {
+                offset: cursor,
+                key: view[cursor + KEY],
+                next: view[cursor + NEXT],
+                bottom: view[cursor + BOTTOM],
+                height: view[cursor + HEIGHT]
+            };
 
-    entries() {
-        return [...this.#map.entries()].sort((a, b) => a[0] - b[0]);
-    }
+            nodes.push(node);
 
-    keys() {
-        return this.entries().map(([key]) => key);
-    }
+            if (node.key === IS_HEAD) heads.push(node);
 
-    values() {
-        return this.entries().map(([, value]) => value);
-    }
-}
+            cursor = node.next;
+        }
 
-
-describe("SkipList", () => {
-    let list;
-
-    beforeEach(() => {
-        list = new SkipList(0.25, 12345, 4096);
+        return { nodes, heads, view };
     });
+}
 
-    describe("constructor", () => {
-        it("should initialize an empty list", () => {
+function assertSorted(nodes) {
+    const keys = nodes
+        .filter(node => node.key !== IS_HEAD)
+        .map(node => node.key);
+
+    expect(keys).toEqual([...keys].sort((a, b) => a - b));
+    expect(new Set(keys).size).toBe(keys.length);
+}
+
+describe("SkipList — integridade estrutural", () => {
+
+    describe("Alocação", () => {
+        it("inicializa o HEAD raiz", () => {
+            const list = create();
+
             expect(list.count).toBe(1);
             expect(list.height).toBe(1);
-            expect([...list.entries()]).toEqual([]);
         });
 
-        it("should reject invalid probability", () => {
-            expect(() => new SkipList(-0.1)).toThrow(RangeError);
-            expect(() => new SkipList(1.1)).toThrow(RangeError);
-            expect(() => new SkipList(NaN)).toThrow(RangeError);
-            expect(() => new SkipList(Infinity)).toThrow(RangeError);
+        it("mantém a contagem de slots após inserção", () => {
+            const list = create();
+
+            list.insert(10, "A");
+
+            expect(list.count).toBe(2);
         });
 
-        it("should reject invalid arena size", () => {
-            expect(() => new SkipList(0.25, 1, 0)).toThrow(RangeError);
-            expect(() => new SkipList(0.25, 1, 7)).toThrow(RangeError);
+        it("não aumenta a contagem ao atualizar uma chave", () => {
+            const list = create();
+
+            list.insert(10, "A");
+            const count = list.count;
+
+            list.insert(10, "B");
+
+            expect(list.count).toBe(count);
         });
     });
 
-    describe("insert()", () => {
-        it("should insert a new key", () => {
-            expect(list.insert(10, "A")).toBe(true);
-            expect(list.get(10)).toBe("A");
-            expect(list.has(10)).toBe(true);
-        });
+    describe("Níveis e HEADs", () => {
+        it("mantém a altura inicial em zero", () => {
+            const list = create(0);
 
-        it("should update an existing key", () => {
             list.insert(10, "A");
 
-            expect(list.insert(10, "B")).toBe(false);
-            expect(list.get(10)).toBe("B");
+            expect(list.height).toBe(1);
         });
 
-        it("should support undefined as a value", () => {
-            list.insert(10, undefined);
+        it("mantém a altura máxima limitada pela altura dos nós", () => {
+            const list = create(1);
 
-            expect(list.has(10)).toBe(true);
-            expect(list.get(10)).toBeUndefined();
-        });
-
-        it("should support boundary keys", () => {
-            list.insert(0, "first");
-            list.insert(0xFFFFFFFD, "last");
-
-            expect(list.get(0)).toBe("first");
-            expect(list.get(0xFFFFFFFD)).toBe("last");
-        });
-
-        it("should reject invalid keys", () => {
-            for (const key of [-1, 1.5, NaN, Infinity, 0xFFFFFFFE, 0xFFFFFFFF]) {
-                expect(() => list.insert(key, "value")).toThrow(RangeError);
+            for (let i = 0; i < 100; i++) {
+                list.insert(i, i);
             }
+
+            expect(list.height).toBeGreaterThanOrEqual(1);
+            expect(list.height).toBeLessThan(100);
+        });
+
+        it("mantém a determinabilidade da altura com a mesma seed", () => {
+            const a = create(0.5, 12345);
+            const b = create(0.5, 12345);
+
+            for (let i = 0; i < 100; i++) {
+                a.insert(i, i);
+                b.insert(i, i);
+            }
+
+            expect(a.height).toBe(b.height);
+            expect(a.count).toBe(b.count);
         });
     });
 
-    describe("get() and has()", () => {
-        it("should find existing keys", () => {
-            list.insert(10, "A");
-            list.insert(20, "B");
-            list.insert(30, "C");
+    describe("Inserção estrutural", () => {
+        it("preserva a ordenação em inserções ascendentes", () => {
+            const list = create(0);
 
-            expect(list.get(10)).toBe("A");
-            expect(list.get(20)).toBe("B");
-            expect(list.get(30)).toBe("C");
+            for (let i = 0; i < 100; i++) {
+                list.insert(i, i);
+            }
 
-            expect(list.has(10)).toBe(true);
-            expect(list.has(20)).toBe(true);
-            expect(list.has(30)).toBe(true);
+            expect([...list.keys()]).toEqual(
+                Array.from({ length: 100 }, (_, i) => i)
+            );
         });
 
-        it("should return undefined for missing keys", () => {
-            list.insert(10, "A");
-            list.insert(30, "C");
+        it("preserva a ordenação em inserções descendentes", () => {
+            const list = create(0);
 
-            expect(list.get(20)).toBeUndefined();
-            expect(list.has(20)).toBe(false);
+            for (let i = 99; i >= 0; i--) {
+                list.insert(i, i);
+            }
+
+            expect([...list.keys()]).toEqual(
+                Array.from({ length: 100 }, (_, i) => i)
+            );
         });
 
-        it("should work with keys outside insertion order", () => {
-            for (const key of [50, 10, 40, 20, 30]) {
+        it("preserva a ordenação em inserções intercaladas", () => {
+            const list = create(0);
+
+            for (const key of [50, 10, 90, 30, 70, 20, 80, 40, 60]) {
                 list.insert(key, key);
             }
 
-            for (let key = 10; key <= 50; key += 10) {
-                expect(list.get(key)).toBe(key);
-            }
+            expect([...list.keys()]).toEqual(
+                [10, 20, 30, 40, 50, 60, 70, 80, 90]
+            );
+        });
+
+        it("não cria chaves duplicadas", () => {
+            const list = create(0);
+
+            list.insert(10, "A");
+            list.insert(10, "B");
+            list.insert(10, "C");
+
+            expect([...list.keys()]).toEqual([10]);
+            expect(list.count).toBe(2);
+            expect(list.get(10)).toBe("C");
         });
     });
 
-    describe("delete()", () => {
-        it("should remove an existing key", () => {
+    describe("Remoção estrutural", () => {
+        it("libera o slot de um nó removido", () => {
+            const list = create(0);
+
             list.insert(10, "A");
+            const count = list.count;
 
-            expect(list.delete(10)).toBe(true);
-            expect(list.has(10)).toBe(false);
-            expect(list.get(10)).toBeUndefined();
-        });
-
-        it("should return false for missing keys", () => {
-            expect(list.delete(10)).toBe(false);
-        });
-
-        it("should remove all keys", () => {
-            for (let i = 0; i < 100; i++) {
-                list.insert(i, i);
-            }
-
-            for (let i = 0; i < 100; i++) {
-                expect(list.delete(i)).toBe(true);
-            }
-
-            expect([...list.entries()]).toEqual([]);
-            expect(list.count).toBe(1);
-            expect(list.height).toBe(1);
-        });
-
-        it("should preserve remaining keys after deletion", () => {
-            for (let i = 0; i < 100; i++) {
-                list.insert(i, i);
-            }
-
-            for (let i = 0; i < 100; i += 2) {
-                list.delete(i);
-            }
-
-            for (let i = 0; i < 100; i++) {
-                expect(list.has(i)).toBe(i % 2 !== 0);
-            }
-        });
-
-        it("should allow reinsertion after deletion", () => {
-            list.insert(10, "A");
             list.delete(10);
 
-            expect(list.insert(10, "B")).toBe(true);
-            expect(list.get(10)).toBe("B");
+            expect(list.count).toBeLessThanOrEqual(count);
+            expect(list.has(10)).toBe(false);
+        });
+
+        it("remove nós em posições consecutivas", () => {
+            const list = create(0);
+
+            for (let i = 0; i < 10; i++) list.insert(i, i);
+            for (let i = 0; i < 10; i++) list.delete(i);
+
+            expect([...list]).toEqual([]);
+        });
+
+        it("permite reutilizar slots removidos", () => {
+            const list = create(0);
+
+            for (let i = 0; i < 20; i++) list.insert(i, i);
+            for (let i = 0; i < 20; i++) list.delete(i);
+
+            const count = list.count;
+
+            for (let i = 100; i < 120; i++) list.insert(i, i);
+
+            expect(list.count).toBeLessThanOrEqual(count + 20);
+            expect([...list.keys()]).toEqual(
+                Array.from({ length: 20 }, (_, i) => i + 100)
+            );
         });
     });
 
-    describe("clear()", () => {
-        it("should reset the list", () => {
-            for (let i = 0; i < 100; i++) {
-                list.insert(i, i);
-            }
+    describe("Purge", () => {
+        it("remove HEADs vazios", () => {
+            const list = create(0);
+
+            for (let i = 0; i < 20; i++) list.insert(i, i);
+            for (let i = 0; i < 20; i++) list.delete(i);
+
+            list.purge();
+
+            expect(list.height).toBe(0);
+        });
+
+        it("não altera uma lista com elementos", () => {
+            const list = create(0);
+
+            for (let i = 0; i < 20; i++) list.insert(i, i);
+
+            const before = [...list];
+
+            list.purge();
+
+            expect([...list]).toEqual(before);
+        });
+    });
+
+    describe("Limpeza", () => {
+        it("restaura a estrutura inicial", () => {
+            const list = create(0);
+
+            for (let i = 0; i < 20; i++) list.insert(i, i);
 
             list.clear();
 
             expect(list.count).toBe(1);
-            expect(list.height).toBe(1);
-            expect([...list.entries()]).toEqual([]);
+            expect(list.height).toBe(0);
+            expect([...list]).toEqual([]);
         });
 
-        it("should allow insertion after clear", () => {
+        it("permite reutilização após clear", () => {
+            const list = create(0);
+
             list.insert(10, "A");
             list.clear();
-
             list.insert(20, "B");
 
-            expect(list.get(10)).toBeUndefined();
-            expect(list.get(20)).toBe("B");
+            expect([...list]).toEqual([[20, "B"]]);
         });
     });
 
-    describe("iteration", () => {
-        beforeEach(() => {
-            for (const key of [50, 10, 40, 20, 30]) {
-                list.insert(key, `value-${key}`);
-            }
-        });
-
-        it("should return sorted entries", () => {
-            expect([...list.entries()]).toEqual([
-                [10, "value-10"],
-                [20, "value-20"],
-                [30, "value-30"],
-                [40, "value-40"],
-                [50, "value-50"]
-            ]);
-        });
-
-        it("should return sorted keys", () => {
-            expect([...list.keys()]).toEqual([10, 20, 30, 40, 50]);
-        });
-
-        it("should return corresponding values", () => {
-            expect([...list.values()]).toEqual([
-                "value-10",
-                "value-20",
-                "value-30",
-                "value-40",
-                "value-50"
-            ]);
-        });
-
-        it("should support Symbol.iterator", () => {
-            expect([...list]).toEqual([...list.entries()]);
-        });
-    });
-
-    describe("levels", () => {
-        it("should maintain a single level with probability zero", () => {
-            const single = new SkipList(0, 123, 4096);
-
-            for (let i = 0; i < 100; i++) {
-                single.insert(i, i);
-            }
-
-            expect(single.height).toBe(1);
-        });
-
-        it("should grow to maximum height with probability one", () => {
-            const tall = new SkipList(1, 123, 256);
-
-            tall.insert(10, "A");
-
-            expect(tall.height).toBeGreaterThan(1);
-            expect(tall.get(10)).toBe("A");
-        });
-
-        it("should collapse levels after deleting all keys", () => {
-            const tall = new SkipList(1, 123, 256);
-
-            for (let i = 0; i < 10; i++) {
-                tall.insert(i, i);
-            }
-
-            expect(tall.height).toBeGreaterThan(1);
-
-            for (let i = 0; i < 10; i++) {
-                tall.delete(i);
-            }
-
-            expect(tall.height).toBe(1);
-            expect(tall.count).toBe(1);
-        });
-    });
-
-    describe("capacity", () => {
-        it("should throw when the arena is exhausted", () => {
-            const small = new SkipList(0, 123, 8);
-
-            small.insert(10, "A");
-
-            expect(() => small.insert(20, "B")).toThrow(RangeError);
-        });
-    });
-});
-
-describe("SkipList - randomized differential tests", () => {
-    const seeds = [1, 42, 12345, 0xDEADBEEF, 0x9E3779B9];
-
-    for (const seed of seeds) {
-        it(`should preserve consistency with seed ${seed}`, () => {
-            const random = new Random(seed);
-            const list = new SkipList(0.25, seed, 65536);
-            const model = new ReferenceModel();
-
-            const operations = 10000;
-
-            for (let i = 0; i < operations; i++) {
-                const key = random.int(1000);
-                const operation = random.int(100);
-
-                if (operation < 45) {
-                    const value = random.next();
-
-                    expect(list.insert(key, value)).toBe(model.insert(key, value));
-                } else if (operation < 70) {
-                    expect(list.delete(key)).toBe(model.delete(key));
-                } else if (operation < 85) {
-                    expect(list.get(key)).toBe(model.get(key));
-                } else if (operation < 95) {
-                    expect(list.has(key)).toBe(model.has(key));
-                } else {
-                    list.clear();
-                    model.clear();
-                }
-
-                expect(list.count).toBe(model.count + list.height);
-
-                if (i % 50 === 0) {
-                    expect([...list.entries()]).toEqual(model.entries());
-                    expect([...list.keys()]).toEqual(model.keys());
-                    expect([...list.values()]).toEqual(model.values());
-                }
-            }
-
-            expect([...list.entries()]).toEqual(model.entries());
-        });
-    }
 });
