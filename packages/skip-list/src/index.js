@@ -53,8 +53,6 @@ export class SkipList {
     #size = 0;
 
 
-
-
     constructor(probability = 0.25, seed = 0x9E3779B9, size = 1024) {
 
         this.#size = size;
@@ -112,6 +110,32 @@ export class SkipList {
 
     }
 
+    purge() {
+        if (this.#memory.get(this.#arena, HEAD + NEXT) !== UNKNOWN) return;
+        if (this.#memory.get(this.#arena, HEAD + LEVEL) === 0) return;
+        this.#memory.withView(this.#arena, view => {
+            let cursor = HEAD;
+            let next = UNKNOWN;
+            let bottom = UNKNOWN;
+            let level = UNKNOWN;
+            let offset = UNKNOWN;             //Offset do último nó na arena.
+            while (true) {
+                next = view[cursor + NEXT];
+                bottom = view[cursor + BOTTOM];
+                level = view[cursor + LEVEL];
+                offset = STRIDE * (this.#count - 1);
+                if (next !== UNKNOWN) return;
+                if (level === 0) return;
+                if (offset === bottom) {
+                    this.#count--;
+                } else {
+                    this.#memory.push(offset);
+                }
+                view.copyWithin(HEAD, offset, offset + STRIDE);
+            }
+        });
+    }
+
     delete(key) {
         if (!Number.isInteger(key) || key < 0 || key >= IS_HEAD) {
             throw new RangeError("Invalid key");
@@ -140,7 +164,7 @@ export class SkipList {
                     if (offset === cursor) {
                         this.#count--;
                     } else {
-                        this.#memory.push(cursor);
+                        this.#memory.push(offset);
                     }
                     cursor = bottom;
                     continue;
@@ -150,6 +174,7 @@ export class SkipList {
 
         });
         delete this.#values[key];
+        this.purge();
     }
 
     get(key) {
