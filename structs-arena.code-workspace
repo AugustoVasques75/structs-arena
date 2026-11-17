@@ -17,6 +17,9 @@
 		},
 		{
 			"path": "./packages/skip-list"
+		},
+		{
+			"path": "./packages/avl-tree"
 		}
 	],
 	"settings": {}

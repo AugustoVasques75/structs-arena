@@ -24,7 +24,7 @@ def get_package_name():
             continue
 
         return name
-def create_vscode(vscode_dir):
+def create_vscode(vscode_dir, package_name):
     launch_json_content = f"""\
 {{
   "version": "0.2.0",
@@ -137,7 +137,7 @@ def create_package(package_name):
     create_package_json(base_dir, package_name)
     print("✓ package.json")
 
-    create_vscode(vscode_dir)
+    create_vscode(vscode_dir, package_name)
     print("✓ .vscode/launch.json")
 
     create_src_index(src_dir)
