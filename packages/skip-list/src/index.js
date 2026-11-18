@@ -1,4 +1,5 @@
 import Balloc from "balloc";
+import {encode, decode} from "cbor-x";
 
 
 const UNKNOWN = 0xFFFFFFFF >>> 0;
@@ -51,7 +52,7 @@ const HEAD = 0;
  * @private
  */
 class Xorshift32 {
-    #state;
+    state;
 
     /**
      * Inicializa o gerador pseudoaleatório.
@@ -60,7 +61,7 @@ class Xorshift32 {
      * @throws {TypeError} Caso o argumento não possa ser convertido para Uint32.
      */
     constructor(seed = 0x9E3779B9) {
-        this.#state = seed >>> 0 || 1;
+        this.state = seed >>> 0 || 1;
     }
 
     /**
@@ -69,11 +70,11 @@ class Xorshift32 {
      * @returns {number} Inteiro sem sinal no intervalo [0, 2³² - 1].
      */
     next() {
-        let x = this.#state;
+        let x = this.state;
         x ^= x << 13;
         x ^= x >>> 17;
         x ^= x << 5;
-        return this.#state = x >>> 0;
+        return this.state = x >>> 0;
     }
 }
 
@@ -124,6 +125,8 @@ export class SkipList {
     #lane0 = 0;      //Offset do HEAD do nível 0.
     #size = 0;
 
+    static #token = Symbol("SkipList");
+
     /**
      * Cria uma nova Skip List.
      *
@@ -136,32 +139,36 @@ export class SkipList {
      * fora do intervalo [0, 1].
      */
     constructor(probability = 0.25, seed = 0x9E3779B9, size = 1024) {
-        if (!Number.isFinite(probability) || probability < 0 || probability > 1) {
-            throw new RangeError("Invalid key");
+        if (probability === SkipList.#token) {
+
+        } else {
+
+            if (!Number.isFinite(probability) || probability < 0 || probability > 1) {
+                throw new RangeError("Invalid key");
+            }
+
+            this.#size = size;
+            this.#memory = new Balloc(size, "32u");
+            this.#probability = probability;
+            this.#threshold = probability * 0x100000000;
+            this.#random = new Xorshift32(seed);
+
+            this.#arena = this.#memory.alloc(size);
+            this.#memory.fillAll(this.#arena, 0);
+
+            this.#recycle = this.#memory.alloc();
+
+            this.#memory.withView(this.#arena, view => {
+                view.set([
+                    IS_HEAD,            //KEY
+                    UNKNOWN,            //NEXT
+                    UNKNOWN,            //BOTTOM
+                    0                   //LANE
+                ], HEAD);               //head do nível mais elevado(0)
+            });
+            this.#count = 1;             //1 slot ocupado pelo head
+            this.#values = Object.create(null);
         }
-
-        this.#size = size;
-        this.#memory = new Balloc(size, "32u");
-        this.#probability = probability;
-        this.#threshold = probability * 0x100000000;
-        this.#random = new Xorshift32(seed);
-
-        this.#arena = this.#memory.alloc(size);
-        this.#memory.fillAll(this.#arena, 0);
-
-        this.#recycle = this.#memory.alloc();
-
-        this.#memory.withView(this.#arena, view => {
-            view.set([
-                IS_HEAD,            //KEY
-                UNKNOWN,            //NEXT
-                UNKNOWN,            //BOTTOM
-                0                   //LANE
-            ], HEAD);               //head do nível mais elevado(0)
-        });
-        this.#count = 1;             //1 slot ocupado pelo head
-        this.#values = Object.create(null);
-
     }
 
     /**
@@ -231,6 +238,40 @@ export class SkipList {
         if (!this.#memory.push(this.#recycle, offset)) {
             throw new Error("Recycle buffer insertion failed after realloc");
         }
+    }
+
+    /**
+     * Serializa o estado estrutural e os blocos de dados da lista em formato binário CBOR.
+     *
+     * @returns {Uint8Array} Buffer binário contendo a estrutura serializada em CBOR.
+     */
+    dump(options = { cursors: false, }) {
+        return encode({
+            format: "SkipList",
+            version: 1,
+            size: this.#size,
+            count: this.#count,
+            probability: this.#probability,
+            state: this.#random.state,            
+            data: {
+                arena: this.#memory.dump(this.#arena),
+                recycle: this.#memory.dump(this.#recycle),
+                values: this.#values,
+            }
+        });
+    }
+
+    /**
+     * Desserializa um pacote binário gerado por `dump()` e recria a instância correspondente da `SkipList`.
+     *
+     * Invocação delegada para o construtor usando o token de segurança privado `#token`.
+     *
+     * @param {Buffer | Uint8Array} data Pacote binário CBOR contendo os dados exportados da lista.
+     * @returns {SkipList} Nova instância da lista contendo o estado recuperado.
+     * @throws {SkipListDeserializationError} Lançada quando a desserialização falha por corrupção ou incompatibilidade de dados.
+     */
+    static load(data) {
+        return new SkipList(SkipList.#token, data);
     }
 
     /**
@@ -631,4 +672,25 @@ export class SkipList {
         return this.entries();
     }
 
+}
+
+/**
+ * Representa uma falha ocorrida durante a desserialização ou restauração
+ * de uma instância de LinkedList.
+ *
+ * Esta exceção permite distinguir erros de reconstrução de estruturas
+ * serializadas de outras falhas operacionais da LinkedList.
+ *
+ * @extends Error
+ */
+export class SkipListDeserializationError extends Error {
+    /**
+     * Inicializa uma nova instância de erro para falhas ocorridas durante a desserialização de Skip List.
+     *
+     * @param {string} message Mensagem descritiva da falha de desserialização.
+     * @param {ErrorOptions} [options] Opções de erro adicionais, incluindo a causa (`cause`) original do erro.
+     */
+    constructor(message, options) {
+        super(message, options);
+    }
 }
