@@ -1,5 +1,5 @@
 import Balloc from "balloc";
-import {encode, decode} from "cbor-x";
+import { encode, decode } from "cbor-x";
 
 
 const UNKNOWN = 0xFFFFFFFF >>> 0;
@@ -9,14 +9,17 @@ const IS_HEAD = 0xFFFFFFFE >>> 0;
 /**
  * Índices dos campos que compõem cada nó da Skip List.
  *
- * Layout:
+ * Layout de cada registro:
  *
  *   ____________________________
  *  | KEY | NEXT | BOTTOM | LANE |
  *   ‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾
  *
- * Os campos são armazenados em um único segmento de memória
- * utilizando um layout Array of Structures (AoS).
+ * Os registros são armazenados sequencialmente em uma única arena
+ * de memória, utilizando o layout Array of Structures (AoS).
+ *
+ * Cada campo ocupa um elemento Uint32. Os offsets representam
+ * índices de elementos na arena, e não posições em bytes.
  *
  * @constant {number} KEY Índice da chave armazenada no nó.
  * @constant {number} NEXT Índice do offset do próximo nó na mesma lane.
@@ -29,14 +32,21 @@ const BOTTOM = 2 >>> 0;
 const LANE = 3 >>> 0;
 
 /**
- * Quantidade de elementos Uint32 necessários para representar um nó.
+ * Quantidade de elementos Uint32 necessários para representar
+ * o registro de um nó.
+ *
+ * Determina o stride utilizado no cálculo dos offsets dos registros
+ * dentro da arena de memória.
  *
  * @constant {number}
  */
 const STRIDE = 4;
 
 /**
- * Offset inicial da arena, reservado ao HEAD da lane mais elevada.
+ * Offset reservado ao HEAD da lane mais elevada.
+ *
+ * O registro localizado nesse offset representa o ponto de entrada
+ * da estrutura e permanece fixo durante as operações de reorganização.
  *
  * @constant {number}
  */
@@ -45,9 +55,11 @@ const HEAD = 0;
 /**
  * Gerador pseudoaleatório determinístico baseado em Xorshift32.
  *
- * Utilizado para determinar a altura dos nós durante as inserções.
- * A utilização de uma seed permite reproduzir sequências de níveis
- * em diferentes execuções.
+ * Utilizado para determinar a altura dos nós durante as inserções,
+ * aplicando a probabilidade de promoção configurada na Skip List.
+ *
+ * O estado interno de 32 bits permite reproduzir sequências
+ * pseudoaleatórias a partir de uma mesma seed.
  *
  * @private
  */
@@ -55,10 +67,13 @@ class Xorshift32 {
     state;
 
     /**
-     * Inicializa o gerador pseudoaleatório.
+     * Inicializa o estado interno do gerador.
      *
-     * @param {number} [seed=0x9E3779B9] Estado inicial do gerador.
-     * @throws {TypeError} Caso o argumento não possa ser convertido para Uint32.
+     * A seed é convertida para um inteiro sem sinal de 32 bits.
+     * Caso o resultado seja zero, utiliza-se 1 para evitar o estado
+     * degenerado do algoritmo Xorshift32.
+     *
+     * @param {number} [seed=0x9E3779B9] Valor inicial utilizado como seed.
      */
     constructor(seed = 0x9E3779B9) {
         this.state = seed >>> 0 || 1;
@@ -81,23 +96,33 @@ class Xorshift32 {
 /**
  * Implementação de uma Skip List indexada por chaves inteiras.
  *
- * A estrutura mantém múltiplas listas horizontais organizadas em
- * diferentes níveis (lanes). Cada nó de uma lane superior possui
- * uma referência ao nó correspondente na lane imediatamente inferior.
+ * A estrutura mantém múltiplas listas horizontais ordenadas,
+ * denominadas lanes, organizadas em níveis crescentes.
  *
- * A memória dos nós é gerenciada pelo Balloc, utilizando uma arena
- * contígua de Uint32. Os offsets dos slots liberados são mantidos
- * em uma estrutura de reciclagem para permitir sua reutilização.
+ * Cada nó pode possuir representações em múltiplas lanes,
+ * conectadas verticalmente por referências ao nó correspondente
+ * na lane imediatamente inferior.
  *
- * Os valores associados às chaves são armazenados separadamente
- * em um objeto sem protótipo.
+ * A lane zero contém todos os elementos e constitui a base
+ * da estrutura. As lanes superiores funcionam como índices
+ * para acelerar as operações de busca, inserção e remoção.
+ *
+ * O armazenamento estrutural utiliza uma arena contígua de Uint32,
+ * gerenciada pelo Balloc. Cada nó ocupa um registro de tamanho fixo,
+ * identificado por seu offset na arena.
+ *
+ * Os slots liberados são mantidos em uma free list para permitir
+ * a reutilização da memória. Os valores associados às chaves são
+ * armazenados separadamente em um objeto sem protótipo.
  *
  * A estrutura utiliza:
  *
- * - Array of Structures (AoS) para armazenar os nós.
- * - Xorshift32 para determinar as alturas dos nós.
+ * - Array of Structures (AoS) para armazenar os registros dos nós.
+ * - Xorshift32 para determinar a altura dos nós.
  * - Uma free list para reutilizar slots liberados.
  * - HEADs para representar o início de cada lane.
+ * - Referências verticais para conectar nós entre lanes adjacentes.
+ * - CBOR para serialização e restauração do estado estrutural.
  *
  * @example
  * const list = new SkipList();
@@ -128,19 +153,46 @@ export class SkipList {
     static #token = Symbol("SkipList");
 
     /**
-     * Cria uma nova Skip List.
+     * Cria uma nova instância de SkipList.
+     *
+     * Inicializa a arena de memória, o buffer de reciclagem,
+     * o gerador pseudoaleatório e o armazenamento auxiliar de valores.
+     *
+     * A estrutura começa com uma única lane, contendo apenas seu HEAD.
+     *
+     * Também permite restaurar uma instância a partir de um pacote
+     * binário CBOR, utilizando o token privado de desserialização.
      *
      * @param {number} [probability=0.25] Probabilidade de promoção de um nó
      * para a lane imediatamente superior.
-     * @param {number} [seed=0x9E3779B9] Seed utilizada pelo gerador pseudoaleatório.
-     * @param {number} [size=1024] Capacidade inicial da arena de memória.
+     * @param {number} [seed=0x9E3779B9] Seed inicial do gerador pseudoaleatório.
+     * @param {number} [size=1024] Capacidade inicial da arena, em elementos Uint32.
      *
      * @throws {RangeError} Se a probabilidade não for finita ou estiver
      * fora do intervalo [0, 1].
+     * @throws {SkipListDeserializationError} Se a restauração de um pacote
+     * serializado falhar por incompatibilidade ou corrupção dos dados.
      */
     constructor(probability = 0.25, seed = 0x9E3779B9, size = 1024) {
         if (probability === SkipList.#token) {
-
+            try {
+                const pack = decode(seed);
+                if (pack.format !== "SkipList") throw new TypeError(`Não é possivel ler a estrutura. Esperada SkipList, rebecida v${pack.format ?? "null"}.`);
+                if (pack.version !== 1) throw new RangeError(`Versão de dump inválido. Esperada v1, rebecida v${pack.version ?? "null"}.`);
+                this.#size = pack.size;
+                this.#memory = new Balloc(size, "32u");
+                this.#probability = pack.probability;
+                this.#threshold = this.#probability * 0x100000000;
+                this.#random = new Xorshift32(0x9E3779B9);
+                this.#random.state = pack.state;
+                this.#arena = this.#memory.load(pack.data.arena);
+                this.#recycle = this.#memory.load(pack.data.recycle);
+                this.#values = pack.data.values;
+                this.#count = pack.count;
+                this.#lane0 = pack.lane0;
+            } catch (e) {
+                throw new SkipListDeserializationError("Não foi possivel desserializar o pacote de dados. Mais detalhes em cause...", { cause: e });
+            }
         } else {
 
             if (!Number.isFinite(probability) || probability < 0 || probability > 1) {
@@ -172,10 +224,13 @@ export class SkipList {
     }
 
     /**
-     * Retorna a quantidade de slots atualmente não reciclados.
+     * Retorna a quantidade de slots atualmente não reciclados na arena.
      *
-     * O resultado inclui os HEADs ativos da estrutura. Portanto,
-     * não representa exclusivamente a quantidade de elementos de dados.
+     * O resultado é calculado subtraindo da quantidade total de slots
+     * contabilizados aqueles que estão armazenados no buffer de reciclagem.
+     *
+     * Inclui os HEADs ativos da estrutura. Portanto, não corresponde
+     * exclusivamente à quantidade de elementos armazenados na lista.
      *
      * @returns {number} Quantidade de slots não reciclados.
      */
@@ -184,11 +239,15 @@ export class SkipList {
     }
 
     /**
-     * Retorna a quantidade de lanes existentes.
+     * Retorna a quantidade de lanes existentes na estrutura.
      *
-     * O HEAD armazenado no offset zero representa a lane mais elevada.
+     * O valor é calculado a partir do campo LANE do HEAD localizado
+     * no offset inicial da arena, acrescido de uma unidade.
      *
-     * @returns {number} Altura atual da Skip List.
+     * Como a numeração das lanes começa em zero, o resultado representa
+     * a quantidade de níveis, e não o índice do nível mais elevado.
+     *
+     * @returns {number} Quantidade atual de lanes.
      */
     get height() {
         return this.#memory.get(this.#arena, HEAD + LANE) + 1;
@@ -204,15 +263,17 @@ export class SkipList {
     }
 
     /**
-     * Determina a altura aleatória de um novo nó.
+     * Determina a quantidade de lanes em que um novo nó será inserido.
      *
-     * Cada promoção é realizada enquanto o valor pseudoaleatório
-     * estiver abaixo do limiar configurado.
+     * Cada promoção é realizada enquanto o próximo valor pseudoaleatório
+     * for inferior ao limiar calculado a partir da probabilidade configurada.
      *
-     * A altura máxima é limitada pela altura atual mais uma lane.
+     * A altura resultante é limitada à quantidade atual de lanes acrescida
+     * de uma unidade, permitindo no máximo a criação de uma nova lane
+     * durante uma inserção.
      *
      * @private
-     * @returns {number} Altura determinada para o novo nó.
+     * @returns {number} Quantidade de lanes em que o novo nó será representado.
      */
     #randomHeight() {
         let height = 1;
@@ -241,9 +302,20 @@ export class SkipList {
     }
 
     /**
-     * Serializa o estado estrutural e os blocos de dados da lista em formato binário CBOR.
+     * Serializa o estado estrutural e os dados associados à Skip List
+     * em formato binário CBOR.
      *
-     * @returns {Uint8Array} Buffer binário contendo a estrutura serializada em CBOR.
+     * O pacote contém os metadados de identificação e versão,
+     * o estado do gerador pseudoaleatório, a arena de memória,
+     * o buffer de reciclagem e o armazenamento auxiliar de valores.
+     *
+     * O resultado pode ser utilizado pelo método estático load()
+     * para reconstruir uma instância da estrutura.
+     *
+     * @param {object} [options={cursors:false}] Opções de serialização.
+     * Atualmente não utilizadas pela implementação.
+     *
+     * @returns {Uint8Array} Pacote binário contendo o estado serializado em CBOR.
      */
     dump(options = { cursors: false, }) {
         return encode({
@@ -252,7 +324,8 @@ export class SkipList {
             size: this.#size,
             count: this.#count,
             probability: this.#probability,
-            state: this.#random.state,            
+            state: this.#random.state,
+            lane0: this.#lane0, 
             data: {
                 arena: this.#memory.dump(this.#arena),
                 recycle: this.#memory.dump(this.#recycle),
@@ -262,13 +335,19 @@ export class SkipList {
     }
 
     /**
-     * Desserializa um pacote binário gerado por `dump()` e recria a instância correspondente da `SkipList`.
+     * Restaura uma instância de SkipList a partir de um pacote binário CBOR.
      *
-     * Invocação delegada para o construtor usando o token de segurança privado `#token`.
+     * A reconstrução é delegada ao construtor por meio do token privado
+     * utilizado para distinguir a inicialização convencional
+     * da operação de desserialização.
      *
-     * @param {Buffer | Uint8Array} data Pacote binário CBOR contendo os dados exportados da lista.
-     * @returns {SkipList} Nova instância da lista contendo o estado recuperado.
-     * @throws {SkipListDeserializationError} Lançada quando a desserialização falha por corrupção ou incompatibilidade de dados.
+     * @param {Buffer | Uint8Array} data Pacote binário contendo o estado
+     * previamente exportado por dump().
+     *
+     * @returns {SkipList} Nova instância contendo o estado restaurado.
+     *
+     * @throws {SkipListDeserializationError} Se o pacote não puder ser
+     * decodificado ou apresentar formato, versão ou dados incompatíveis.
      */
     static load(data) {
         return new SkipList(SkipList.#token, data);
@@ -277,22 +356,27 @@ export class SkipList {
     /**
      * Insere uma chave e seu respectivo valor na Skip List.
      *
-     * Os nós são inseridos nas lanes determinadas pelo gerador
-     * pseudoaleatório. Quando necessário, novos HEADs são criados
-     * para ampliar a altura da estrutura.
+     * As chaves são mantidas em ordem crescente na lane zero.
+     * Nas lanes superiores, são mantidos apenas os nós promovidos
+     * pelo gerador pseudoaleatório.
      *
-     * Os slots liberados anteriormente podem ser reutilizados
-     * por meio do buffer de reciclagem.
+     * A altura de cada novo nó determina em quantas lanes ele será
+     * representado. Caso essa altura ultrapasse a altura atual
+     * da estrutura, novos HEADs são criados.
      *
-     * A inserção de uma chave já existente não cria novos nós.
-     * O valor associado à chave é atualizado.
+     * Os registros são alocados na arena ou obtidos do buffer
+     * de reciclagem, permitindo reutilizar slots previamente liberados.
      *
-     * @param {number} key Chave inteira não negativa.
+     * Se a chave já existir, a estrutura não cria novos registros:
+     * apenas substitui o valor correspondente no armazenamento auxiliar.
+     *
+     * @param {number} key Chave inteira não negativa, inferior a IS_HEAD.
      * @param {*} value Valor associado à chave.
      *
-     * @throws {RangeError} Se a chave não for um inteiro válido.
+     * @throws {RangeError} Se a chave não for um inteiro válido
+     * ou estiver fora do intervalo permitido.
      * @throws {Error} Se ocorrer uma inconsistência nos offsets
-     * durante a inserção.
+     * durante a manipulação dos registros.
      *
      * @returns {void}
      */
@@ -397,14 +481,18 @@ export class SkipList {
     /**
      * Remove HEADs superiores que não possuem nós associados.
      *
-     * A operação reduz a altura da estrutura enquanto as lanes
-     * superiores estiverem vazias, preservando pelo menos a lane zero.
+     * Percorre a cadeia vertical de HEADs, eliminando os níveis vazios
+     * até encontrar uma lane que contenha elementos ou alcançar a lane zero.
      *
-     * Os HEADs removidos são reciclados quando seus slots não
-     * correspondem ao último slot contabilizado na arena.
+     * Os registros dos HEADs removidos são devolvidos ao buffer
+     * de reciclagem, exceto quando correspondem ao último slot
+     * contabilizado na arena, situação em que a contagem é reduzida.
+     *
+     * A operação preserva obrigatoriamente a lane zero.
      *
      * @returns {void}
-     * @throws {Error} Se a cadeia vertical de HEADs estiver inconsistente.
+     * @throws {Error} Se a cadeia vertical de HEADs apresentar
+     * uma referência inferior inválida.
      */
     purge() {
         if (this.#memory.get(this.#arena, HEAD + NEXT) !== UNKNOWN) return;
@@ -508,14 +596,23 @@ export class SkipList {
     /**
      * Retorna o valor associado a uma chave.
      *
-     * A busca percorre as lanes superiores e utiliza as referências
-     * verticais para avançar progressivamente até a lane zero.
+     * A busca começa no HEAD da lane mais elevada e percorre
+     * horizontalmente os nós enquanto suas chaves forem inferiores
+     * à chave procurada.
+     *
+     * Quando não é possível avançar horizontalmente sem ultrapassar
+     * a chave procurada, utiliza a referência BOTTOM para descer
+     * à lane imediatamente inferior.
+     *
+     * A busca termina ao localizar a chave ou alcançar o fim
+     * da estrutura.
      *
      * @param {number} key Chave procurada.
      *
-     * @throws {RangeError} Se a chave não for um inteiro válido.
+     * @throws {RangeError} Se a chave não for um inteiro válido
+     * ou estiver fora do intervalo permitido.
      *
-     * @returns {*} Valor associado à chave ou undefined se não existir.
+     * @returns {*} Valor associado à chave ou undefined se ela não existir.
      */
     get(key) {
         if (!Number.isInteger(key) || key < 0 || key >= IS_HEAD) {
@@ -551,9 +648,14 @@ export class SkipList {
     /**
      * Verifica se uma chave está presente na Skip List.
      *
+     * Utiliza o mesmo mecanismo de navegação hierárquica empregado
+     * pelo método get(), percorrendo as lanes superiores e descendo
+     * progressivamente até a lane zero quando necessário.
+     *
      * @param {number} key Chave procurada.
      *
-     * @throws {RangeError} Se a chave não for um inteiro válido.
+     * @throws {RangeError} Se a chave não for um inteiro válido
+     * ou estiver fora do intervalo permitido.
      *
      * @returns {boolean} true se a chave existir; caso contrário, false.
      */
@@ -589,13 +691,20 @@ export class SkipList {
     }
 
     /**
-     * Remove todos os elementos da Skip List e reinicializa sua memória.
+     * Remove todos os elementos da Skip List e reinicializa
+     * sua estrutura de armazenamento.
      *
-     * Libera a arena e o buffer de reciclagem, executa a coleta de
-     * memória do Balloc e cria novos segmentos com a capacidade inicial.
+     * Libera a arena e o buffer de reciclagem, executa a coleta
+     * de memória do Balloc e aloca novos segmentos utilizando
+     * a capacidade inicial configurada na instância.
      *
-     * A estrutura retorna à configuração inicial, com uma única lane
-     * e um único HEAD.
+     * A probabilidade de promoção e o estado do gerador pseudoaleatório
+     * são preservados.
+     *
+     * A estrutura retorna à configuração inicial, com uma única
+     * lane contendo apenas seu HEAD.
+     *
+     * O armazenamento auxiliar de valores também é reinicializado.
      *
      * @returns {void}
      */
@@ -621,14 +730,15 @@ export class SkipList {
     }
 
     /**
-     * Itera sobre os pares [chave, valor] da Skip List.
+     * Itera sobre os pares [chave, valor] armazenados na Skip List.
      *
      * A iteração percorre exclusivamente a lane zero, que contém
-     * todos os elementos da estrutura em ordem crescente de chave.
+     * todos os elementos em ordem crescente de chave.
      *
-     * Os valores são recuperados do armazenamento auxiliar #values.
+     * Para cada registro encontrado, recupera o valor correspondente
+     * no armazenamento auxiliar #values.
      *
-     * @yields {[number, *]} Par contendo a chave e o valor associado.
+     * @yields {[number, *]} Par contendo a chave e seu respectivo valor.
      */
     *entries() {
         let cursor = this.#lane0;
@@ -646,16 +756,23 @@ export class SkipList {
     /**
      * Itera sobre as chaves da Skip List em ordem crescente.
      *
-     * @yields {number} Próxima chave.
+     * A iteração é delegada ao gerador entries(), descartando
+     * os valores associados a cada elemento.
+     *
+     * @yields {number} Próxima chave da estrutura.
      */
     *keys() {
         for (const [key] of this.entries()) yield key;
     }
 
     /**
-     * Itera sobre os valores da Skip List na ordem de suas chaves.
+     * Itera sobre os valores da Skip List na ordem crescente
+     * das respectivas chaves.
      *
-     * @yields {*} Próximo valor.
+     * A iteração é delegada ao gerador entries(), descartando
+     * as chaves de cada elemento.
+     *
+     * @yields {*} Próximo valor armazenado.
      */
     *values() {
         for (const [, value] of this.entries()) yield value;
@@ -664,7 +781,11 @@ export class SkipList {
     /**
      * Retorna o iterador padrão da Skip List.
      *
-     * O comportamento é equivalente ao método entries().
+     * O comportamento é equivalente ao método entries(),
+     * produzindo pares [chave, valor] em ordem crescente de chave.
+     *
+     * Permite utilizar a estrutura diretamente em construções
+     * iteráveis, como for...of e operações de destructuring.
      *
      * @returns {Iterator<[number, *]>} Iterador de pares [chave, valor].
      */
@@ -675,20 +796,24 @@ export class SkipList {
 }
 
 /**
- * Representa uma falha ocorrida durante a desserialização ou restauração
- * de uma instância de LinkedList.
+ * Representa uma falha ocorrida durante a desserialização
+ * ou restauração de uma instância de SkipList.
  *
- * Esta exceção permite distinguir erros de reconstrução de estruturas
- * serializadas de outras falhas operacionais da LinkedList.
+ * Permite distinguir erros de reconstrução de estruturas
+ * serializadas de outras falhas operacionais da SkipList.
+ *
+ * A causa original pode ser preservada por meio da propriedade
+ * cause, conforme as opções de Error.
  *
  * @extends Error
  */
 export class SkipListDeserializationError extends Error {
     /**
-     * Inicializa uma nova instância de erro para falhas ocorridas durante a desserialização de Skip List.
+     * Inicializa uma nova exceção de desserialização da SkipList.
      *
-     * @param {string} message Mensagem descritiva da falha de desserialização.
-     * @param {ErrorOptions} [options] Opções de erro adicionais, incluindo a causa (`cause`) original do erro.
+     * @param {string} message Mensagem descritiva da falha.
+     * @param {ErrorOptions} [options] Opções adicionais da exceção,
+     * incluindo a causa original em cause.
      */
     constructor(message, options) {
         super(message, options);
