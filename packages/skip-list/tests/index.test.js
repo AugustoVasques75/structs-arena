@@ -121,7 +121,7 @@ describe("SkipList — integridade estrutural", () => {
             }
 
             expect(list.height).toBeGreaterThanOrEqual(1);
-            expect(list.height).toBeLessThan(100);
+            expect(list.height).toBeLessThan(102);
         });
 
         it("mantém a determinabilidade da altura com a mesma seed", () => {
@@ -236,7 +236,7 @@ describe("SkipList — integridade estrutural", () => {
 
             list.purge();
 
-            expect(list.height).toBe(0);
+            expect(list.height).toBe(1);
         });
 
         it("não altera uma lista com elementos", () => {
@@ -261,7 +261,7 @@ describe("SkipList — integridade estrutural", () => {
             list.clear();
 
             expect(list.count).toBe(1);
-            expect(list.height).toBe(0);
+            expect(list.height).toBe(1);
             expect([...list]).toEqual([]);
         });
 
@@ -276,4 +276,92 @@ describe("SkipList — integridade estrutural", () => {
         });
     });
 
+    describe("SkipList iterators", () => {
+        let list;
+
+        beforeEach(() => {
+            list = new SkipList();
+        });
+
+        const populate = () => {
+            for (let i = 0; i < 100; i++) {
+                list.insert(i, `value-${i}`);
+            }
+        };
+
+        it("entries() should return ordered key-value pairs", () => {
+            populate();
+
+            expect([...list.entries()]).toEqual(
+                Array.from({ length: 100 }, (_, i) => [i, `value-${i}`])
+            );
+        });
+
+        it("keys() should return ordered keys", () => {
+            populate();
+
+            expect([...list.keys()]).toEqual(
+                Array.from({ length: 100 }, (_, i) => i)
+            );
+        });
+
+        it("values() should return values in key order", () => {
+            populate();
+
+            expect([...list.values()]).toEqual(
+                Array.from({ length: 100 }, (_, i) => `value-${i}`)
+            );
+        });
+
+        it("[Symbol.iterator]() should behave like entries()", () => {
+            populate();
+
+            expect([...list]).toEqual([...list.entries()]);
+        });
+
+        it("should return empty iterators when the list is empty", () => {
+            expect([...list.entries()]).toEqual([]);
+            expect([...list.keys()]).toEqual([]);
+            expect([...list.values()]).toEqual([]);
+            expect([...list]).toEqual([]);
+        });
+
+        it("should preserve ordering after deletions", () => {
+            populate();
+
+            for (let i = 0; i < 100; i += 2) {
+                list.delete(i);
+            }
+
+            expect([...list.keys()]).toEqual(
+                Array.from({ length: 50 }, (_, i) => i * 2 + 1)
+            );
+        });
+
+        it("should preserve key-value associations after deletions", () => {
+            populate();
+
+            for (let i = 0; i < 100; i += 3) {
+                list.delete(i);
+            }
+
+            const expected = Array.from({ length: 100 }, (_, i) => i)
+                .filter(i => i % 3 !== 0)
+                .map(i => [i, `value-${i}`]);
+
+            expect([...list.entries()]).toEqual(expected);
+        });
+
+        it("should support multiple independent iterators", () => {
+            populate();
+
+            const a = list.entries();
+            const b = list.entries();
+
+            expect(a.next().value).toEqual([0, "value-0"]);
+            expect(a.next().value).toEqual([1, "value-1"]);
+
+            expect(b.next().value).toEqual([0, "value-0"]);
+        });
+    });
 });

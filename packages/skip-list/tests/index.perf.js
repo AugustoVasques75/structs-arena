@@ -2,8 +2,9 @@ import { SkipList } from "../src/index.js";
 import Balloc from "balloc";
 
 function runBenchmark() {
-    const iterations = 10_000_000;
-const list = new SkipList(0.33, 10, 120 * 1024 * 1024);
+    const iterations = 1_000_000;
+    const list = new SkipList(0.1);
+
 
     console.log(`Iniciando teste de performance com ${iterations.toLocaleString()} operações...\n`);
 
@@ -17,7 +18,6 @@ const list = new SkipList(0.33, 10, 120 * 1024 * 1024);
     let mOps = opsPerSec / 1_000_000;
     console.log(`${list.count} elementos na lista`);
     console.log(`[Teste de inserção - insert(key, value)] ${opsPerSec.toLocaleString(undefined, { maximumFractionDigits: 2 })} ops/sec (${mOps.toFixed(2)} MOps/s) - Tempo: ${duration.toFixed(2)}ms`);
-
 
     // Teste de travessia (has)
     start = performance.now();
@@ -51,6 +51,7 @@ const list = new SkipList(0.33, 10, 120 * 1024 * 1024);
     mOps = opsPerSec / 1_000_000;
     console.log(`${list.count} elementos na lista`);
     console.log(`[Teste de remoção - delete(key)] ${opsPerSec.toLocaleString(undefined, { maximumFractionDigits: 2 })} ops/sec (${mOps.toFixed(2)} MOps/s) - Tempo: ${duration.toFixed(2)}ms`);
+
 }
 
 
