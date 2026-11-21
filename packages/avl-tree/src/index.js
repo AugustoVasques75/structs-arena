@@ -1,371 +1,445 @@
 import Balloc from "balloc";
 
+
 const UNKNOWN = 0xFFFFFFFF >>> 0;
-const INITIAL_CAPACITY = 1024;
+
+const LEFT = 1 >>> 0;
+const RIGHT = 0 >>> 0;
+
 
 export class AVLTree {
-    #memory;
-    #keys;
-    #values;
-    #left;
-    #right;
-    #height;
-    #freeStack;
-    #path;
+    constructor() {
+        this.memory32 = new Balloc(1024, "32u");
+        this.memory8 = new Balloc(1024, "8u");
 
-    #root = UNKNOWN;
-    #length = 0;
-    #nextIndex = 0;
-    #freeLength = 0;
+        this.keys = this.memory32.alloc(16);
+        this.values = this.memory32.alloc(16);
+        this.left = this.memory32.alloc(16);
+        this.right = this.memory32.alloc(16);
+        this.balance = this.memory8.alloc(16);
+        this.height = this.memory8.alloc(16);
 
-    constructor(memory, capacity = INITIAL_CAPACITY) {
-        this.#memory = memory;
-        capacity = Math.max(2, capacity >>> 0);
+        this.recycle = this.memory32.alloc(16);
+        this.stack = this.memory32.alloc(64);
 
-        this.#keys = memory.alloc(capacity);
-        this.#values = memory.alloc(capacity);
-        this.#left = memory.alloc(capacity);
-        this.#right = memory.alloc(capacity);
-        this.#height = memory.alloc(capacity);
-        this.#freeStack = memory.alloc(capacity);
-        this.#path = memory.alloc(capacity);
+        this.memory32.fill(this.keys, UNKNOWN, 0);
+        this.memory32.fill(this.values, UNKNOWN, 0);
+        this.memory32.fill(this.left, UNKNOWN, 0);
+        this.memory32.fill(this.right, UNKNOWN, 0);
 
-        memory.fillAll(this.#keys, 0);
-        memory.fillAll(this.#values, 0);
-        memory.fillAll(this.#left, UNKNOWN);
-        memory.fillAll(this.#right, UNKNOWN);
-        memory.fillAll(this.#height, 0);
-        memory.fillAll(this.#freeStack, 0);
-        memory.fillAll(this.#path, 0);
+        this.memory8.fill(this.balance, 0, 0);
+        this.memory8.fill(this.height, 0, 0);
+
+        this.memory32.fill(this.recycle, UNKNOWN, 0);
+
+        this.root = UNKNOWN;
+        this.pointer = UNKNOWN;
+        this.size = 0;
     }
 
-    #get(handler, index) {
-        return this.#memory.get(handler, index);
+    getBalance(balance, index) {
+        const byteIndex = index >>> 2;
+        const shift = (index & 3) << 1;
+        return ((balance[byteIndex] >>> shift) & 3) - 1;
     }
 
-    #set(handler, index, value) {
-        return this.#memory.set(handler, index, value >>> 0);
+    setBalance(balance, index, value) {
+        const byteIndex = index >>> 2;
+        const shift = (index & 3) << 1;
+        const mask = 3 << shift;
+        balance[byteIndex] = (balance[byteIndex] & ~mask) | ((value + 1) << shift);
     }
 
-    #ensureCapacity() {
-        if (this.#nextIndex < this.#memory.length(this.#keys)) return;
-
-        this.#memory.realloc(this.#keys);
-        this.#memory.realloc(this.#values);
-        this.#memory.realloc(this.#left);
-        this.#memory.realloc(this.#right);
-        this.#memory.realloc(this.#height);
-        this.#memory.realloc(this.#freeStack);
-        this.#memory.realloc(this.#path);
+    balanceFactor(index, left, right, height) {
+        if (index === UNKNOWN) return 0;
+        const leftHeight = left[index] === UNKNOWN ? 0 : height[left[index]];
+        const rightHeight = right[index] === UNKNOWN ? 0 : height[right[index]];
+        return rightHeight - leftHeight;
     }
 
-    #heightOf(index) {
-        return index === UNKNOWN ? 0 : this.#get(this.#height, index);
-    }
+    growAreana() {
+        if (this.pointer === UNKNOWN) return;
+        if (this.pointer + 1 > this.memory32.size(this.keys)) {
+            this.memory32.realloc(this.keys);
+            this.memory32.realloc(this.values);
+            this.memory32.realloc(this.left);
+            this.memory32.realloc(this.right);
+            this.balance = this.memory8.realloc();
+            this.height = this.memory8.realloc();
 
-    #updateHeight(index) {
-        const leftHeight = this.#heightOf(this.#get(this.#left, index));
-        const rightHeight = this.#heightOf(this.#get(this.#right, index));
+            this.memory32.realloc(this.recycle);
 
-        this.#set(this.#height, index, Math.max(leftHeight, rightHeight) + 1);
-    }
+            this.memory32.fill(this.keys, UNKNOWN, 0);
+            this.memory32.fill(this.values, UNKNOWN, 0);
+            this.memory32.fill(this.left, UNKNOWN, 0);
+            this.memory32.fill(this.right, UNKNOWN, 0);
 
-    #balanceOf(index) {
-        return this.#heightOf(this.#get(this.#left, index)) -
-            this.#heightOf(this.#get(this.#right, index));
-    }
+            this.memory8.fill(this.balance, 0, 0);
+            this.memory8.fill(this.height, 0, 0);
 
-    #allocateNode(key, value) {
-        let index;
-
-        if (this.#freeLength > 0) {
-            index = this.#get(this.#freeStack, --this.#freeLength);
-        } else {
-            this.#ensureCapacity();
-            index = this.#nextIndex++;
-        }
-
-        this.#set(this.#keys, index, key);
-        this.#set(this.#values, index, value);
-        this.#set(this.#left, index, UNKNOWN);
-        this.#set(this.#right, index, UNKNOWN);
-        this.#set(this.#height, index, 1);
-
-        this.#length++;
-        return index;
-    }
-
-    #releaseNode(index) {
-        this.#set(this.#freeStack, this.#freeLength++, index);
-        this.#length--;
-    }
-
-    #rotateRight(y) {
-        const x = this.#get(this.#left, y);
-        const t2 = this.#get(this.#right, x);
-
-        this.#set(this.#right, x, y);
-        this.#set(this.#left, y, t2);
-
-        this.#updateHeight(y);
-        this.#updateHeight(x);
-
-        return x;
-    }
-
-    #rotateLeft(x) {
-        const y = this.#get(this.#right, x);
-        const t2 = this.#get(this.#left, y);
-
-        this.#set(this.#left, y, x);
-        this.#set(this.#right, x, t2);
-
-        this.#updateHeight(x);
-        this.#updateHeight(y);
-
-        return y;
-    }
-
-    #rebalance(index) {
-        this.#updateHeight(index);
-
-        const balance = this.#balanceOf(index);
-
-        if (balance > 1) {
-            const left = this.#get(this.#left, index);
-
-            if (this.#balanceOf(left) < 0) {
-                this.#set(this.#left, index, this.#rotateLeft(left));
-            }
-
-            return this.#rotateRight(index);
-        }
-
-        if (balance < -1) {
-            const right = this.#get(this.#right, index);
-
-            if (this.#balanceOf(right) > 0) {
-                this.#set(this.#right, index, this.#rotateRight(right));
-            }
-
-            return this.#rotateLeft(index);
-        }
-
-        return index;
-    }
-
-    #reconnect(index, balanced, pathLength) {
-        if (pathLength === 0) {
-            this.#root = balanced;
-            return;
-        }
-
-        const ancestor = this.#get(this.#path, pathLength - 1);
-
-        if (this.#get(this.#left, ancestor) === index) {
-            this.#set(this.#left, ancestor, balanced);
-        } else {
-            this.#set(this.#right, ancestor, balanced);
         }
     }
 
     insert(key, value) {
-        key >>>= 0;
-        value >>>= 0;
+        this.growAreana();
+        this.memory32.withView(this.keys, this.values, this.left, this.right, this.recycle, (keys, values, left, right, recycle) => {
+            this.memory8.withView(this.balance, this.height, (balance, height) => {
 
-        if (this.#root === UNKNOWN) {
-            this.#root = this.#allocateNode(key, value);
-            return true;
+                if (this.root === UNKNOWN && this.pointer === UNKNOWN) {
+                    this.pointer = 0;
+                    keys[this.pointer] = key;
+                    values[this.pointer] = value;
+                    left[this.pointer] = UNKNOWN;
+                    right[this.pointer] = UNKNOWN;
+                    height[this.pointer] = 0;
+                    setBalance(balance, this.pointer, 0);
+                    this.root = this.pointer;
+                    this.size++;
+                    return
+                } else if (this.root === UNKNOWN && this.pointer === UNKNOWN) throw new Error("Invalid BST root");
+                let cursor = this.root;
+                let newNode;
+                while (true) {
+                    if (keys[cursor] === UNKNOWN) {
+                        if (this.memory32.length(this.recycle) > 0) {
+                            newNode = this.memory32.pop(recycle);
+                        } else {
+                            newNode = this.pointer++;
+                        }
+                        keys[newNode] = key;
+                        values[newNode] = value;
+                        left[newNode] = UNKNOWN;
+                        right[newNode] = UNKNOWN;
+                        height[newNode] = 0;
+                        setBalance(balance, newNode, 0);
+                        this.size++;
+                        break;
+                    }
+                    if (key === keys[cursor]) {
+                        values[cursor] = value;
+                        this.memory32.clear(this.stack, UNKNOWN);
+                        return;
+                    }
+                    if (key < keys[cursor]) {
+                        this.memory32.push(this.stack, encodeLeft(cursor));
+                        cursor = left[cursor];
+                        continue;
+                    }
+                    if (key > keys[cursor]) {
+                        this.memory32.push(this.stack, this.encodeRight(cursor));
+                        cursor = right[cursor];
+                        continue;
+                    }
+                }
+
+
+            })
+        })
+    }
+
+    encodeLeft(parent) {
+        return (parent & 0x7FFFFFFF) | 0x80000000;
+    }
+
+    encodeRight(parent) {
+        return parent & 0x7FFFFFFF;
+    }
+
+    decodeParent(entry) {
+        return entry & 0x7FFFFFFF;
+    }
+
+    decodeDirection(entry) {
+        return entry >>> 31;
+    }
+
+
+
+
+
+    growArena(arena, oldLength, newLength) {
+        arena.memory.realloc(arena.handler);
+        if (newLength > oldLength) {
+            arena.memory.fill(arena.handler, 0, oldLength, newLength);
+        }
+    }
+
+    ensureCapacity() {
+        if (this.nextIndex < this.capacity || this.freeHead !== 0) return;
+
+        const oldCapacity = this.capacity;
+        const newCapacity = oldCapacity * 2;
+
+        this.growArena(this.keys, oldCapacity, newCapacity);
+        this.growArena(this.left, oldCapacity, newCapacity);
+        this.growArena(this.right, oldCapacity, newCapacity);
+        this.growArena(this.balance, Math.ceil(oldCapacity / 4), Math.ceil(newCapacity / 4));
+        this.growArena(this.height, oldCapacity, newCapacity);
+
+        this.capacity = newCapacity;
+    }
+
+    withViews(callback) {
+        this.memory64.withView(this.keys, keys => {
+            this.memory32.withView(this.left, this.right, (left, right) => {
+                this.memory8.withView(this.balance, this.height, (balance, height) => {
+                    return callback(keys, left, right, balance, height);
+                });
+            });
+        });
+    }
+
+
+
+    balanceFactor(index, left, right, height) {
+        if (index === UNKNOW) return 0;
+        const leftHeight = left[index] === UNKNOW ? 0 : height[left[index]];
+        const rightHeight = right[index] === UNKNOW ? 0 : height[right[index]];
+        return rightHeight - leftHeight;
+    }
+
+    update(index, left, right, balance, height) {
+        const leftHeight = left[index] === 0 ? 0 : height[left[index]];
+        const rightHeight = right[index] === 0 ? 0 : height[right[index]];
+        const nodeHeight = 1 + Math.max(leftHeight, rightHeight);
+        const factor = rightHeight - leftHeight;
+
+        height[index] = nodeHeight;
+
+        if (factor >= -1 && factor <= 1) {
+            this.setBalance(balance, index, factor);
         }
 
-        let current = this.#root;
-        let pathLength = 0;
+        return nodeHeight;
+    }
 
-        while (current !== UNKNOWN) {
-            const currentKey = this.#get(this.#keys, current);
+    rotateLeft(index, left, right, balance, height) {
+        const pivot = right[index];
+        right[index] = left[pivot];
+        left[pivot] = index;
 
-            if (key === currentKey) {
-                this.#set(this.#values, current, value);
-                return false;
+        this.update(index, left, right, balance, height);
+        this.update(pivot, left, right, balance, height);
+
+        return pivot;
+    }
+
+    rotateRight(index, left, right, balance, height) {
+        const pivot = left[index];
+        left[index] = right[pivot];
+        right[pivot] = index;
+
+        this.update(index, left, right, balance, height);
+        this.update(pivot, left, right, balance, height);
+
+        return pivot;
+    }
+
+    rebalance(index, left, right, balance, height) {
+        if (index === 0) return 0;
+
+        this.update(index, left, right, balance, height);
+        const factor = this.balanceFactor(index, left, right, height);
+
+        if (factor > 1) {
+            if (this.balanceFactor(right[index], left, right, height) < 0) {
+                right[index] = this.rotateRight(right[index], left, right, balance, height);
+            }
+            return this.rotateLeft(index, left, right, balance, height);
+        }
+
+        if (factor < -1) {
+            if (this.balanceFactor(left[index], left, right, height) > 0) {
+                left[index] = this.rotateLeft(left[index], left, right, balance, height);
+            }
+            return this.rotateRight(index, left, right, balance, height);
+        }
+
+        return index;
+    }
+
+    allocateNode(key, keys, left, right, balance, height) {
+        const index = this.freeHead !== 0 ? this.freeHead : this.nextIndex++;
+
+        if (this.freeHead !== 0) {
+            this.freeHead = left[index];
+        }
+
+        keys[index] = key;
+        left[index] = 0;
+        right[index] = 0;
+        height[index] = 1;
+        this.setBalance(balance, index, 0);
+        this.size++;
+
+        return index;
+    }
+
+    releaseNode(index, left, right, balance, height) {
+        left[index] = this.freeHead;
+        right[index] = 0;
+        height[index] = 0;
+        this.setBalance(balance, index, 0);
+        this.freeHead = index;
+    }
+
+    insertNode(root, key, keys, left, right, balance, height) {
+        if (root === 0) {
+            return this.allocateNode(key, keys, left, right, balance, height);
+        }
+
+        if (key < keys[root]) {
+            left[root] = this.insertNode(left[root], key, keys, left, right, balance, height);
+        } else if (key > keys[root]) {
+            right[root] = this.insertNode(right[root], key, keys, left, right, balance, height);
+        } else {
+            return root;
+        }
+
+        return this.rebalance(root, left, right, balance, height);
+    }
+
+    removeMinimum(root, keys, left, right, balance, height) {
+        if (left[root] === 0) {
+            const nextRoot = right[root];
+            this.releaseNode(root, left, right, balance, height);
+            return [nextRoot, root];
+        }
+
+        const [nextLeft, minimum] = this.removeMinimum(left[root], keys, left, right, balance, height);
+        left[root] = nextLeft;
+
+        return [this.rebalance(root, left, right, balance, height), minimum];
+    }
+
+    removeNode(root, key, keys, left, right, balance, height) {
+        if (root === 0) return [0, false];
+
+        if (key < keys[root]) {
+            const [nextLeft, removed] = this.removeNode(left[root], key, keys, left, right, balance, height);
+            if (!removed) return [root, false];
+            left[root] = nextLeft;
+        } else if (key > keys[root]) {
+            const [nextRight, removed] = this.removeNode(right[root], key, keys, left, right, balance, height);
+            if (!removed) return [root, false];
+            right[root] = nextRight;
+        } else {
+            this.size--;
+
+            if (left[root] === 0 || right[root] === 0) {
+                const child = left[root] || right[root];
+                this.releaseNode(root, left, right, balance, height);
+                return [child, true];
             }
 
-            this.#set(this.#path, pathLength++, current);
+            const [nextRight, successor] = this.removeMinimum(right[root], keys, left, right, balance, height);
+            keys[root] = keys[successor];
+            right[root] = nextRight;
 
-            current = key < currentKey
-                ? this.#get(this.#left, current)
-                : this.#get(this.#right, current);
+            return [this.rebalance(root, left, right, balance, height), true];
         }
 
-        const parent = this.#get(this.#path, pathLength - 1);
-        const node = this.#allocateNode(key, value);
+        return [this.rebalance(root, left, right, balance, height), true];
+    }
 
-        if (key < this.#get(this.#keys, parent)) {
-            this.#set(this.#left, parent, node);
-        } else {
-            this.#set(this.#right, parent, node);
+    insert(key) {
+        if (typeof key !== "number" || !Number.isFinite(key)) {
+            throw new TypeError("key must be a finite number");
         }
 
-        while (pathLength > 0) {
-            const index = this.#get(this.#path, --pathLength);
-            const balanced = this.#rebalance(index);
+        this.ensureCapacity();
 
-            this.#reconnect(index, balanced, pathLength);
-        }
-
-        return true;
+        return this.withViews((keys, left, right, balance, height) => {
+            const oldSize = this.size;
+            this.root = this.insertNode(this.root, key, keys, left, right, balance, height);
+            return this.size !== oldSize;
+        });
     }
 
     has(key) {
-        key >>>= 0;
+        return this.withViews((keys, left, right) => {
+            let index = this.root;
 
-        let current = this.#root;
+            while (index !== 0) {
+                if (key === keys[index]) return true;
+                index = key < keys[index] ? left[index] : right[index];
+            }
 
-        while (current !== UNKNOWN) {
-            const currentKey = this.#get(this.#keys, current);
-
-            if (key === currentKey) return true;
-
-            current = key < currentKey
-                ? this.#get(this.#left, current)
-                : this.#get(this.#right, current);
-        }
-
-        return false;
+            return false;
+        });
     }
 
     get(key) {
-        key >>>= 0;
+        return this.withViews((keys, left, right) => {
+            let index = this.root;
 
-        let current = this.#root;
+            while (index !== 0) {
+                if (key === keys[index]) return keys[index];
+                index = key < keys[index] ? left[index] : right[index];
+            }
 
-        while (current !== UNKNOWN) {
-            const currentKey = this.#get(this.#keys, current);
-
-            if (key === currentKey) return this.#get(this.#values, current);
-
-            current = key < currentKey
-                ? this.#get(this.#left, current)
-                : this.#get(this.#right, current);
-        }
-
-        return undefined;
+            return undefined;
+        });
     }
 
     delete(key) {
-        key >>>= 0;
+        return this.withViews((keys, left, right, balance, height) => {
+            const [root, removed] = this.removeNode(this.root, key, keys, left, right, balance, height);
+            this.root = root;
+            return removed;
+        });
+    }
 
-        let current = this.#root;
-        let pathLength = 0;
+    validate() {
+        return this.withViews((keys, left, right, balance, height) => {
+            const visited = new Set();
 
-        while (current !== UNKNOWN) {
-            const currentKey = this.#get(this.#keys, current);
+            const visit = (index, min, max) => {
+                if (index === 0) return { height: 0, count: 0 };
 
-            if (key === currentKey) break;
-
-            this.#set(this.#path, pathLength++, current);
-
-            current = key < currentKey
-                ? this.#get(this.#left, current)
-                : this.#get(this.#right, current);
-        }
-
-        if (current === UNKNOWN) return false;
-
-        let left = this.#get(this.#left, current);
-        let right = this.#get(this.#right, current);
-
-        if (left !== UNKNOWN && right !== UNKNOWN) {
-            this.#set(this.#path, pathLength++, current);
-
-            let successor = right;
-
-            while (this.#get(this.#left, successor) !== UNKNOWN) {
-                this.#set(this.#path, pathLength++, successor);
-                successor = this.#get(this.#left, successor);
-            }
-
-            this.#set(this.#keys, current, this.#get(this.#keys, successor));
-            this.#set(this.#values, current, this.#get(this.#values, successor));
-
-            const successorRight = this.#get(this.#right, successor);
-            const successorParent = this.#get(this.#path, pathLength - 1);
-
-            if (this.#get(this.#left, successorParent) === successor) {
-                this.#set(this.#left, successorParent, successorRight);
-            } else {
-                this.#set(this.#right, successorParent, successorRight);
-            }
-
-            this.#releaseNode(successor);
-        } else {
-            const replacement = left !== UNKNOWN ? left : right;
-
-            if (pathLength === 0) {
-                this.#root = replacement;
-            } else {
-                const parent = this.#get(this.#path, pathLength - 1);
-
-                if (this.#get(this.#left, parent) === current) {
-                    this.#set(this.#left, parent, replacement);
-                } else {
-                    this.#set(this.#right, parent, replacement);
+                if (visited.has(index)) {
+                    throw new Error(`Cycle or duplicate node reference at index ${index}`);
                 }
+                visited.add(index);
+
+                const key = keys[index];
+
+                if (!(key > min && key < max)) {
+                    throw new Error(`BST ordering violation at node ${index}`);
+                }
+
+                const l = visit(left[index], min, key);
+                const r = visit(right[index], key, max);
+                const expectedHeight = 1 + Math.max(l.height, r.height);
+                const expectedBalance = r.height - l.height;
+
+                if (Math.abs(expectedBalance) > 1) {
+                    throw new Error(`AVL balance violation at node ${index}`);
+                }
+
+                if (height[index] !== expectedHeight) {
+                    throw new Error(`Height mismatch at node ${index}`);
+                }
+
+                if (this.getBalance(balance, index) !== expectedBalance) {
+                    throw new Error(`Packed balance mismatch at node ${index}`);
+                }
+
+                return { height: expectedHeight, count: l.count + r.count + 1 };
+            };
+
+            const result = visit(this.root, -Infinity, Infinity);
+
+            if (result.count !== this.size) {
+                throw new Error(`Size mismatch: expected ${this.size}, found ${result.count}`);
             }
 
-            this.#releaseNode(current);
-        }
-
-        while (pathLength > 0) {
-            const index = this.#get(this.#path, --pathLength);
-            const balanced = this.#rebalance(index);
-
-            this.#reconnect(index, balanced, pathLength);
-        }
-
-        return true;
-    }
-
-
-
-    clear() {
-        this.#memory.fillAll(this.#keys, 0);
-        this.#memory.fillAll(this.#values, 0);
-        this.#memory.fillAll(this.#left, UNKNOWN);
-        this.#memory.fillAll(this.#right, UNKNOWN);
-        this.#memory.fillAll(this.#height, 0);
-        this.#memory.fillAll(this.#freeStack, 0);
-        this.#memory.fillAll(this.#path, 0);
-
-        this.#root = UNKNOWN;
-        this.#length = 0;
-        this.#nextIndex = 0;
-        this.#freeLength = 0;
-    }
-
-    dispose() {
-        this.#memory.free(this.#keys);
-        this.#memory.free(this.#values);
-        this.#memory.free(this.#left);
-        this.#memory.free(this.#right);
-        this.#memory.free(this.#height);
-        this.#memory.free(this.#freeStack);
-        this.#memory.free(this.#path);
-
-        this.#root = UNKNOWN;
-        this.#length = 0;
-        this.#nextIndex = 0;
-        this.#freeLength = 0;
-    }
-
-    get length() {
-        return this.#length;
-    }
-
-    get capacity() {
-        return this.#memory.length(this.#keys);
-    }
-
-    get root() {
-        return this.#root;
+            return {
+                valid: true,
+                size: result.count,
+                height: result.height,
+                capacity: this.capacity
+            };
+        });
     }
 }
