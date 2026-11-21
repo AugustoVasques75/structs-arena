@@ -92,7 +92,7 @@ export class AVLTree {
                     left[this.pointer] = UNKNOWN;
                     right[this.pointer] = UNKNOWN;
                     height[this.pointer] = 0;
-                    setBalance(balance, this.pointer, 0);
+                    this.setBalance(balance, this.pointer, 0);
                     this.root = this.pointer;
                     this.size++;
                     return
@@ -111,7 +111,14 @@ export class AVLTree {
                         left[newNode] = UNKNOWN;
                         right[newNode] = UNKNOWN;
                         height[newNode] = 0;
-                        setBalance(balance, newNode, 0);
+                        this.setBalance(balance, newNode, 0);
+                        const encoded = this.memory32.peek(this.stack);
+                        if (this.decodeDirection(encoded) === LEFT) {
+                            left[this.decodeParent(encoded)] = newNode;
+                        } else {
+                            right[dthis.decodeParent(encoded)] = newNode;
+                        }
+                        cursor = newNode;
                         this.size++;
                         break;
                     }
@@ -121,7 +128,7 @@ export class AVLTree {
                         return;
                     }
                     if (key < keys[cursor]) {
-                        this.memory32.push(this.stack, encodeLeft(cursor));
+                        this.memory32.push(this.stack, this.encodeLeft(cursor));
                         cursor = left[cursor];
                         continue;
                     }
@@ -131,6 +138,7 @@ export class AVLTree {
                         continue;
                     }
                 }
+
 
 
             })
