@@ -1,358 +1,172 @@
 import Balloc from "balloc";
 
-
-const UNKNOWN = 0xFFFFFFFF >>> 0;
-
-const LEFT = 1 >>> 0;
-const RIGHT = 0 >>> 0;
-
+const INITIAL_CAPACITY = 16;
 
 export class AVLTree {
-    constructor() {
+    constructor(capacity = INITIAL_CAPACITY) {
+        if (!Number.isSafeInteger(capacity) || capacity < 2 || capacity > 0x40000000) {
+            throw new RangeError("capacity must be an integer in [2, 0x40000000]");
+        }
+
+        this.capacity = 2 ** Math.ceil(Math.log2(capacity));
         this.memory32 = new Balloc(1024, "32u");
         this.memory8 = new Balloc(1024, "8u");
 
-        this.keys = this.memory32.alloc(16);
-        this.values = this.memory32.alloc(16);
-        this.left = this.memory32.alloc(16);
-        this.right = this.memory32.alloc(16);
-        this.balance = this.memory8.alloc(16);
-        this.height = this.memory8.alloc(16);
+        this.keys = this.memory32.alloc(this.capacity);
+        this.left = this.memory32.alloc(this.capacity);
+        this.right = this.memory32.alloc(this.capacity);
+        this.balance = this.memory8.alloc( this.capacity, true);
+        this.height = this.memory8.alloc(this.capacity);
 
-        this.recycle = this.memory32.alloc(16);
-        this.stack = this.memory32.alloc(64);
+        this.memory32.fill(this.keys, 0, 0, this.capacity);
+        this.memory32.fill(this.left, 0, 0, this.capacity);
+        this.memory32.fill(this.right, 0, 0, this.capacity);
+        this.memory8.fill(this.balance, 0x55, 0, Math.ceil(this.capacity / 4));
+        this.memory8.fill(this.height, 0, 0, this.capacity);
 
-        this.memory32.fill(this.keys, UNKNOWN, 0);
-        this.memory32.fill(this.values, UNKNOWN, 0);
-        this.memory32.fill(this.left, UNKNOWN, 0);
-        this.memory32.fill(this.right, UNKNOWN, 0);
-
-        this.memory8.fill(this.balance, 0, 0);
-        this.memory8.fill(this.height, 0, 0);
-
-        this.memory32.fill(this.recycle, UNKNOWN, 0);
-
-        this.root = UNKNOWN;
-        this.pointer = UNKNOWN;
+        this.root = 0;
+        this.nextIndex = 1;
+        this.freeHead = 0;
         this.size = 0;
     }
 
-    getBalance(balance, cursor) {
-        const bytecursor = cursor >>> 2;
-        const shift = (cursor & 3) << 1;
-        return ((balance[bytecursor] >>> shift) & 3) - 1;
+    growArena32(arena, oldLength, newLength) {
+        this.memory32.realloc(arena);
+        this.memory32.fill(arena, 0, oldLength, newLength);
     }
 
-    setBalance(balance, cursor, value) {
-        const bytecursor = cursor >>> 2;
-        const shift = (cursor & 3) << 1;
-        const mask = 3 << shift;
-        balance[bytecursor] = (balance[bytecursor] & ~mask) | ((value + 1) << shift);
-    }
-
-    balanceFactor(cursor, left, right, height) {
-        if (cursor === UNKNOWN) return 0;
-        const leftHeight = left[cursor] === UNKNOWN ? 0 : height[left[cursor]];
-        const rightHeight = right[cursor] === UNKNOWN ? 0 : height[right[cursor]];
-        return rightHeight - leftHeight;
-    }
-
-    growAreana() {
-        if (this.pointer === UNKNOWN) return;
-        if (this.pointer + 1 > this.memory32.size(this.keys)) {
-            this.memory32.realloc(this.keys);
-            this.memory32.realloc(this.values);
-            this.memory32.realloc(this.left);
-            this.memory32.realloc(this.right);
-            this.balance = this.memory8.realloc();
-            this.height = this.memory8.realloc();
-
-            this.memory32.realloc(this.recycle);
-
-            this.memory32.fill(this.keys, UNKNOWN, 0);
-            this.memory32.fill(this.values, UNKNOWN, 0);
-            this.memory32.fill(this.left, UNKNOWN, 0);
-            this.memory32.fill(this.right, UNKNOWN, 0);
-
-            this.memory8.fill(this.balance, 0, 0);
-            this.memory8.fill(this.height, 0, 0);
-
-        }
-    }
-
-    encodeLeft(parent) {
-        return (parent & 0x7FFFFFFF) | 0x80000000;
-    }
-
-    encodeRight(parent) {
-        return parent & 0x7FFFFFFF;
-    }
-
-    decodeParent(entry) {
-        return entry & 0x7FFFFFFF;
-    }
-
-    decodeDirection(entry) {
-        return entry >>> 31;
-    }
-
-    update(cursor, left, right, balance, height) {
-        const leftHeight = left[cursor] === UNKNOWN ? 0 : height[left[cursor]];
-        const rightHeight = right[cursor] === UNKNOWN ? 0 : height[right[cursor]];
-        const nodeHeight = 1 + Math.max(leftHeight, rightHeight);
-        const factor = rightHeight - leftHeight;
-
-        height[cursor] = nodeHeight;
-
-        if (factor >= -1 && factor <= 1) {
-            this.setBalance(balance, cursor, factor);
-        }
-    }
-
-    rotateLeft(cursor, left, right, balance, height) {
-        const pivot = right[cursor];
-        right[cursor] = left[pivot];
-        left[pivot] = cursor;
-
-        this.update(cursor, left, right, balance, height);
-        this.update(pivot, left, right, balance, height);
-
-        return pivot;
-    }
-
-    rotateRight(cursor, left, right, balance, height) {
-        const pivot = left[cursor];
-        left[cursor] = right[pivot];
-        right[pivot] = cursor;
-
-        this.update(cursor, left, right, balance, height);
-        this.update(pivot, left, right, balance, height);
-
-        return pivot;
-    }
-
-
-    insert(key, value) {
-        this.growAreana();
-        this.memory32.withView(this.keys, this.values, this.left, this.right, this.recycle, (keys, values, left, right, recycle) => {
-            this.memory8.withView(this.balance, this.height, (balance, height) => {
-
-                if (this.root === UNKNOWN && this.pointer === UNKNOWN) {
-                    this.pointer = 0;
-                    keys[this.pointer] = key;
-                    values[this.pointer] = value;
-                    left[this.pointer] = UNKNOWN;
-                    right[this.pointer] = UNKNOWN;
-                    height[this.pointer] = 0;
-                    this.setBalance(balance, this.pointer, 0);
-                    this.root = this.pointer;
-                    this.size++;
-                    return
-                } else if (this.root === UNKNOWN || this.pointer === UNKNOWN) throw new Error("Invalid BST root");
-                let cursor = this.root;
-                let newNode;
-                while (true) {
-                    if (keys[cursor] === UNKNOWN) {
-                        if (this.memory32.length(this.recycle) > 0) {
-                            newNode = this.memory32.pop(recycle);
-                        } else {
-                            newNode = this.pointer++;
-                        }
-                        keys[newNode] = key;
-                        values[newNode] = value;
-                        left[newNode] = UNKNOWN;
-                        right[newNode] = UNKNOWN;
-                        height[newNode] = 0;
-                        this.setBalance(balance, newNode, 0);
-                        const encoded = this.memory32.peek(this.stack);
-                        const decoded = this.decodeParent(encoded);
-                        if (this.decodeDirection(encoded) === LEFT) {
-                            left[decoded] = newNode;
-                        } else {
-                            right[decoded] = newNode;
-                        }
-                        cursor = newNode;
-                        this.size++;
-                        break;
-                    }
-                    if (key === keys[cursor]) {
-                        values[cursor] = value;
-                        this.memory32.clear(this.stack, UNKNOWN);
-                        return;
-                    }
-                    if (key < keys[cursor]) {
-                        this.memory32.push(this.stack, this.encodeLeft(cursor));
-                        cursor = left[cursor];
-                        continue;
-                    }
-                    if (key > keys[cursor]) {
-                        this.memory32.push(this.stack, this.encodeRight(cursor));
-                        cursor = right[cursor];
-                        continue;
-                    }
-                }
-
-                while (true) {
-                    if (cursor === UNKNOWN) {
-                        this.memory32.clear(this.stack, UNKNOWN);
-                        return;
-                    }
-                    const factor = this.balanceFactor(cursor, left, right, height);
-                    if (factor > 1) {
-                        if (this.balanceFactor(right[cursor], left, right, height) < 0) {
-                            right[cursor] = this.rotateRight(right[cursor], left, right, balance, height);
-                        }
-                        cursor = this.rotateLeft(cursor, left, right, balance, height);                        
-                    }
-                    if (factor < -1) {
-                        if (this.balanceFactor(left[cursor], left, right, height) > 0) {
-                            left[cursor] = this.rotateLeft(left[cursor], left, right, balance, height);
-                        }
-                        cursor = this.rotateRight(cursor, left, right, balance, height);
-                    }
-                    const encoded = this.memory32.pop(this.stack);
-                    const decoded = this.decodeParent(encoded);
-                    if (this.decodeDirection(encoded) === LEFT) {
-                        left[decoded] = cursor;
-                    } else {
-                        right[decoded] = cursor;
-                    }
-                    cursor = decoded;
-                }
-            })
-        })
-    }
-
-
-
-
-
-
-
-    growArena(arena, oldLength, newLength) {
-        arena.memory.realloc(arena.handler);
-        if (newLength > oldLength) {
-            arena.memory.fill(arena.handler, 0, oldLength, newLength);
-        }
+    growArena8(arena, oldLength, newLength) {
+        this.memory8.realloc(arena);
+        this.memory8.fill(arena, 0, oldLength, newLength);
     }
 
     ensureCapacity() {
-        if (this.nextcursor < this.capacity || this.freeHead !== 0) return;
+        if (this.nextIndex < this.capacity || this.freeHead !== 0) return;
 
         const oldCapacity = this.capacity;
         const newCapacity = oldCapacity * 2;
 
-        this.growArena(this.keys, oldCapacity, newCapacity);
-        this.growArena(this.left, oldCapacity, newCapacity);
-        this.growArena(this.right, oldCapacity, newCapacity);
-        this.growArena(this.balance, Math.ceil(oldCapacity / 4), Math.ceil(newCapacity / 4));
-        this.growArena(this.height, oldCapacity, newCapacity);
+        this.growArena32(this.keys, oldCapacity, newCapacity);
+        this.growArena32(this.left, oldCapacity, newCapacity);
+        this.growArena32(this.right, oldCapacity, newCapacity);
+        this.growArena8(this.balance, Math.ceil(oldCapacity / 4), Math.ceil(newCapacity / 4));
+        this.growArena8(this.height, oldCapacity, newCapacity);
 
         this.capacity = newCapacity;
     }
 
     withViews(callback) {
-        this.memory64.withView(this.keys, keys => {
-            this.memory32.withView(this.left, this.right, (left, right) => {
-                this.memory8.withView(this.balance, this.height, (balance, height) => {
-                    return callback(keys, left, right, balance, height);
-                });
+        return this.memory32.withView(this.keys, this.left, this.right, (keys, left, right) => {
+            return this.memory8.withView(this.balance, this.height, (balance, height) => {
+                return callback(keys, left, right, balance, height);
+
             });
         });
     }
 
+    getBalance(balance, index) {
+        const byteIndex = index >>> 2;
+        const shift = (index & 3) << 1;
+        return ((balance[byteIndex] >>> shift) & 3) - 1;
+    }
 
+    setBalance(balance, index, value) {
+        const byteIndex = index >>> 2;
+        const shift = (index & 3) << 1;
+        const mask = 3 << shift;
+        balance[byteIndex] = (balance[byteIndex] & ~mask) | ((value + 1) << shift);
+    }
 
-    balanceFactor(cursor, left, right, height) {
-        if (cursor === UNKNOW) return 0;
-        const leftHeight = left[cursor] === UNKNOW ? 0 : height[left[cursor]];
-        const rightHeight = right[cursor] === UNKNOW ? 0 : height[right[cursor]];
+    balanceFactor(index, left, right, height) {
+        if (index === 0) return 0;
+        const leftHeight = left[index] === 0 ? 0 : height[left[index]];
+        const rightHeight = right[index] === 0 ? 0 : height[right[index]];
         return rightHeight - leftHeight;
     }
 
-    update(cursor, left, right, balance, height) {
-        const leftHeight = left[cursor] === 0 ? 0 : height[left[cursor]];
-        const rightHeight = right[cursor] === 0 ? 0 : height[right[cursor]];
+    update(index, left, right, balance, height) {
+        const leftHeight = left[index] === 0 ? 0 : height[left[index]];
+        const rightHeight = right[index] === 0 ? 0 : height[right[index]];
         const nodeHeight = 1 + Math.max(leftHeight, rightHeight);
         const factor = rightHeight - leftHeight;
 
-        height[cursor] = nodeHeight;
+        height[index] = nodeHeight;
 
         if (factor >= -1 && factor <= 1) {
-            this.setBalance(balance, cursor, factor);
+            this.setBalance(balance, index, factor);
         }
 
         return nodeHeight;
     }
 
-    rotateLeft(cursor, left, right, balance, height) {
-        const pivot = right[cursor];
-        right[cursor] = left[pivot];
-        left[pivot] = cursor;
+    rotateLeft(index, left, right, balance, height) {
+        const pivot = right[index];
+        right[index] = left[pivot];
+        left[pivot] = index;
 
-        this.update(cursor, left, right, balance, height);
+        this.update(index, left, right, balance, height);
         this.update(pivot, left, right, balance, height);
 
         return pivot;
     }
 
-    rotateRight(cursor, left, right, balance, height) {
-        const pivot = left[cursor];
-        left[cursor] = right[pivot];
-        right[pivot] = cursor;
+    rotateRight(index, left, right, balance, height) {
+        const pivot = left[index];
+        left[index] = right[pivot];
+        right[pivot] = index;
 
-        this.update(cursor, left, right, balance, height);
+        this.update(index, left, right, balance, height);
         this.update(pivot, left, right, balance, height);
 
         return pivot;
     }
 
-    rebalance(cursor, left, right, balance, height) {
-        if (cursor === 0) return 0;
+    rebalance(index, left, right, balance, height) {
+        if (index === 0) return 0;
 
-        this.update(cursor, left, right, balance, height);
-        const factor = this.balanceFactor(cursor, left, right, height);
+        this.update(index, left, right, balance, height);
+        const factor = this.balanceFactor(index, left, right, height);
 
         if (factor > 1) {
-            if (this.balanceFactor(right[cursor], left, right, height) < 0) {
-                right[cursor] = this.rotateRight(right[cursor], left, right, balance, height);
+            if (this.balanceFactor(right[index], left, right, height) < 0) {
+                right[index] = this.rotateRight(right[index], left, right, balance, height);
             }
-            return this.rotateLeft(cursor, left, right, balance, height);
+            return this.rotateLeft(index, left, right, balance, height);
         }
 
         if (factor < -1) {
-            if (this.balanceFactor(left[cursor], left, right, height) > 0) {
-                left[cursor] = this.rotateLeft(left[cursor], left, right, balance, height);
+            if (this.balanceFactor(left[index], left, right, height) > 0) {
+                left[index] = this.rotateLeft(left[index], left, right, balance, height);
             }
-            return this.rotateRight(cursor, left, right, balance, height);
+            return this.rotateRight(index, left, right, balance, height);
         }
 
-        return cursor;
+        return index;
     }
 
     allocateNode(key, keys, left, right, balance, height) {
-        const cursor = this.freeHead !== 0 ? this.freeHead : this.nextcursor++;
+        const index = this.freeHead !== 0 ? this.freeHead : this.nextIndex++;
 
         if (this.freeHead !== 0) {
-            this.freeHead = left[cursor];
+            this.freeHead = left[index];
         }
 
-        keys[cursor] = key;
-        left[cursor] = 0;
-        right[cursor] = 0;
-        height[cursor] = 1;
-        this.setBalance(balance, cursor, 0);
+        keys[index] = key;
+        left[index] = 0;
+        right[index] = 0;
+        height[index] = 1;
+        this.setBalance(balance, index, 0);
         this.size++;
 
-        return cursor;
+        return index;
     }
 
-    releaseNode(cursor, left, right, balance, height) {
-        left[cursor] = this.freeHead;
-        right[cursor] = 0;
-        height[cursor] = 0;
-        this.setBalance(balance, cursor, 0);
-        this.freeHead = cursor;
+    releaseNode(index, left, right, balance, height) {
+        left[index] = this.freeHead;
+        right[index] = 0;
+        height[index] = 0;
+        this.setBalance(balance, index, 0);
+        this.freeHead = index;
     }
 
     insertNode(root, key, keys, left, right, balance, height) {
@@ -415,8 +229,8 @@ export class AVLTree {
     }
 
     insert(key) {
-        if (typeof key !== "number" || !Number.isFinite(key)) {
-            throw new TypeError("key must be a finite number");
+        if (!Number.isInteger(key) || key < 0 || key > 0xFFFFFFFF) {
+            throw new RangeError("key must be an unsigned 32-bit integer");
         }
 
         this.ensureCapacity();
@@ -430,11 +244,11 @@ export class AVLTree {
 
     has(key) {
         return this.withViews((keys, left, right) => {
-            let cursor = this.root;
+            let index = this.root;
 
-            while (cursor !== 0) {
-                if (key === keys[cursor]) return true;
-                cursor = key < keys[cursor] ? left[cursor] : right[cursor];
+            while (index !== 0) {
+                if (key === keys[index]) return true;
+                index = key < keys[index] ? left[index] : right[index];
             }
 
             return false;
@@ -443,11 +257,11 @@ export class AVLTree {
 
     get(key) {
         return this.withViews((keys, left, right) => {
-            let cursor = this.root;
+            let index = this.root;
 
-            while (cursor !== 0) {
-                if (key === keys[cursor]) return keys[cursor];
-                cursor = key < keys[cursor] ? left[cursor] : right[cursor];
+            while (index !== 0) {
+                if (key === keys[index]) return keys[index];
+                index = key < keys[index] ? left[index] : right[index];
             }
 
             return undefined;
@@ -466,35 +280,35 @@ export class AVLTree {
         return this.withViews((keys, left, right, balance, height) => {
             const visited = new Set();
 
-            const visit = (cursor, min, max) => {
-                if (cursor === 0) return { height: 0, count: 0 };
+            const visit = (index, min, max) => {
+                if (index === 0) return { height: 0, count: 0 };
 
-                if (visited.has(cursor)) {
-                    throw new Error(`Cycle or duplicate node reference at cursor ${cursor}`);
+                if (visited.has(index)) {
+                    throw new Error(`Cycle or duplicate node reference at index ${index}`);
                 }
-                visited.add(cursor);
+                visited.add(index);
 
-                const key = keys[cursor];
+                const key = keys[index];
 
                 if (!(key > min && key < max)) {
-                    throw new Error(`BST ordering violation at node ${cursor}`);
+                    throw new Error(`BST ordering violation at node ${index}`);
                 }
 
-                const l = visit(left[cursor], min, key);
-                const r = visit(right[cursor], key, max);
+                const l = visit(left[index], min, key);
+                const r = visit(right[index], key, max);
                 const expectedHeight = 1 + Math.max(l.height, r.height);
                 const expectedBalance = r.height - l.height;
 
                 if (Math.abs(expectedBalance) > 1) {
-                    throw new Error(`AVL balance violation at node ${cursor}`);
+                    throw new Error(`AVL balance violation at node ${index}`);
                 }
 
-                if (height[cursor] !== expectedHeight) {
-                    throw new Error(`Height mismatch at node ${cursor}`);
+                if (height[index] !== expectedHeight) {
+                    throw new Error(`Height mismatch at node ${index}`);
                 }
 
-                if (this.getBalance(balance, cursor) !== expectedBalance) {
-                    throw new Error(`Packed balance mismatch at node ${cursor}`);
+                if (this.getBalance(balance, index) !== expectedBalance) {
+                    throw new Error(`Packed balance mismatch at node ${index}`);
                 }
 
                 return { height: expectedHeight, count: l.count + r.count + 1 };

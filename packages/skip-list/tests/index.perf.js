@@ -40,6 +40,18 @@ function runBenchmark() {
     console.log(`${list.count} elementos na lista`);
     console.log(`[Teste de busca - get(key)] ${opsPerSec.toLocaleString(undefined, { maximumFractionDigits: 2 })} ops/sec (${mOps.toFixed(2)} MOps/s) - Tempo: ${duration.toFixed(2)}ms`);
 
+    start = performance.now();
+    for (let [key, value] of list) {
+        if (key !== value) console.log(`error ${key}, ${value}`);
+    }
+    duration = performance.now() - start;
+    opsPerSec = (iterations / (duration / 1000));
+    mOps = opsPerSec / 1_000_000;
+    console.log(`${list.count} elementos na lista`);
+    console.log(`[Teste de busca - *iterator(lane0)] ${opsPerSec.toLocaleString(undefined, { maximumFractionDigits: 2 })} ops/sec (${mOps.toFixed(2)} MOps/s) - Tempo: ${duration.toFixed(2)}ms`);
+
+
+
 
     // Teste de remoção (deleteFirst)
     start = performance.now();
