@@ -1,8 +1,11 @@
 import Balloc from "balloc";
+import {encode, decode} from "cbor-x";
 
 const INITIAL_CAPACITY = 16;
 
 export class AVLTree {
+    static #token = Symbol("AVLTree");
+
     constructor(capacity = INITIAL_CAPACITY) {
         if (!Number.isSafeInteger(capacity) || capacity < 2 || capacity > 0x40000000) {
             throw new RangeError("capacity must be an integer in [2, 0x40000000]");
@@ -324,7 +327,8 @@ export class AVLTree {
                 valid: true,
                 size: result.count,
                 height: result.height,
-                capacity: this.capacity
+                capacity: this.capacity,
+                head: this.memory32.get(this.keys, this.root)
             };
         });
     }
