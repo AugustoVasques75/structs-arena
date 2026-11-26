@@ -9,13 +9,14 @@ export class AVLTree {
     constructor(capacity = INITIAL_CAPACITY, data) {
         if (capacity === AVLTree.#token) {
             try {
-                const pack = decode(seed);
+                const pack = decode(data);
                 if (pack.format !== "AVLTree") throw new TypeError(`Não é possivel ler a estrutura. Esperada AVLTree, rebecida v${pack.format ?? "null"}.`);
                 if (pack.version !== 1) throw new RangeError(`Versão de dump inválido. Esperada v1, rebecida v${pack.version ?? "null"}.`);
                 this.root = pack.root;
                 this.nextIndex = pack.nextIndex;
                 this.freeHead = pack.freeHead;
                 this.size = pack.size;
+                this.capacity = pack.capacity;
 
                 this.memory32 = new Balloc(1024, "32u");
                 this.memory8 = new Balloc(1024, "8u");
@@ -65,9 +66,10 @@ export class AVLTree {
             root: this.root,
             nextIndex: this.nextIndex,
             freeHead: this.freeHead,
-            size: this.size = 0,
+            size: this.size,
+            capacity: this.capacity,
             data: {
-                key: this.memory32.dump(this.keys),
+                keys: this.memory32.dump(this.keys),
                 left: this.memory32.dump(this.left),
                 right: this.memory32.dump(this.right),
                 balance: this.memory8.dump(this.balance),
