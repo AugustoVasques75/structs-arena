@@ -6,31 +6,56 @@ const INITIAL_CAPACITY = 16;
 export class AVLTree {
     static #token = Symbol("AVLTree");
 
-    constructor(capacity = INITIAL_CAPACITY) {
-        if (!Number.isSafeInteger(capacity) || capacity < 2 || capacity > 0x40000000) {
-            throw new RangeError("capacity must be an integer in [2, 0x40000000]");
+    constructor(capacity = INITIAL_CAPACITY, data) {
+        if (capacity === AVLTree.#token) {
+            try {
+                const pack = decode(seed);
+                if (pack.format !== "AVLTree") throw new TypeError(`Não é possivel ler a estrutura. Esperada AVLTree, rebecida v${pack.format ?? "null"}.`);
+                if (pack.version !== 1) throw new RangeError(`Versão de dump inválido. Esperada v1, rebecida v${pack.version ?? "null"}.`);
+                this.root = pack.root;
+                this.nextIndex = pack.nextIndex;
+                this.freeHead = pack.freeHead;
+                this.size = pack.size;
+
+                this.memory32 = new Balloc(1024, "32u");
+                this.memory8 = new Balloc(1024, "8u");
+
+                this.keys = this.memory32.load(pack.data.keys);
+                this.left = this.memory32.load(pack.data.left);
+                this.right = this.memory32.load(pack.data.right);
+                this.balance = this.memory8.load(pack.data.balance);
+                this.height = this.memory8.load(pack.data.height);
+                
+            } catch (e) {
+                throw new AVLTreeDeserializationError("Não foi possivel desserializar o pacote de dados. Mais detalhes em cause...", { cause: e });
+            }
+
+        } else {
+            if (!Number.isSafeInteger(capacity) || capacity < 2 || capacity > 0x40000000) {
+                throw new RangeError("capacity must be an integer in [2, 0x40000000]");
+            }
+
+            this.capacity = 2 ** Math.ceil(Math.log2(capacity));
+            this.memory32 = new Balloc(1024, "32u");
+            this.memory8 = new Balloc(1024, "8u");
+
+            this.keys = this.memory32.alloc(this.capacity);
+            this.left = this.memory32.alloc(this.capacity);
+            this.right = this.memory32.alloc(this.capacity);
+            this.balance = this.memory8.alloc(this.capacity);
+            this.height = this.memory8.alloc(this.capacity);
+
+            this.memory32.fill(this.keys, 0, 0, this.capacity);
+            this.memory32.fill(this.left, 0, 0, this.capacity);
+            this.memory32.fill(this.right, 0, 0, this.capacity);
+            this.memory8.fill(this.balance, 0x55, 0, Math.ceil(this.capacity / 4));
+            this.memory8.fill(this.height, 0, 0, this.capacity);
+
+            this.root = 0;
+            this.nextIndex = 1;
+            this.freeHead = 0;
+            this.size = 0;
         }
-
-        this.capacity = 2 ** Math.ceil(Math.log2(capacity));
-        this.memory32 = new Balloc(1024, "32u");
-        this.memory8 = new Balloc(1024, "8u");
-
-        this.keys = this.memory32.alloc(this.capacity);
-        this.left = this.memory32.alloc(this.capacity);
-        this.right = this.memory32.alloc(this.capacity);
-        this.balance = this.memory8.alloc(this.capacity, true);
-        this.height = this.memory8.alloc(this.capacity);
-
-        this.memory32.fill(this.keys, 0, 0, this.capacity);
-        this.memory32.fill(this.left, 0, 0, this.capacity);
-        this.memory32.fill(this.right, 0, 0, this.capacity);
-        this.memory8.fill(this.balance, 0x55, 0, Math.ceil(this.capacity / 4));
-        this.memory8.fill(this.height, 0, 0, this.capacity);
-
-        this.root = 0;
-        this.nextIndex = 1;
-        this.freeHead = 0;
-        this.size = 0;
     }
 
     dump() {
@@ -353,5 +378,18 @@ export class AVLTree {
                 head: this.memory32.get(this.keys, this.root)
             };
         });
+    }
+}
+
+export class AVLTreeDeserializationError extends Error {
+    /**
+     * Inicializa uma nova exceção de desserialização da AVLTree.
+     *
+     * @param {string} message Mensagem descritiva da falha.
+     * @param {ErrorOptions} [options] Opções adicionais da exceção,
+     * incluindo a causa original em cause.
+     */
+    constructor(message, options) {
+        super(message, options);
     }
 }
