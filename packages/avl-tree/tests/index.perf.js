@@ -20,7 +20,7 @@ function runBenchmark() {
 
     console.log("Inicializando Validador");
     console.log(tree.validate());
-     console.log("Inicializando Validador");
+    
 
 
     // Teste de travessia (has)
@@ -35,6 +35,21 @@ function runBenchmark() {
     console.log(`[Teste de existencia com chaves existentes - has(key)] ${opsPerSec.toLocaleString(undefined, { maximumFractionDigits: 2 })} ops/sec (${mOps.toFixed(2)} MOps/s) - Tempo: ${duration.toFixed(2)}ms`);
 
 
+start = performance.now();
+let count = 0;
+for (const [key, value] of tree.inBetween(400_000, 600_000)) {
+    count++;
+}
+
+duration = performance.now() - start;
+opsPerSec =(iterations / (duration / 1000));
+mOps = opsPerSec / 1_000_000;
+
+console.log(`${count} elementos percorridos`);
+console.log(`[Teste de intervalo - inBetween(start, end)] ${opsPerSec.toLocaleString(undefined, { maximumFractionDigits: 2 })} ops/sec (${mOps.toFixed(2)} MOps/s) - Tempo: ${duration.toFixed(2)}ms`);
+
+
+
     // Teste de remoção (deleteFirst)
     start = performance.now();
     for (let i = 0; i < iterations; i++) {
@@ -45,6 +60,9 @@ function runBenchmark() {
     mOps = opsPerSec / 1_000_000;
     console.log(`${tree.size} elementos na lista`);
     console.log(`[Teste de remoção - delete(key)] ${opsPerSec.toLocaleString(undefined, { maximumFractionDigits: 2 })} ops/sec (${mOps.toFixed(2)} MOps/s) - Tempo: ${duration.toFixed(2)}ms`);
+    
+    console.log("Inicializando Validador");
+    console.log(tree.validate());
 }
 
 

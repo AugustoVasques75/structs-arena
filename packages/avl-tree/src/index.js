@@ -40,7 +40,7 @@ export class AVLTree {
                 this.balance = this.memory8.load(pack.data.balance);
                 this.height = this.memory8.load(pack.data.height);
 
-                this.value = pack.value;
+                this.value = pack.data.value;
 
             } catch (e) {
                 throw new AVLTreeDeserializationError(
@@ -77,6 +77,7 @@ export class AVLTree {
             this.nextIndex = 1;
             this.freeHead = 0;
             this.size = 0;
+            this.arrangement = 0;
         }
     }
 
@@ -465,7 +466,11 @@ export class AVLTree {
                 height
             );
 
-            return this.size !== oldSize;
+            const inserted = this.size !== oldSize;
+
+            if (inserted) this.arrangement++;
+
+            return inserted;
         });
     }
 
@@ -489,8 +494,173 @@ export class AVLTree {
                 height
             );
 
+            if (this._deleteRemoved) this.arrangement++;
+
             return this._deleteRemoved;
         });
+    }
+
+
+    *inOrder() {
+        const version = this.arrangement;
+        const stack = [];
+        let current = this.root;
+
+        while (current !== 0 || stack.length !== 0) {
+            const entry = this.withViews((keys, left, right) => {
+                if (version !== this.arrangement) {
+                    throw new Error("AVLTree modified during iteration");
+                }
+
+                while (current !== 0) {
+                    stack.push(current);
+                    current = left[current];
+                }
+
+                const index = stack.pop();
+
+                current = right[index];
+
+                const key = keys[index];
+
+                return [key, this.value[key]];
+            });
+
+            yield entry;
+        }
+    }
+
+    *preOrder() {
+        const version = this.arrangement;
+        const stack = this.root === 0 ? [] : [this.root];
+
+        while (stack.length !== 0) {
+            const entry = this.withViews((keys, left, right) => {
+                if (version !== this.arrangement) {
+                    throw new Error("AVLTree modified during iteration");
+                }
+
+                const index = stack.pop();
+
+                if (right[index] !== 0) stack.push(right[index]);
+                if (left[index] !== 0) stack.push(left[index]);
+
+                const key = keys[index];
+
+                return [key, this.value[key]];
+            });
+
+            yield entry;
+        }
+    }
+
+    *postOrder() {
+        const version = this.arrangement;
+        const stack = [];
+        let current = this.root;
+        let lastVisited = 0;
+
+        while (current !== 0 || stack.length !== 0) {
+            const entry = this.withViews((keys, left, right) => {
+                if (version !== this.arrangement) {
+                    throw new Error("AVLTree modified during iteration");
+                }
+
+                while (current !== 0) {
+                    stack.push(current);
+                    current = left[current];
+                }
+
+                const index = stack[stack.length - 1];
+
+                if (right[index] !== 0 && right[index] !== lastVisited) {
+                    current = right[index];
+                    return null;
+                }
+
+                stack.pop();
+                lastVisited = index;
+
+                const key = keys[index];
+
+                return [key, this.value[key]];
+            });
+
+            if (entry !== null) yield entry;
+        }
+    }
+
+    *keys() {
+        for (const [key] of this.inOrder()) yield key;
+    }
+
+    *values() {
+        for (const [, value] of this.inOrder()) yield value;
+    }
+
+    *entries() {
+        yield* this.inOrder();
+    }
+
+    *[Symbol.iterator]() {
+        yield* this.inOrder();
+    }
+
+
+    *inBetween(start, end, inclusive = true) {
+        if (!Number.isInteger(start) || start < 0 || start > 0xFFFFFFFF) {
+            throw new RangeError("start must be an unsigned 32-bit integer");
+        }
+
+        if (!Number.isInteger(end) || end < 0 || end > 0xFFFFFFFF) {
+            throw new RangeError("end must be an unsigned 32-bit integer");
+        }
+
+        if (typeof inclusive !== "boolean") {
+            throw new TypeError("inclusive must be a boolean");
+        }
+
+        if (start > end) return;
+
+        const version = this.arrangement;
+        const stack = [];
+        let current = this.root;
+
+        while (current !== 0 || stack.length !== 0) {
+            const entry = this.withViews((keys, left, right) => {
+                if (version !== this.arrangement) {
+                    throw new Error("AVLTree modified during iteration");
+                }
+
+                while (current !== 0) {
+                    const key = keys[current];
+
+                    if (key < start || (!inclusive && key === start)) {
+                        current = right[current];
+                    } else {
+                        stack.push(current);
+                        current = left[current];
+                    }
+                }
+
+                if (stack.length === 0) return null;
+
+                const index = stack.pop();
+                const key = keys[index];
+
+                if (key > end || (!inclusive && key === end)) {
+                    return null;
+                }
+
+                current = right[index];
+
+                return [key, this.value[key]];
+            });
+
+            if (entry === null) return;
+
+            yield entry;
+        }
     }
 
     validate() {
