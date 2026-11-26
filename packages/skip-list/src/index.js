@@ -312,12 +312,9 @@ export class SkipList {
      * O resultado pode ser utilizado pelo método estático load()
      * para reconstruir uma instância da estrutura.
      *
-     * @param {object} [options={cursors:false}] Opções de serialização.
-     * Atualmente não utilizadas pela implementação.
-     *
      * @returns {Uint8Array} Pacote binário contendo o estado serializado em CBOR.
      */
-    dump(options = { cursors: false, }) {
+    dump() {
         return encode({
             format: "SkipList",
             version: 1,

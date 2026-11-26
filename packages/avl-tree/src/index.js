@@ -1,5 +1,5 @@
 import Balloc from "balloc";
-import {encode, decode} from "cbor-x";
+import { encode, decode } from "cbor-x";
 
 const INITIAL_CAPACITY = 16;
 
@@ -18,7 +18,7 @@ export class AVLTree {
         this.keys = this.memory32.alloc(this.capacity);
         this.left = this.memory32.alloc(this.capacity);
         this.right = this.memory32.alloc(this.capacity);
-        this.balance = this.memory8.alloc( this.capacity, true);
+        this.balance = this.memory8.alloc(this.capacity, true);
         this.height = this.memory8.alloc(this.capacity);
 
         this.memory32.fill(this.keys, 0, 0, this.capacity);
@@ -31,6 +31,28 @@ export class AVLTree {
         this.nextIndex = 1;
         this.freeHead = 0;
         this.size = 0;
+    }
+
+    dump() {
+        return encode({
+            format: "AVLTree",
+            version: 1,
+            root: this.root,
+            nextIndex: this.nextIndex,
+            freeHead: this.freeHead,
+            size: this.size = 0,
+            data: {
+                key: this.memory32.dump(this.keys),
+                left: this.memory32.dump(this.left),
+                right: this.memory32.dump(this.right),
+                balance: this.memory8.dump(this.balance),
+                height: this.memory8.dump(this.height),
+            }
+        });
+    }
+
+    static load(data) {
+        return new AVLTree(AVLTree.#token, data);
     }
 
     growArena32(arena, oldLength, newLength) {
