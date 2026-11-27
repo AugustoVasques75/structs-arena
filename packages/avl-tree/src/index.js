@@ -1,4 +1,3 @@
-
 import Balloc from "balloc";
 import { encode, decode } from "cbor-x";
 
@@ -41,14 +40,12 @@ export class AVLTree {
                 this.height = this.memory8.load(pack.data.height);
 
                 this.value = pack.data.value;
-
             } catch (e) {
                 throw new AVLTreeDeserializationError(
                     "Não foi possível desserializar o pacote de dados. Mais detalhes em cause...",
                     { cause: e }
                 );
             }
-
         } else {
             if (!Number.isSafeInteger(capacity) || capacity < 2 || capacity > 0x40000000) {
                 throw new RangeError("capacity must be an integer in [2, 0x40000000]");
@@ -125,35 +122,22 @@ export class AVLTree {
         this.growArena32(this.left, oldCapacity, newCapacity);
         this.growArena32(this.right, oldCapacity, newCapacity);
 
-        this.growArena8(
-            this.balance,
-            Math.ceil(oldCapacity / 4),
-            Math.ceil(newCapacity / 4)
-        );
-
+        this.growArena8(this.balance, Math.ceil(oldCapacity / 4), Math.ceil(newCapacity / 4));
         this.growArena8(this.height, oldCapacity, newCapacity);
 
         this.capacity = newCapacity;
     }
 
     withViews(callback) {
-        return this.memory32.withView(
-            this.keys,
-            this.left,
-            this.right,
-            (keys, left, right) => {
-                return this.memory8.withView(
-                    this.balance,
-                    this.height,
-                    (balance, height) => callback(keys, left, right, balance, height)
-                );
-            }
-        );
+        return this.memory32.withView(this.keys, this.left, this.right, (keys, left, right) => {
+            return this.memory8.withView(this.balance, this.height, (balance, height) => callback(keys, left, right, balance, height));
+        });
     }
 
     getBalance(balance, index) {
         const byteIndex = index >>> 2;
         const shift = (index & 3) << 1;
+
         return ((balance[byteIndex] >>> shift) & 3) - 1;
     }
 
@@ -181,9 +165,7 @@ export class AVLTree {
 
         height[index] = 1 + Math.max(leftHeight, rightHeight);
 
-        if (factor >= -1 && factor <= 1) {
-            this.setBalance(balance, index, factor);
-        }
+        if (factor >= -1 && factor <= 1) this.setBalance(balance, index, factor);
 
         return factor;
     }
@@ -219,13 +201,7 @@ export class AVLTree {
 
         if (factor > 1) {
             if (this.balanceFactor(right[index], left, right, height) < 0) {
-                right[index] = this.rotateRight(
-                    right[index],
-                    left,
-                    right,
-                    balance,
-                    height
-                );
+                right[index] = this.rotateRight(right[index], left, right, balance, height);
             }
 
             return this.rotateLeft(index, left, right, balance, height);
@@ -233,13 +209,7 @@ export class AVLTree {
 
         if (factor < -1) {
             if (this.balanceFactor(left[index], left, right, height) > 0) {
-                left[index] = this.rotateLeft(
-                    left[index],
-                    left,
-                    right,
-                    balance,
-                    height
-                );
+                left[index] = this.rotateLeft(left[index], left, right, balance, height);
             }
 
             return this.rotateRight(index, left, right, balance, height);
@@ -251,9 +221,7 @@ export class AVLTree {
     allocateNode(key, value, keys, left, right, balance, height) {
         const index = this.freeHead !== 0 ? this.freeHead : this.nextIndex++;
 
-        if (this.freeHead !== 0) {
-            this.freeHead = left[index];
-        }
+        if (this.freeHead !== 0) this.freeHead = left[index];
 
         keys[index] = key;
         left[index] = 0;
@@ -281,42 +249,15 @@ export class AVLTree {
     insertNode(root, key, value, keys, left, right, balance, height) {
         if (root === 0) {
             this._insertHeightChanged = true;
-
-            return this.allocateNode(
-                key,
-                value,
-                keys,
-                left,
-                right,
-                balance,
-                height
-            );
+            return this.allocateNode(key, value, keys, left, right, balance, height);
         }
 
         const oldHeight = height[root];
 
         if (key < keys[root]) {
-            left[root] = this.insertNode(
-                left[root],
-                key,
-                value,
-                keys,
-                left,
-                right,
-                balance,
-                height
-            );
+            left[root] = this.insertNode(left[root], key, value, keys, left, right, balance, height);
         } else if (key > keys[root]) {
-            right[root] = this.insertNode(
-                right[root],
-                key,
-                value,
-                keys,
-                left,
-                right,
-                balance,
-                height
-            );
+            right[root] = this.insertNode(right[root], key, value, keys, left, right, balance, height);
         } else {
             this._insertHeightChanged = false;
             return root;
@@ -346,14 +287,7 @@ export class AVLTree {
             return nextRoot;
         }
 
-        const nextLeft = this.removeMinimum(
-            left[root],
-            keys,
-            left,
-            right,
-            balance,
-            height
-        );
+        const nextLeft = this.removeMinimum(left[root], keys, left, right, balance, height);
 
         left[root] = nextLeft;
 
@@ -370,42 +304,23 @@ export class AVLTree {
         if (root === 0) {
             this._deleteRemoved = false;
             this._deleteHeightChanged = false;
-
             return 0;
         }
 
         const oldHeight = height[root];
 
         if (key < keys[root]) {
-            const nextLeft = this.removeNode(
-                left[root],
-                key,
-                keys,
-                left,
-                right,
-                balance,
-                height
-            );
+            const nextLeft = this.removeNode(left[root], key, keys, left, right, balance, height);
 
             if (!this._deleteRemoved) return root;
 
             left[root] = nextLeft;
-
         } else if (key > keys[root]) {
-            const nextRight = this.removeNode(
-                right[root],
-                key,
-                keys,
-                left,
-                right,
-                balance,
-                height
-            );
+            const nextRight = this.removeNode(right[root], key, keys, left, right, balance, height);
 
             if (!this._deleteRemoved) return root;
 
             right[root] = nextRight;
-
         } else {
             this.size--;
             delete this.value[key];
@@ -422,15 +337,7 @@ export class AVLTree {
                 return child;
             }
 
-            right[root] = this.removeMinimum(
-                right[root],
-                keys,
-                left,
-                right,
-                balance,
-                height
-            );
-
+            right[root] = this.removeMinimum(right[root], keys, left, right, balance, height);
             keys[root] = keys[this._minimumIndex];
 
             if (!this._deleteHeightChanged) return root;
@@ -455,16 +362,7 @@ export class AVLTree {
         return this.withViews((keys, left, right, balance, height) => {
             const oldSize = this.size;
 
-            this.root = this.insertNode(
-                this.root,
-                key,
-                value,
-                keys,
-                left,
-                right,
-                balance,
-                height
-            );
+            this.root = this.insertNode(this.root, key, value, keys, left, right, balance, height);
 
             const inserted = this.size !== oldSize;
 
@@ -484,22 +382,13 @@ export class AVLTree {
 
     delete(key) {
         return this.withViews((keys, left, right, balance, height) => {
-            this.root = this.removeNode(
-                this.root,
-                key,
-                keys,
-                left,
-                right,
-                balance,
-                height
-            );
+            this.root = this.removeNode(this.root, key, keys, left, right, balance, height);
 
             if (this._deleteRemoved) this.arrangement++;
 
             return this._deleteRemoved;
         });
     }
-
 
     *inOrder() {
         const version = this.arrangement;
@@ -508,9 +397,7 @@ export class AVLTree {
 
         while (current !== 0 || stack.length !== 0) {
             const entry = this.withViews((keys, left, right) => {
-                if (version !== this.arrangement) {
-                    throw new Error("AVLTree modified during iteration");
-                }
+                if (version !== this.arrangement) throw new Error("AVLTree modified during iteration");
 
                 while (current !== 0) {
                     stack.push(current);
@@ -521,9 +408,7 @@ export class AVLTree {
 
                 current = right[index];
 
-                const key = keys[index];
-
-                return [key, this.value[key]];
+                return [keys[index], this.value[keys[index]]];
             });
 
             yield entry;
@@ -536,18 +421,14 @@ export class AVLTree {
 
         while (stack.length !== 0) {
             const entry = this.withViews((keys, left, right) => {
-                if (version !== this.arrangement) {
-                    throw new Error("AVLTree modified during iteration");
-                }
+                if (version !== this.arrangement) throw new Error("AVLTree modified during iteration");
 
                 const index = stack.pop();
 
                 if (right[index] !== 0) stack.push(right[index]);
                 if (left[index] !== 0) stack.push(left[index]);
 
-                const key = keys[index];
-
-                return [key, this.value[key]];
+                return [keys[index], this.value[keys[index]]];
             });
 
             yield entry;
@@ -562,9 +443,7 @@ export class AVLTree {
 
         while (current !== 0 || stack.length !== 0) {
             const entry = this.withViews((keys, left, right) => {
-                if (version !== this.arrangement) {
-                    throw new Error("AVLTree modified during iteration");
-                }
+                if (version !== this.arrangement) throw new Error("AVLTree modified during iteration");
 
                 while (current !== 0) {
                     stack.push(current);
@@ -581,9 +460,7 @@ export class AVLTree {
                 stack.pop();
                 lastVisited = index;
 
-                const key = keys[index];
-
-                return [key, this.value[key]];
+                return [keys[index], this.value[keys[index]]];
             });
 
             if (entry !== null) yield entry;
@@ -606,7 +483,6 @@ export class AVLTree {
         yield* this.inOrder();
     }
 
-
     *inBetween(start, end, inclusive = true) {
         if (!Number.isInteger(start) || start < 0 || start > 0xFFFFFFFF) {
             throw new RangeError("start must be an unsigned 32-bit integer");
@@ -616,9 +492,7 @@ export class AVLTree {
             throw new RangeError("end must be an unsigned 32-bit integer");
         }
 
-        if (typeof inclusive !== "boolean") {
-            throw new TypeError("inclusive must be a boolean");
-        }
+        if (typeof inclusive !== "boolean") throw new TypeError("inclusive must be a boolean");
 
         if (start > end) return;
 
@@ -628,9 +502,7 @@ export class AVLTree {
 
         while (current !== 0 || stack.length !== 0) {
             const entry = this.withViews((keys, left, right) => {
-                if (version !== this.arrangement) {
-                    throw new Error("AVLTree modified during iteration");
-                }
+                if (version !== this.arrangement) throw new Error("AVLTree modified during iteration");
 
                 while (current !== 0) {
                     const key = keys[current];
@@ -648,9 +520,7 @@ export class AVLTree {
                 const index = stack.pop();
                 const key = keys[index];
 
-                if (key > end || (!inclusive && key === end)) {
-                    return null;
-                }
+                if (key > end || (!inclusive && key === end)) return null;
 
                 current = right[index];
 
@@ -668,9 +538,7 @@ export class AVLTree {
             const visited = new Set();
 
             const visit = (index, min, max) => {
-                if (index === 0) {
-                    return { height: 0, count: 0 };
-                }
+                if (index === 0) return { height: 0, count: 0 };
 
                 if (visited.has(index)) {
                     throw new Error(`Cycle or duplicate node reference at index ${index}`);
@@ -702,10 +570,7 @@ export class AVLTree {
                     throw new Error(`Packed balance mismatch at node ${index}`);
                 }
 
-                return {
-                    height: expectedHeight,
-                    count: l.count + r.count + 1
-                };
+                return { height: expectedHeight, count: l.count + r.count + 1 };
             };
 
             const result = visit(this.root, -Infinity, Infinity);
