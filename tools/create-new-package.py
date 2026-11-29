@@ -31,14 +31,13 @@ def create_vscode(vscode_dir, package_name):
   "configurations": [
     {{
       "type": "node",
-      "name": "vscode-jest-tests.v2.{package_name}",
+      "name": "vscode-vitest-tests.v2.{package_name}",
       "request": "launch",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["--experimental-vm-modules"],
+      
       "program": "${{workspaceFolder}}/node_modules/jest/bin/jest.js",
       "args": [
-        "--runInBand",
-        "--watchAll=false",
+        "run",
         "tests/index.test.js"
       ],      
       "cwd": "${{workspaceFolder}}",
@@ -71,8 +70,8 @@ def create_package_json(base_dir, package_name):
     "author": "",
     "keywords": [],
     "scripts": {{
-        "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js",
-         "test:debug": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js"
+        "test": "vitest run",
+        "test:watch": "vitest"
     }},
     "dependencies": {{
         "balloc": "^1.0.1"
