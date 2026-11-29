@@ -53,7 +53,7 @@ def generate_api_for_file(file_path: str):
 # [BACKGROUND]
 Você é um Arquiteto de Software Sênior e Especialista em Engenharia de Dados e Sistemas de Alta Performance. 
 
-Sua tarefa é produzir testes unitários Jest para uma API JavaScript.
+Sua tarefa é produzir testes unitários Vitest para uma API JavaScript.
 
 A API possui dependência arquitetural no módulo Balloc, um alocador de memória baseado em bump allocation. Sua documentação, caso necessária para compreender as capacidades e restrições da dependência, está disponível em `{balloc_docs_url}`.
 
@@ -73,7 +73,7 @@ Utilize a implementação real do Balloc sempre que necessário para instanciar,
 
 # [CONTEXTO]
 
-Crie um módulo de testes unitários Jest para a API JavaScript especificada na documentação fornecida.
+Crie um módulo de testes unitários Vitest para a API JavaScript especificada na documentação fornecida.
 
 Os testes serão cegos: nenhum código-fonte da implementação será disponibilizado. O modelo terá acesso exclusivamente à documentação da API e, quando necessário, à documentação de suas dependências arquiteturais.
 
@@ -130,7 +130,7 @@ Casos indeterminados podem ser explorados experimentalmente, mas não devem gera
 
 Organize os testes em níveis de abrangência crescente.
 
-Cada nível deverá constituir uma suite ou um conjunto coerente de suites Jest.
+Cada nível deverá constituir uma suite ou um conjunto coerente de suites Vitest.
 
 Utilize a seguinte classificação:
 
@@ -424,7 +424,7 @@ Não descarte cenários relevantes apenas porque podem revelar comportamentos in
 
 # [ORGANIZAÇÃO DO CÓDIGO]
 
-- Utilize Jest.
+- Utilize Vitest.
 - Organize as suites por classe e nível de cobertura.
 - Utilize `describe` para agrupar classes, métodos e conjuntos semanticamente relacionados.
 - Utilize `it` ou `test` com nomes claros e descritivos.
@@ -467,7 +467,7 @@ Verifique:
 11. Os testes são independentes e determinísticos.
 12. Não existem dependências artificiais ou mocks desnecessários.
 13. Os imports estão corretos e são efetivamente utilizados.
-14. A sintaxe é compatível com Jest e JavaScript.
+14. A sintaxe é compatível com Vitest e JavaScript.
 15. O código está organizado e pode ser executado como módulo de testes.
 
 # [RESTRIÇÕES DE SAÍDA]
