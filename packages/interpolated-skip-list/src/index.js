@@ -1,0 +1,285 @@
+import Balloc from "balloc";
+
+const DEFAULT_SEED = 0x9E3779B9;
+const MAX_CAPACITY = 0x80000000;
+
+class Xorshift32 {
+    #state;
+
+    constructor(seed) {
+        this.#state = seed >>> 0 || 1;
+    }
+
+    next() {
+        let x = this.#state;
+        x ^= x << 13;
+        x ^= x >>> 17;
+        x ^= x << 5;
+        this.#state = x >>> 0;
+        return this.#state;
+    }
+}
+
+export class InterpolatedSkipList {
+    #memory;
+    #keys;
+    #heights;
+    #links;
+    #free;
+    #values = Object.create(null);
+    #callback;
+    #random;
+    #probability;
+    #threshold;
+    #maxLevel;
+    #capacity;
+    #nextSlot = 1;
+    #size = 0;
+    #level = 1;
+
+    constructor({ callback, probability = 0.25, seed = DEFAULT_SEED, capacity = 16, maxLevel = 16 } = {}) {
+        if (callback !== undefined && typeof callback !== "function") throw new TypeError("callback must be a function");
+        if (!Number.isFinite(probability) || probability < 0 || probability > 1) throw new RangeError("probability must be between 0 and 1");
+        if (!Number.isSafeInteger(seed)) throw new RangeError("seed must be a safe integer");
+        if (!Number.isSafeInteger(capacity) || capacity < 2) throw new RangeError("capacity must be an integer greater than or equal to 2");
+        if (!Number.isInteger(maxLevel) || maxLevel < 1 || maxLevel > 32) throw new RangeError("maxLevel must be an integer between 1 and 32");
+        if (capacity * maxLevel >= MAX_CAPACITY) throw new RangeError("initial capacity exceeds Balloc limits");
+
+        this.#callback = callback;
+        this.#probability = probability;
+        this.#threshold = probability * 0x100000000;
+        this.#random = new Xorshift32(seed);
+        this.#maxLevel = maxLevel;
+        this.#capacity = capacity;
+        this.#memory = new Balloc(MAX_CAPACITY);
+        this.#keys = this.#memory.alloc(capacity, "64f");
+        this.#heights = this.#memory.alloc(capacity, "8u");
+        this.#links = this.#memory.alloc(capacity * maxLevel, "32u");
+        this.#free = this.#memory.alloc(capacity, "32u");
+        this.#memory.fillAll(this.#keys, 0);
+        this.#memory.fillAll(this.#heights, 0);
+        this.#memory.fillAll(this.#links, 0);
+    }
+
+    get size() {
+        return this.#size;
+    }
+
+    get height() {
+        return this.#level;
+    }
+
+    get probability() {
+        return this.#probability;
+    }
+
+    #validateKey(key) {
+        if (typeof key !== "number" || !Number.isFinite(key)) throw new TypeError("key must be a finite Number");
+    }
+
+    #ensureCapacity(required) {
+        while (required > this.#capacity) {
+            const capacity = this.#capacity * 2;
+            if (capacity * this.#maxLevel >= MAX_CAPACITY) throw new RangeError("Skip list capacity limit exceeded");
+            this.#memory.realloc(this.#keys, capacity);
+            this.#memory.realloc(this.#heights, capacity);
+            this.#memory.realloc(this.#links, capacity * this.#maxLevel);
+            this.#memory.fillAll(this.#keys, 0);
+            this.#memory.fillAll(this.#heights, 0);
+            this.#memory.fillAll(this.#links, 0);
+            this.#capacity = capacity;
+        }
+    }
+
+    #randomHeight() {
+        let height = 1;
+        while (height < this.#maxLevel && this.#random.next() < this.#threshold) height++;
+        return height;
+    }
+
+    #findPath(key) {
+        const path = new Uint32Array(this.#maxLevel);
+        let candidate = 0;
+
+        this.#memory.withView(this.#keys, this.#links, (keys, links) => {
+            for (let level = this.#level - 1; level >= 0; level--) {
+                let next = links[candidate * this.#maxLevel + level];
+                while (next !== 0 && keys[next] < key) {
+                    candidate = next;
+                    next = links[candidate * this.#maxLevel + level];
+                }
+                path[level] = candidate;
+            }
+        });
+
+        return path;
+    }
+
+    #findNode(key, path) {
+        return this.#memory.get(this.#links, path[0] * this.#maxLevel);
+    }
+
+    insert(key, value) {
+        this.#validateKey(key);
+        const path = this.#findPath(key);
+        const existing = this.#findNode(key, path);
+
+        if (existing !== 0 && this.#memory.get(this.#keys, existing) === key) {
+            this.#values[String(key)] = value;
+            return this;
+        }
+
+        const freeCount = this.#memory.occupied(this.#free);
+        if (freeCount === 0) this.#ensureCapacity(this.#nextSlot + 1);
+        const slot = freeCount > 0 ? this.#memory.pop(this.#free) : this.#nextSlot++;
+        const height = this.#randomHeight();
+
+        if (height > this.#level) {
+            for (let level = this.#level; level < height; level++) path[level] = 0;
+            this.#level = height;
+        }
+
+        this.#memory.withView(this.#keys, this.#heights, this.#links, (keys, heights, links) => {
+            keys[slot] = key;
+            heights[slot] = height;
+            const base = slot * this.#maxLevel;
+
+            for (let level = 0; level < height; level++) {
+                const predecessor = path[level];
+                const predecessorLink = predecessor * this.#maxLevel + level;
+                links[base + level] = links[predecessorLink];
+                links[predecessorLink] = slot;
+            }
+        });
+
+        this.#values[String(key)] = value;
+        this.#size++;
+        return this;
+    }
+
+    insertMany(entries) {
+        if (entries == null || typeof entries[Symbol.iterator] !== "function") throw new TypeError("entries must be iterable");
+        const batch = new Map();
+
+        for (const entry of entries) {
+            if (!Array.isArray(entry) || entry.length < 2) throw new TypeError("each entry must be a [key, value] pair");
+            this.#validateKey(entry[0]);
+            batch.set(entry[0], entry[1]);
+        }
+
+        this.#ensureCapacity(this.#nextSlot + batch.size);
+        const ordered = [...batch].sort((a, b) => a[0] - b[0]);
+        for (const [key, value] of ordered) this.insert(key, value);
+        return this;
+    }
+
+    get(key, callback = this.#callback) {
+        this.#validateKey(key);
+        const path = this.#findPath(key);
+        const node = this.#findNode(key, path);
+
+        if (node !== 0 && this.#memory.get(this.#keys, node) === key) return this.#values[String(key)];
+        if (this.#size < 2) throw new RangeError("Interpolation requires both predecessor and successor keys");
+        if (typeof callback !== "function") throw new TypeError("A callback is required for missing keys");
+
+        const predecessor = path[0];
+        const successor = this.#memory.get(this.#links, predecessor * this.#maxLevel);
+        if (predecessor === 0 || successor === 0) throw new RangeError("Interpolation requires both predecessor and successor keys");
+
+        const indexA = this.#memory.get(this.#keys, predecessor);
+        const indexB = this.#memory.get(this.#keys, successor);
+        const valueA = this.#values[String(indexA)];
+        const valueB = this.#values[String(indexB)];
+        const consolidate = value => {
+            this.insert(key, value);
+            return value;
+        };
+
+        return callback(indexA, valueA, indexB, valueB, key, consolidate);
+    }
+
+    has(key) {
+        this.#validateKey(key);
+        const path = this.#findPath(key);
+        const node = this.#findNode(key, path);
+        return node !== 0 && this.#memory.get(this.#keys, node) === key;
+    }
+
+    delete(key) {
+        this.#validateKey(key);
+        const path = this.#findPath(key);
+        const node = this.#findNode(key, path);
+        if (node === 0 || this.#memory.get(this.#keys, node) !== key) return false;
+
+        const height = this.#memory.get(this.#heights, node);
+        this.#memory.withView(this.#links, links => {
+            const base = node * this.#maxLevel;
+            for (let level = 0; level < height; level++) {
+                const predecessorLink = path[level] * this.#maxLevel + level;
+                links[predecessorLink] = links[base + level];
+                links[base + level] = 0;
+            }
+        });
+
+        this.#memory.set(this.#heights, node, 0);
+        this.#memory.set(this.#keys, node, 0);
+        this.#memory.push(this.#free, node) || this.#growFreeStackAndPush(node);
+        delete this.#values[String(key)];
+        this.#size--;
+
+        while (this.#level > 1 && this.#memory.get(this.#links, this.#level - 1) === 0) this.#level--;
+        return true;
+    }
+
+    #growFreeStackAndPush(node) {
+        this.#memory.realloc(this.#free);
+        this.#memory.push(this.#free, node);
+    }
+
+    deleteMany(keys) {
+        if (keys == null || typeof keys[Symbol.iterator] !== "function") throw new TypeError("keys must be iterable");
+        const batch = [...keys];
+        for (const key of batch) this.#validateKey(key);
+        let removed = 0;
+        for (const key of new Set(batch)) if (this.delete(key)) removed++;
+        return removed;
+    }
+
+    clear() {
+        this.#memory.fillAll(this.#keys, 0);
+        this.#memory.fillAll(this.#heights, 0);
+        this.#memory.fillAll(this.#links, 0);
+        this.#memory.clear(this.#free, 0);
+        this.#values = Object.create(null);
+        this.#nextSlot = 1;
+        this.#size = 0;
+        this.#level = 1;
+        return this;
+    }
+
+    *entries() {
+        const entries = [];
+        this.#memory.withView(this.#keys, this.#links, (keys, links) => {
+            let node = links[0];
+            while (node !== 0) {
+                entries.push([keys[node], this.#values[String(keys[node])]]);
+                node = links[node * this.#maxLevel];
+            }
+        });
+        yield* entries;
+    }
+
+    *keys() {
+        for (const [key] of this.entries()) yield key;
+    }
+
+    *values() {
+        for (const [, value] of this.entries()) yield value;
+    }
+
+    [Symbol.iterator]() {
+        return this.entries();
+    }
+}
+
+export default InterpolatedSkipList;
