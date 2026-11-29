@@ -33,8 +33,8 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
     });
 
     test("aceita um Balloc externo sem alterar o estado inicial", () => {
-      const memory = new Balloc(256, "32u", 64);
-      const list = new DoubledLinkedList(false, 256, "32u", 64, memory);
+      const memory = new Balloc(256, "32u");
+      const list = new DoubledLinkedList(false, 256, "32u", memory);
       expect(list.length).toBe(0);
       expect(list.current).toBeUndefined();
       expect(list.tail).toBeUndefined();
@@ -502,7 +502,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
 
     test("load aceita um alocador externo", () => {
       const original = makeList([5, 10, 15]);
-      const memory = new Balloc(256, "32u", 64);
+      const memory = new Balloc(256, "32u");
       const restored = DoubledLinkedList.load(original.dump(), {}, memory);
 
       expect(restored.length).toBe(3);
@@ -550,22 +550,17 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(factory.memory).toBeInstanceOf(Balloc);
     });
 
-    test.each([
-      [1, "32u", 64],
-      [0, "32u", 64],
-      [0x80000001, "32u", 64],
-      [3.14, "32u", 64],
-      [NaN, "32u", 64],
-      [128, "32u", 1],
-      [128, "32u", 0],
-      [128, "32u", 0x80000001]
-    ])("factory rejeita dimensões inválidas: %p", (memSize, bucketSize, metadataSize) => {
-      expect(() => new DoubledLinkedListFactory(memSize, bucketSize, metadataSize))
-        .toThrow(RangeError);
+    test.each([1, 0, 0x80000001, 3.14, NaN])("factory rejeita memSize inválido: %p", memSize => {
+      expect(() => new DoubledLinkedListFactory(memSize)).toThrow(RangeError);
     });
 
-    test("factory aceita os limites mínimos documentados", () => {
-      expect(() => new DoubledLinkedListFactory(2, "32u", 16)).not.toThrow();
+    test("factory rejeita bucketSize inválido", () => {
+      expect(() => new DoubledLinkedListFactory(128, "32x")).toThrow(RangeError);
+    });
+
+    test("factory exige capacidade suficiente para alocar os blocos da lista", () => {
+      expect(() => new DoubledLinkedListFactory(2)).toThrow(RangeError);
+      expect(() => new DoubledLinkedListFactory(3)).not.toThrow();
     });
 
     test("listas criadas pela mesma factory mantêm estados lógicos independentes", () => {
@@ -704,6 +699,23 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
 
         expect(collectValues(list)).toEqual([10, 30, 50]);
         expect(list.length).toBe(3);
+      });
+
+      test("compacta lacunas livres no fim após remover a cauda física", () => {
+        const list = createList([10, 20, 30, 40, 50, 60]);
+
+        list.next();
+        list.next();
+        list.next();
+        list.next();
+        list.next();
+        expect(list.delete()).toBe(50);
+        expect(list.deleteTail()).toBe(60);
+
+        list.insertTail(70);
+
+        expect(collectValues(list)).toEqual([10, 20, 30, 40, 70]);
+        expect(list.length).toBe(5);
       });
 
       test("reutiliza índices após múltiplas remoções não contíguas", () => {

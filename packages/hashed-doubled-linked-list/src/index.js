@@ -93,7 +93,7 @@ export class HashedDoubledLinkedList {
                 this.#cursorIdx = 0;
 
                 this.dataBus = pack.data.data;
-                this.idxBus = arg4 ?? new Balloc(128, pack.type ?? "32u", 64);
+                this.idxBus = arg4 ?? new Balloc(0x80000000, pack.type ?? "32u");
 
                 this.values = this.idxBus.load(pack.data.values);
                 this.idxNext = this.idxBus.load(pack.indexes.idxNext);
@@ -125,7 +125,7 @@ export class HashedDoubledLinkedList {
             }
         } else {
             this.dataBus = Object.create(null);
-            this.idxBus = arg5 ?? new Balloc(arg2 ?? 128, arg3 ?? "32u", arg4 ?? 64);
+            this.idxBus = arg5 ?? new Balloc(arg2 ?? 0x80000000, arg3 ?? "32u");
             this.#cyclic = arg1 ?? false;
 
             this.values = this.idxBus.alloc();
@@ -790,9 +790,7 @@ export class HashedDoubledLinkedList {
         this.idxBus.free(this.cursorFreeStack);
 
         this.dataBus = Object.create(null);
-        this.idxBus.gc();
-
-        this.values = this.idxBus.alloc();
+                this.values = this.idxBus.alloc();
         this.idxNext = this.idxBus.alloc();
         this.idxPrevious = this.idxBus.alloc();
         this.freeStack = this.idxBus.alloc();
@@ -967,7 +965,7 @@ export class HashedDoubledLinkedList {
             format: "HashedDoubledLinkedList",
             version: 1,
             cyclic: this.#cyclic,
-            type: this.dataBus.wordType,
+            type: this.dataBus.bucketSize,
             head: this.#head,
             tail: this.#tail,
             cursors: options.cursors,
@@ -1120,7 +1118,7 @@ export class HashedDoubledLinkedListFactory {
             }
         }
 
-        this.memory = new Balloc(memSize, bucketSize, metadataSize);
+        this.memory = new Balloc(memSize, bucketSize);
     }
 
     /**

@@ -65,7 +65,7 @@ export class HashedLinkedList {
                 this.#cursor = cursors ? pack.cursor : UNKNOWN;
                 this.#cursorIdx = cursors ? pack.cursorIdx : 0;
 
-                this.dataBus = new Balloc(128, "32u", 64);
+                this.dataBus = new Balloc(0x80000000, "32u");
                 this.hashTable = pack.data.values;
 
                 this.idxNext = this.dataBus.load(pack.indexes.idxNext);
@@ -117,7 +117,7 @@ export class HashedLinkedList {
             if (arg1 !== null && arg1 !== undefined && typeof arg1 !== "boolean") {
                 throw new TypeError("O argumento deve ser boolean, null ou undefined.");
             }
-            this.dataBus = new Balloc(128, "32u", 64);
+            this.dataBus = new Balloc(0x80000000, "32u");
             this.hashTable = Object.create(null);
             this.#cyclic = arg1 ?? false;
             this.idxNext = this.dataBus.alloc();
@@ -472,10 +472,7 @@ export class HashedLinkedList {
         for (let member in this.hashTable) delete this.hashTable[member];
 
 
-        this.dataBus.gc();
-        this.dataBus.gc();
-
-        this.idxNext = this.dataBus.alloc();
+                this.idxNext = this.dataBus.alloc();
         this.freeStack = this.dataBus.alloc();
         this.cursorStack = this.dataBus.alloc();
         this.cursorFreeStack = this.dataBus.alloc();
@@ -601,7 +598,7 @@ export class HashedLinkedList {
             format: "HashedLinkedList",
             version: 1,
             cyclic: this.#cyclic,
-            type: this.dataBus.wordType,
+            type: this.dataBus.bucketSize,
             head: this.#head,
             tail: this.#tail,
             cursors: options.cursors,
@@ -719,7 +716,7 @@ export class HashedLinkedListFactory {
      * @param {number} [metadataSize=64] Quantidade de bytes reservada para metadados de alocação no Balloc.
      */
     constructor(memSize = 128, metadataSize = 64) {
-        this.memory = new Balloc(memSize, "32u", metadataSize);
+        this.memory = new Balloc(memSize, "32u");
     }
 
     /**

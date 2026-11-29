@@ -20,7 +20,7 @@
     "minimatch": "11.0.1"
   },
   "dependencies": {
-    "balloc": "^2.0.0",
+    "balloc": "^2.0.1",
     "cbor-x": "^1.6.8"
   },
   "devDependencies": {

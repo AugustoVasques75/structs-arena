@@ -23,8 +23,8 @@ export class DoubledLinkedList {
      * @param {boolean} [cyclic=false] Define se a navegação pelos extremos da lista através de next() e previous() opera de forma circular.
      * @param {number} [memSize=128] Capacidade inicial de armazenamento em blocos alocada para os valores no barramento de dados.
      * @param {string} [bucketSize="32u"] Tipo numérico ou formato estrutural dos buckets aceito pelo Balloc (ex.: "32u").
-     * @param {number} [metadataSize=64] Espaço reservado em bytes ou palavras para cabeçalhos e metadados no Balloc.
      * @param {Balloc} [memory] Instância compartilhada opcional do Balloc para os valores dos nós. Quando omitida, uma nova instância é instanciada.
+     * @param {Balloc} [legacyMemory] Instância compartilhada na posição usada pela assinatura anterior com metadataSize; mantida por compatibilidade.
      *
      * @overload
      * @param {symbol} token Token interno de autorização DoubledLinkedList.#token.
@@ -66,7 +66,7 @@ export class DoubledLinkedList {
                 })
             }
         } else {
-            this.dataBus = arg5 ?? new Balloc(arg2 ?? 128, arg3 ?? "32u");
+            this.dataBus = arg5 ?? (arg4 instanceof Balloc ? arg4 : null) ?? new Balloc(arg2 ?? 0x80000000, arg3 ?? "32u");
             this.idxBus = new Balloc(this.dataBus.maxSize, "32u");
 
             this.#cyclic = arg1 ?? false;
@@ -107,6 +107,43 @@ export class DoubledLinkedList {
      * @param {*} value Valor a ser armazenado no nó recém-alocado.
      * @returns {number} O índice associado ao nó recém-criado ou reciclado.
      */
+    /**
+     * Libera um índice e compacta os espaços livres contíguos no fim dos blocos.
+     * @private
+     * @param {number} idx Índice do nó removido.
+     */
+    #releaseNode(idx) {
+        if (idx !== this.idxBus.occupied(this.idxNext) - 1) {
+            if (this.idxBus.occupied(this.freeStack) === this.idxBus.length(this.freeStack)) this.idxBus.realloc(this.freeStack);
+            this.idxBus.push(this.freeStack, idx);
+            return;
+        }
+
+        this.dataBus.pop(this.values);
+        this.idxBus.pop(this.idxNext);
+        this.idxBus.pop(this.idxPrevious);
+
+        while (this.idxBus.occupied(this.idxNext) > 0) {
+            const lastIdx = this.idxBus.occupied(this.idxNext) - 1;
+            const freeCount = this.idxBus.occupied(this.freeStack);
+            let freePosition = -1;
+
+            for (let i = 0; i < freeCount; i++) {
+                if (this.idxBus.get(this.freeStack, i) === lastIdx) {
+                    freePosition = i;
+                    break;
+                }
+            }
+
+            if (freePosition === -1) break;
+            if (freePosition !== freeCount - 1) this.idxBus.set(this.freeStack, freePosition, this.idxBus.get(this.freeStack, freeCount - 1));
+            this.idxBus.pop(this.freeStack);
+            this.dataBus.pop(this.values);
+            this.idxBus.pop(this.idxNext);
+            this.idxBus.pop(this.idxPrevious);
+        }
+    }
+
     #allocateNode(value) {
         let idx = this.#recycleNode();
 
@@ -305,17 +342,7 @@ export class DoubledLinkedList {
             this.#cursor = previousNode;
         }
 
-        if (oldNode === this.idxBus.occupied(this.idxNext) - 1) {
-            this.dataBus.pop(this.values);
-            this.idxBus.pop(this.idxNext);
-            this.idxBus.pop(this.idxPrevious);
-        } else {
-            if (this.idxBus.occupied(this.freeStack) === this.idxBus.length(this.freeStack)) {
-                this.idxBus.realloc(this.freeStack);
-            }
-
-            this.idxBus.push(this.freeStack, oldNode);
-        }
+        this.#releaseNode(oldNode);
 
         return value;
     }
@@ -345,17 +372,7 @@ export class DoubledLinkedList {
         //if (oldNode == this.#cursor) this.#cursor = forward ? nextNode : previousNode;
         this.#updateCursors(oldNode, forward ? nextNode : previousNode);
 
-        if (oldNode === this.idxBus.occupied(this.idxNext) - 1) {
-            this.dataBus.pop(this.values);
-            this.idxBus.pop(this.idxNext);
-            this.idxBus.pop(this.idxPrevious);
-        } else {
-            if (this.idxBus.occupied(this.freeStack) === this.idxBus.length(this.freeStack)) {
-                this.idxBus.realloc(this.freeStack);
-            }
-
-            this.idxBus.push(this.freeStack, oldNode);
-        }
+        this.#releaseNode(oldNode);
 
         return value;
     }
@@ -385,17 +402,7 @@ export class DoubledLinkedList {
         //if (oldNode == this.#cursor) this.#cursor = forward ? nextNode : previousNode
         this.#updateCursors(oldNode, forward ? nextNode : previousNode);
 
-        if (oldNode === this.idxBus.occupied(this.idxNext) - 1) {
-            this.dataBus.pop(this.values);
-            this.idxBus.pop(this.idxNext);
-            this.idxBus.pop(this.idxPrevious);
-        } else {
-            if (this.idxBus.occupied(this.freeStack) === this.idxBus.length(this.freeStack)) {
-                this.idxBus.realloc(this.freeStack);
-            }
-
-            this.idxBus.push(this.freeStack, oldNode);
-        }
+        this.#releaseNode(oldNode);
 
         return value;
 
@@ -432,17 +439,7 @@ export class DoubledLinkedList {
         if (this.#cursor === oldNode) this.#cursor = forward ? nextNode : previousNode;
         this.#updateCursors(oldNode, forward ? nextNode : previousNode);
 
-        if (oldNode === this.idxBus.occupied(this.idxNext) - 1) {
-            this.dataBus.pop(this.values);
-            this.idxBus.pop(this.idxNext);
-            this.idxBus.pop(this.idxPrevious);
-        } else {
-            if (this.idxBus.occupied(this.freeStack) === this.idxBus.length(this.freeStack)) {
-                this.idxBus.realloc(this.freeStack);
-            }
-
-            this.idxBus.push(this.freeStack, oldNode);
-        }
+        this.#releaseNode(oldNode);
 
         return value;
     }
@@ -478,16 +475,7 @@ export class DoubledLinkedList {
         if (this.#cursor === oldNode) this.#cursor = forward ? previousNode : nextNode;
         this.#updateCursors(oldNode, forward ? previousNode : nextNode);
 
-        if (oldNode === this.idxBus.occupied(this.idxNext) - 1) {
-            this.dataBus.pop(this.values);
-            this.idxBus.pop(this.idxNext);
-            this.idxBus.pop(this.idxPrevious);
-        } else {
-            if (this.idxBus.occupied(this.freeStack) === this.idxBus.length(this.freeStack)) {
-                this.idxBus.realloc(this.freeStack);
-            }
-            this.idxBus.push(this.freeStack, oldNode);
-        }
+        this.#releaseNode(oldNode);
 
         return value;
     }
@@ -859,7 +847,7 @@ export class DoubledLinkedListFactory {
      * @returns {DoubledLinkedList}
      */
     createDoubledLinkedList(cyclic = false) {
-        return new DoubledLinkedList(cyclic, null, null, null, this.memory);
+        return new DoubledLinkedList(cyclic, null, null, this.memory);
     }
 
     /**

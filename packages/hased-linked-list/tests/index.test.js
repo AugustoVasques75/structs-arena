@@ -38,13 +38,13 @@ describe("HashedLinkedList API Test Suite", () => {
         const factory = new HashedLinkedListFactory();
         expect(factory).toBeInstanceOf(HashedLinkedListFactory);
         expect(factory.memory).toBeInstanceOf(Balloc);
-        expect(factory.memory.wordType).toBe("32u");
+        expect(factory.memory.bucketSize).toBe("32u");
       });
 
       it("deve instanciar a fábrica com capacidades personalizadas", () => {
         const factory = new HashedLinkedListFactory(256, 128);
         expect(factory.memory).toBeInstanceOf(Balloc);
-        expect(factory.memory.wordType).toBe("32u");
+        expect(factory.memory.bucketSize).toBe("32u");
       });
     });
 
