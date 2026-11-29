@@ -502,7 +502,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
 
     test("load aceita um alocador externo", () => {
       const original = makeList([5, 10, 15]);
-      const memory = new Balloc(256, "32u", 64);
+      const memory = new Balloc(256, "32u");
       const restored = DoubledLinkedList.load(original.dump(), {}, memory);
 
       expect(restored.length).toBe(3);
