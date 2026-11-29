@@ -1,19 +1,38 @@
 {
-    "name": "@structs-arena/skip-list",
-    "version": "1.0.0",
-    "type": "module",
-    "main": "./src/index.js",
-    "license": "MIT",
-    "description": "",
-    "author": "",
-    "keywords": [],
-    "scripts": {
-        "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js",
-         "test:debug": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js"
-    },
-    "dependencies": {
-        "balloc": "^2.0.1",
-        "@structs-arena/doubled-linked-list": "1.0.0",
-        "@structs-arena/hashed-doubled-linked-list": "1.0.0"
-    }
+  "name": "@structs-arena/skip-list",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src"
+  ],
+  "license": "MIT",
+  "description": "Probabilistic skip list for unsigned integer keys.",
+  "keywords": [
+    "skip-list",
+    "data-structures",
+    "javascript",
+    "balloc"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AugustoVasques75/structs-arena.git",
+    "directory": "packages/skip-list"
+  },
+  "bugs": {
+    "url": "https://github.com/AugustoVasques75/structs-arena/issues"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "balloc": "^2.0.1",
+    "cbor-x": "^1.6.8",
+    "@structs-arena/doubled-linked-list": "1.0.0",
+    "@structs-arena/hashed-doubled-linked-list": "1.0.0"
+  }
 }
