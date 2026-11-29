@@ -1,0 +1,18 @@
+{
+  "name": "@structs-arena/interpolated-skip-list",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "license": "MIT",
+  "description": "Float64-keyed skip list with callback-driven interpolation and optional consolidation",
+  "keywords": ["skip-list", "interpolation", "float64", "soa", "balloc", "data-structures"],
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "balloc": "^2.0.1"
+  }
+}
