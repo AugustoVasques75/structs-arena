@@ -701,6 +701,22 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
         expect(list.length).toBe(3);
       });
 
+      test("compacta lacunas livres no fim após remover a cauda física", () => {
+        const list = createList([10, 20, 30, 40, 50, 60]);
+
+        list.next();
+        list.next();
+        list.next();
+        list.next();
+        expect(list.delete()).toBe(50);
+        expect(list.deleteTail()).toBe(60);
+
+        list.insertTail(70);
+
+        expect(collectValues(list)).toEqual([10, 20, 30, 40, 70]);
+        expect(list.length).toBe(5);
+      });
+
       test("reutiliza índices após múltiplas remoções não contíguas", () => {
         const list = createList([10, 20, 30, 40, 50, 60]);
 
