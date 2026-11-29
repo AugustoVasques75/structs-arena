@@ -20,6 +20,9 @@
 		},
 		{
 			"path": "./packages/avl-tree"
+		},
+		{
+			"path": "./packages/interpolated-skip-list"
 		}
 	],
 	"settings": {}
