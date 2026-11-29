@@ -827,6 +827,11 @@ export class AVLTree {
  * @extends Error
  */
 export class AVLTreeDeserializationError extends Error {
+    /**
+     * Create an error that identifies a failure while restoring an AVL tree.
+     * @param {string} message - Error message.
+     * @param {ErrorOptions} [options] - Optional error options, including the original cause.
+     */
     constructor(message, options) {
         super(message, options);
     }
