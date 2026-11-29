@@ -2,7 +2,7 @@ import { HashedDoubledLinkedList } from "../src/index.js";
 
 function runBenchmark() {
     const iterations = 1_000_000;
-    const list = new HashedDoubledLinkedList(false, 16, "32u", 16);
+    const list = new HashedDoubledLinkedList();
 
     console.log(`Iniciando teste de performance com ${iterations.toLocaleString()} operações...\n`);
 
