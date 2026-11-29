@@ -34,7 +34,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
 
     test("aceita um Balloc externo sem alterar o estado inicial", () => {
       const memory = new Balloc(256, "32u");
-      const list = new DoubledLinkedList(false, 256, "32u", null, memory);
+      const list = new DoubledLinkedList(false, 256, "32u", memory);
       expect(list.length).toBe(0);
       expect(list.current).toBeUndefined();
       expect(list.tail).toBeUndefined();
