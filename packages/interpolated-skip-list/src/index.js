@@ -81,12 +81,18 @@ export class InterpolatedSkipList {
         while (required > this.#capacity) {
             const capacity = this.#capacity * 2;
             if (capacity * this.#maxLevel >= MAX_CAPACITY) throw new RangeError("Skip list capacity limit exceeded");
+            const keys = this.#memory.pick(this.#keys);
+            const heights = this.#memory.pick(this.#heights);
+            const links = this.#memory.pick(this.#links);
             this.#memory.realloc(this.#keys, capacity);
             this.#memory.realloc(this.#heights, capacity);
             this.#memory.realloc(this.#links, capacity * this.#maxLevel);
             this.#memory.fillAll(this.#keys, 0);
             this.#memory.fillAll(this.#heights, 0);
             this.#memory.fillAll(this.#links, 0);
+            this.#memory.put(this.#keys, keys);
+            this.#memory.put(this.#heights, heights);
+            this.#memory.put(this.#links, links);
             this.#capacity = capacity;
         }
     }
