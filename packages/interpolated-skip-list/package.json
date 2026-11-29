@@ -6,11 +6,32 @@
   "exports": {
     ".": "./src/index.js"
   },
+  "files": [
+    "src"
+  ],
   "license": "MIT",
-  "description": "Float64-keyed skip list with callback-driven interpolation and optional consolidation",
-  "keywords": ["skip-list", "interpolation", "float64", "soa", "balloc", "data-structures"],
+  "description": "Skip list for finite floating-point keys with callback-driven interpolation.",
+  "keywords": [
+    "interpolated-skip-list",
+    "skip-list",
+    "interpolation",
+    "float64",
+    "soa",
+    "data-structures",
+    "javascript",
+    "balloc"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AugustoVasques75/structs-arena.git",
+    "directory": "packages/interpolated-skip-list"
+  },
+  "bugs": {
+    "url": "https://github.com/AugustoVasques75/structs-arena/issues"
+  },
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "balloc": "^2.0.1"
