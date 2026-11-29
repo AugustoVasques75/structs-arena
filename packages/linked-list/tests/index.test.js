@@ -45,11 +45,11 @@ describe("LinkedList — Nível 1: Fundamental", () => {
     const customList = new LinkedList(false, 256, "64f", 128);
     expect(customList.isCyclic).toBe(false);
     expect(customList.length).toBe(0);
-    expect(customList.dataBus.size).toBeGreaterThanOrEqual(256);
+    expect(customList.dataBus.maxSize).toBeGreaterThanOrEqual(256);
   });
 
   test("deve compartilhar o barramento de dados quando uma instância externa de Balloc for fornecida", () => {
-    const sharedMemory = new Balloc(512, "32u", 64);
+    const sharedMemory = new Balloc(512, "32u");
     const list = new LinkedList(false, 128, "32u", 64, sharedMemory);
     expect(list.dataBus).toBe(sharedMemory);
   });
