@@ -1,5 +1,7 @@
 # @structs-arena/linked-list
 
+A Balloc-backed singly linked list with cursor navigation, optional cyclic traversal, multiple cursors, and CBOR serialization.
+
 ## Installation
 
 ```bash
@@ -8,11 +10,29 @@ npm install @structs-arena/linked-list
 
 ## Usage
 
-```javascript
-import sum from "@structs-arena/linked-list";
+```js
+import { LinkedList } from "@structs-arena/linked-list";
 
-console.log(sum(2, 3)); // 5
+const list = new LinkedList();
+list.insertTail("first");
+list.insertTail("second");
+
+console.log(list.current);
+list.next();
+console.log(list.current);
+console.log(list.length); // 2
 ```
+
+## API overview
+
+- Insert: `insertHead`, `insertTail`, `insertNext`.
+- Read or replace: `current`, `set`.
+- Navigate: `next`, `peek`, `reset`.
+- Remove: `deleteNext`, `deleteHead`.
+- Cursors: `createCursor`, `deleteCursor`, `setCursor`, `cloneCursor`.
+- State: `head`, `tail`, `isCyclic`, `length`.
+- Serialization: `dump`, `LinkedList.load`.
+- `LinkedListFactory` creates lists that share a Balloc instance.
 
 ## License
 
