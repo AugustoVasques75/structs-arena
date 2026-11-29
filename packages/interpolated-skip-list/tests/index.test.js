@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import InterpolatedSkipList from "../src/index.js";
 
 describe("InterpolatedSkipList", () => {
