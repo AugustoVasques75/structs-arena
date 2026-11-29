@@ -173,9 +173,53 @@ export class InterpolatedSkipList {
             batch.set(entry[0], entry[1]);
         }
 
-        this.#ensureCapacity(this.#nextSlot + batch.size);
+        let additions = 0;
+        for (const key of batch.keys()) if (!this.has(key)) additions++;
+        this.#ensureCapacity(this.#nextSlot + additions);
         const ordered = [...batch].sort((a, b) => a[0] - b[0]);
-        for (const [key, value] of ordered) this.insert(key, value);
+
+        this.#memory.withView(this.#keys, this.#heights, this.#links, (keys, heights, links) => {
+            for (const [key, value] of ordered) {
+                const path = new Uint32Array(this.#maxLevel);
+                let candidate = 0;
+
+                for (let level = this.#level - 1; level >= 0; level--) {
+                    let next = links[candidate * this.#maxLevel + level];
+                    while (next !== 0 && keys[next] < key) {
+                        candidate = next;
+                        next = links[candidate * this.#maxLevel + level];
+                    }
+                    path[level] = candidate;
+                }
+
+                const existing = links[path[0] * this.#maxLevel];
+                if (existing !== 0 && keys[existing] === key) {
+                    this.#values[String(key)] = value;
+                    continue;
+                }
+
+                const slot = this.#memory.occupied(this.#free) > 0 ? this.#memory.pop(this.#free) : this.#nextSlot++;
+                const height = this.#randomHeight();
+                if (height > this.#level) {
+                    for (let level = this.#level; level < height; level++) path[level] = 0;
+                    this.#level = height;
+                }
+
+                keys[slot] = key;
+                heights[slot] = height;
+                const base = slot * this.#maxLevel;
+
+                for (let level = 0; level < height; level++) {
+                    const predecessorLink = path[level] * this.#maxLevel + level;
+                    links[base + level] = links[predecessorLink];
+                    links[predecessorLink] = slot;
+                }
+
+                this.#values[String(key)] = value;
+                this.#size++;
+            }
+        });
+
         return this;
     }
 
@@ -244,10 +288,47 @@ export class InterpolatedSkipList {
 
     deleteMany(keys) {
         if (keys == null || typeof keys[Symbol.iterator] !== "function") throw new TypeError("keys must be iterable");
-        const batch = [...keys];
+        const batch = [...new Set(keys)];
         for (const key of batch) this.#validateKey(key);
+        const released = [];
         let removed = 0;
-        for (const key of new Set(batch)) if (this.delete(key)) removed++;
+
+        this.#memory.withView(this.#keys, this.#heights, this.#links, (keyView, heights, links) => {
+            for (const key of batch) {
+                const path = new Uint32Array(this.#maxLevel);
+                let candidate = 0;
+
+                for (let level = this.#level - 1; level >= 0; level--) {
+                    let next = links[candidate * this.#maxLevel + level];
+                    while (next !== 0 && keyView[next] < key) {
+                        candidate = next;
+                        next = links[candidate * this.#maxLevel + level];
+                    }
+                    path[level] = candidate;
+                }
+
+                const node = links[path[0] * this.#maxLevel];
+                if (node === 0 || keyView[node] !== key) continue;
+
+                const height = heights[node];
+                const base = node * this.#maxLevel;
+                for (let level = 0; level < height; level++) {
+                    const predecessorLink = path[level] * this.#maxLevel + level;
+                    links[predecessorLink] = links[base + level];
+                }
+                links.fill(0, base, base + this.#maxLevel);
+                heights[node] = 0;
+                keyView[node] = 0;
+                released.push(node);
+                delete this.#values[String(key)];
+                this.#size--;
+                removed++;
+
+                while (this.#level > 1 && links[this.#level - 1] === 0) this.#level--;
+            }
+        });
+
+        for (const node of released) this.#memory.push(this.#free, node) || this.#growFreeStackAndPush(node);
         return removed;
     }
 
