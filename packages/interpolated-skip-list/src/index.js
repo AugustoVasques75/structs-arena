@@ -32,6 +32,7 @@ export class InterpolatedSkipList {
     #probability;
     #threshold;
     #maxLevel;
+    #insertPath;
     #capacity;
     #nextSlot = 1;
     #size = 0;
@@ -50,6 +51,7 @@ export class InterpolatedSkipList {
         this.#threshold = probability * 0x100000000;
         this.#random = new Xorshift32(seed);
         this.#maxLevel = maxLevel;
+        this.#insertPath = new Uint32Array(maxLevel);
         this.#capacity = capacity;
         this.#memory = new Balloc(MAX_CAPACITY);
         this.#keys = this.#memory.alloc(capacity, "64f");
@@ -127,39 +129,51 @@ export class InterpolatedSkipList {
 
     insert(key, value) {
         this.#validateKey(key);
-        const path = this.#findPath(key);
-        const existing = this.#findNode(key, path);
-
-        if (existing !== 0 && this.#memory.get(this.#keys, existing) === key) {
-            this.#values[String(key)] = value;
-            return this;
-        }
-
         const freeCount = this.#memory.occupied(this.#free);
         if (freeCount === 0) this.#ensureCapacity(this.#nextSlot + 1);
-        const slot = freeCount > 0 ? this.#memory.pop(this.#free) : this.#nextSlot++;
-        const height = this.#randomHeight();
 
-        if (height > this.#level) {
-            for (let level = this.#level; level < height; level++) path[level] = 0;
-            this.#level = height;
-        }
-
+        let inserted = false;
         this.#memory.withView(this.#keys, this.#heights, this.#links, (keys, heights, links) => {
+            const path = this.#insertPath;
+            let candidate = 0;
+
+            for (let level = this.#level - 1; level >= 0; level--) {
+                let next = links[candidate * this.#maxLevel + level];
+                while (next !== 0 && keys[next] < key) {
+                    candidate = next;
+                    next = links[candidate * this.#maxLevel + level];
+                }
+                path[level] = candidate;
+            }
+
+            const existing = links[path[0] * this.#maxLevel];
+            if (existing !== 0 && keys[existing] === key) {
+                this.#values[String(key)] = value;
+                return;
+            }
+
+            const slot = freeCount > 0 ? this.#memory.pop(this.#free) : this.#nextSlot++;
+            const height = this.#randomHeight();
+            if (height > this.#level) {
+                for (let level = this.#level; level < height; level++) path[level] = 0;
+                this.#level = height;
+            }
+
             keys[slot] = key;
             heights[slot] = height;
             const base = slot * this.#maxLevel;
 
             for (let level = 0; level < height; level++) {
-                const predecessor = path[level];
-                const predecessorLink = predecessor * this.#maxLevel + level;
+                const predecessorLink = path[level] * this.#maxLevel + level;
                 links[base + level] = links[predecessorLink];
                 links[predecessorLink] = slot;
             }
+
+            this.#values[String(key)] = value;
+            this.#size++;
+            inserted = true;
         });
 
-        this.#values[String(key)] = value;
-        this.#size++;
         return this;
     }
 
