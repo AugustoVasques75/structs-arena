@@ -33,8 +33,8 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
     });
 
     test("aceita um Balloc externo sem alterar o estado inicial", () => {
-      const memory = new Balloc(256, "32u", 64);
-      const list = new DoubledLinkedList(false, 256, "32u", 64, memory);
+      const memory = new Balloc(256, "32u");
+      const list = new DoubledLinkedList(false, 256, "32u", null, memory);
       expect(list.length).toBe(0);
       expect(list.current).toBeUndefined();
       expect(list.tail).toBeUndefined();
@@ -550,22 +550,16 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(factory.memory).toBeInstanceOf(Balloc);
     });
 
-    test.each([
-      [1, "32u", 64],
-      [0, "32u", 64],
-      [0x80000001, "32u", 64],
-      [3.14, "32u", 64],
-      [NaN, "32u", 64],
-      [128, "32u", 1],
-      [128, "32u", 0],
-      [128, "32u", 0x80000001]
-    ])("factory rejeita dimensões inválidas: %p", (memSize, bucketSize, metadataSize) => {
-      expect(() => new DoubledLinkedListFactory(memSize, bucketSize, metadataSize))
-        .toThrow(RangeError);
+    test.each([1, 0, 0x80000001, 3.14, NaN])("factory rejeita memSize inválido: %p", memSize => {
+      expect(() => new DoubledLinkedListFactory(memSize)).toThrow(RangeError);
     });
 
-    test("factory aceita os limites mínimos documentados", () => {
-      expect(() => new DoubledLinkedListFactory(2, "32u", 16)).not.toThrow();
+    test("factory rejeita bucketSize inválido", () => {
+      expect(() => new DoubledLinkedListFactory(128, "32x")).toThrow(RangeError);
+    });
+
+    test("factory aceita o limite mínimo do Balloc", () => {
+      expect(() => new DoubledLinkedListFactory(2)).not.toThrow();
     });
 
     test("listas criadas pela mesma factory mantêm estados lógicos independentes", () => {
