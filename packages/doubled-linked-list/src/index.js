@@ -128,7 +128,7 @@ export class DoubledLinkedList {
             const freeCount = this.idxBus.occupied(this.freeStack);
             let freePosition = -1;
 
-            for (let i = 0; i < freeCount; i++) {
+            for (let i = freeCount - 1; i >= 0; i--) {
                 if (this.idxBus.get(this.freeStack, i) === lastIdx) {
                     freePosition = i;
                     break;
