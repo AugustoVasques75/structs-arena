@@ -833,8 +833,8 @@ export class DoubledLinkedListFactory {
      * @param {string} [bucketSize="32u"] Tipo numérico padrão dos valores.
      */
     constructor(memSize = 128, bucketSize = "32u") {
-        if (!Number.isSafeInteger(memSize) || memSize < 2 || memSize > 0x80000000) {
-            throw new RangeError("memSize deve ser um inteiro entre 2 e 0x80000000.");
+        if (!Number.isSafeInteger(memSize) || memSize < 3 || memSize > 0x80000000) {
+            throw new RangeError("memSize deve ser um inteiro entre 3 e 0x80000000.");
         }
 
         this.memory = new Balloc(memSize, bucketSize);
