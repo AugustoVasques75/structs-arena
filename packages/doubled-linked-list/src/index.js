@@ -66,7 +66,7 @@ export class DoubledLinkedList {
                 })
             }
         } else {
-            this.dataBus = arg5 ?? (arg4 instanceof Balloc ? arg4 : null) ?? new Balloc(arg2 ?? 128, arg3 ?? "32u");
+            this.dataBus = arg5 ?? (arg4 instanceof Balloc ? arg4 : null) ?? new Balloc(arg2 ?? 0x80000000, arg3 ?? "32u");
             this.idxBus = new Balloc(this.dataBus.maxSize, "32u");
 
             this.#cyclic = arg1 ?? false;
