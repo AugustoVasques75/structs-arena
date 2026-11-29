@@ -63,10 +63,10 @@ export class LinkedList {
                 this.#cursor = cursors ? pack.cursor : UNKNOWN;
                 this.#cursorIdx = cursors ? pack.cursorIdx : 0;
 
-                this.dataBus = arg4 ?? new Balloc(128, pack.type, 64);
+                this.dataBus = arg4 ?? new Balloc(0x80000000, pack.type);
                 this.values = this.dataBus.load(pack.data.values);
 
-                this.idxBus = new Balloc(128, "32u", 64);
+                this.idxBus = new Balloc(0x80000000, "32u");
                 this.idxNext = this.idxBus.load(pack.indexes.idxNext);
                 this.freeStack = this.idxBus.load(pack.indexes.freeStack);
                 this.cursorStack = cursors ? this.idxBus.load(pack.indexes.cursorStack) : this.idxBus.alloc();
@@ -80,8 +80,8 @@ export class LinkedList {
             if (arg1 !== null && arg1 !== undefined && typeof arg1 !== "boolean") {
                 throw new TypeError("O argumento deve ser boolean, null ou undefined.");
             }
-            this.dataBus = arg5 ?? new Balloc(arg2 ?? 128, arg3 ?? "32u", arg4 ?? 64);
-            this.idxBus = new Balloc(this.dataBus.size, "32u", this.dataBus.headerSize);
+            this.dataBus = arg5 ?? new Balloc(arg2 ?? 0x80000000, arg3 ?? "32u");
+            this.idxBus = new Balloc(this.dataBus.maxSize, "32u");
             this.#cyclic = arg1 ?? false;
             this.values = this.dataBus.alloc();
             this.idxNext = this.idxBus.alloc();
@@ -449,10 +449,7 @@ export class LinkedList {
         this.idxBus.free(this.cursorStack);
         this.idxBus.free(this.cursorFreeStack);
 
-        this.dataBus.gc();
-        this.idxBus.gc();
-
-        this.values = this.dataBus.alloc();
+                this.values = this.dataBus.alloc();
         this.idxNext = this.idxBus.alloc();
         this.freeStack = this.idxBus.alloc();
         this.cursorStack = this.idxBus.alloc();
@@ -578,7 +575,7 @@ export class LinkedList {
             format: "LinkedList",
             version: 1,
             cyclic: this.#cyclic,
-            type: this.dataBus.wordType,
+            type: this.dataBus.bucketSize,
             head: this.#head,
             tail: this.#tail,
             cursors: options.cursors,
@@ -677,7 +674,7 @@ export class LinkedListFactory {
      * @param {number} [metadataSize=64] Espaço reservado para cabeçalhos e metadados no alocador.
      */
     constructor(memSize = 128, bucketSize = "32u", metadataSize = 64) {
-        this.memory = new Balloc(memSize, bucketSize, metadataSize);
+        this.memory = new Balloc(memSize, bucketSize);
     }
 
     /**
