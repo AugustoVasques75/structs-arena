@@ -2,7 +2,7 @@ import { DoubledLinkedList } from "../src/index.js";
 
 function runBenchmark() {
     const iterations = 1_000_000;
-    const list = new DoubledLinkedList(false, 16, "32u", 16);
+    const list = new DoubledLinkedList();
 
     console.log(`Iniciando teste de performance com ${iterations.toLocaleString()} operações...\n`);
 
