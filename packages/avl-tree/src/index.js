@@ -1,4 +1,3 @@
-
 import Balloc from "balloc";
 import { encode, decode } from "cbor-x";
 
@@ -20,59 +19,26 @@ const INITIAL_CAPACITY = 16;
  * um objeto sem protótipo, enquanto a topologia da árvore é mantida
  * nos vetores de índices.
  *
- * A árvore oferece inserção, remoção, consulta, percursos ordenados,
- * consulta por intervalo e serialização em CBOR.
- *
  * Os índices dos nós são baseados em 1. O índice 0 representa
  * a ausência de nó (referência nula).
  *
  * @class AVLTree
  */
 export class AVLTree {
-    /**
-     * Token privado utilizado para distinguir a construção convencional
-     * da construção interna utilizada na desserialização.
-     *
-     * @type {symbol}
-     * @private
-     */
     static #token = Symbol("AVLTree");
 
     /**
-     * Cria uma nova árvore AVL ou reconstrói uma árvore a partir
-     * de um pacote serializado.
-     *
-     * Quando a construção é convencional, os vetores são alocados
-     * com capacidade arredondada para a próxima potência de dois.
-     *
-     * Quando o token privado é utilizado, os dados são decodificados
-     * e os vetores são reconstruídos a partir do pacote CBOR.
+     * Cria uma nova árvore AVL ou reconstrói uma árvore serializada.
      *
      * @param {number|symbol} [capacity=16]
-     * Capacidade inicial desejada. Deve ser um inteiro seguro no
-     * intervalo [2, 0x40000000]. O valor é arredondado para a
-     * próxima potência de dois.
-     *
-     * Também pode receber o token privado utilizado internamente
-     * pelo método estático {@link AVLTree.load}.
-     *
      * @param {Uint8Array} [data]
-     * Pacote CBOR contendo o estado serializado da árvore.
-     * Utilizado exclusivamente na construção por desserialização.
-     *
-     * @throws {RangeError}
-     * Se a capacidade não for um inteiro seguro dentro do intervalo
-     * permitido.
-     *
-     * @throws {AVLTreeDeserializationError}
-     * Se o pacote não puder ser decodificado, possuir formato
-     * incompatível ou utilizar uma versão não suportada.
      */
     constructor(capacity = INITIAL_CAPACITY, data) {
         this._insertHeightChanged = false;
         this._deleteRemoved = false;
         this._deleteHeightChanged = false;
         this._minimumIndex = 0;
+        this.arrangement = 0;
 
         if (capacity === AVLTree.#token) {
             try {
@@ -92,14 +58,13 @@ export class AVLTree {
                 this.size = pack.size;
                 this.capacity = pack.capacity;
 
-                this.memory32 = new Balloc(1024, "32u");
-                this.memory8 = new Balloc(1024, "8u");
+                this.memory = new Balloc();
 
-                this.keys = this.memory32.load(pack.data.keys);
-                this.left = this.memory32.load(pack.data.left);
-                this.right = this.memory32.load(pack.data.right);
-                this.balance = this.memory8.load(pack.data.balance);
-                this.height = this.memory8.load(pack.data.height);
+                this.keys = this.memory.load(pack.data.keys);
+                this.left = this.memory.load(pack.data.left);
+                this.right = this.memory.load(pack.data.right);
+                this.balance = this.memory.load(pack.data.balance);
+                this.height = this.memory.load(pack.data.height);
 
                 this.value = pack.data.value;
             } catch (e) {
@@ -109,46 +74,39 @@ export class AVLTree {
                 );
             }
         } else {
-            if (!Number.isSafeInteger(capacity) || capacity < 2 || capacity > 0x40000000) {
-                throw new RangeError("capacity must be an integer in [2, 0x40000000]");
+            if (!Number.isSafeInteger(capacity) || capacity < 2 || capacity > 0x10000000) {
+                throw new RangeError("capacity must be an integer in [2, 0x10000000]");
             }
 
             this.capacity = 2 ** Math.ceil(Math.log2(capacity));
 
-            this.memory32 = new Balloc(1024, "32u");
-            this.memory8 = new Balloc(1024, "8u");
+            this.memory = new Balloc();
 
-            this.keys = this.memory32.alloc(this.capacity);
-            this.left = this.memory32.alloc(this.capacity);
-            this.right = this.memory32.alloc(this.capacity);
-            this.balance = this.memory8.alloc(this.capacity);
-            this.height = this.memory8.alloc(this.capacity);
+            this.keys = this.memory.alloc(this.capacity * 4, "32u");
+            this.left = this.memory.alloc(this.capacity * 4, "32u");
+            this.right = this.memory.alloc(this.capacity * 4, "32u");
+            this.balance = this.memory.alloc(Math.max(2, Math.ceil(this.capacity / 4)), "8u");
+            this.height = this.memory.alloc(this.capacity, "8u");
 
             this.value = Object.create(null);
 
-            this.memory32.fill(this.keys, 0, 0, this.capacity);
-            this.memory32.fill(this.left, 0, 0, this.capacity);
-            this.memory32.fill(this.right, 0, 0, this.capacity);
-            this.memory8.fill(this.balance, 0x55, 0, Math.ceil(this.capacity / 4));
-            this.memory8.fill(this.height, 0, 0, this.capacity);
+            this.memory.fill(this.keys, 0, 0, this.capacity);
+            this.memory.fill(this.left, 0, 0, this.capacity);
+            this.memory.fill(this.right, 0, 0, this.capacity);
+            this.memory.fill(this.balance, 0x55, 0, Math.ceil(this.capacity / 4));
+            this.memory.fill(this.height, 0, 0, this.capacity);
 
             this.root = 0;
             this.nextIndex = 1;
             this.freeHead = 0;
             this.size = 0;
-            this.arrangement = 0;
         }
     }
 
     /**
      * Serializa o estado completo da árvore em CBOR.
      *
-     * O pacote inclui os metadados estruturais, os vetores internos
-     * e os valores associados às chaves.
-     *
-     * O formato utiliza o identificador "AVLTree" e a versão 1.
-     *
-     * @returns {Uint8Array} Pacote binário CBOR contendo a árvore.
+     * @returns {Uint8Array}
      */
     dump() {
         return encode({
@@ -160,11 +118,11 @@ export class AVLTree {
             size: this.size,
             capacity: this.capacity,
             data: {
-                keys: this.memory32.dump(this.keys),
-                left: this.memory32.dump(this.left),
-                right: this.memory32.dump(this.right),
-                balance: this.memory8.dump(this.balance),
-                height: this.memory8.dump(this.height),
+                keys: this.memory.dump(this.keys),
+                left: this.memory.dump(this.left),
+                right: this.memory.dump(this.right),
+                balance: this.memory.dump(this.balance),
+                height: this.memory.dump(this.height),
                 value: this.value
             }
         });
@@ -173,12 +131,8 @@ export class AVLTree {
     /**
      * Reconstrói uma árvore AVL a partir de um pacote CBOR.
      *
-     * @param {Uint8Array} data Pacote binário produzido por {@link AVLTree.dump}.
-     *
-     * @returns {AVLTree} Nova instância reconstruída.
-     *
-     * @throws {AVLTreeDeserializationError}
-     * Se a decodificação ou validação do pacote falhar.
+     * @param {Uint8Array} data
+     * @returns {AVLTree}
      */
     static load(data) {
         return new AVLTree(AVLTree.#token, data);
@@ -187,82 +141,74 @@ export class AVLTree {
     /**
      * Realoca um vetor de 32 bits e inicializa a região adicionada.
      *
-     * @param {*} arena Vetor gerenciado pelo Balloc.
-     * @param {number} oldLength Comprimento anterior.
-     * @param {number} newLength Novo comprimento.
-     * @returns {void}
+     * @param {number} arena
+     * @param {number} oldLength
+     * @param {number} newLength
      */
     growArena32(arena, oldLength, newLength) {
-        this.memory32.realloc(arena);
-        this.memory32.fill(arena, 0, oldLength, newLength);
+        this.memory.realloc(arena, newLength);
+        this.memory.fill(arena, 0, oldLength, newLength);
     }
 
     /**
      * Realoca um vetor de 8 bits e inicializa a região adicionada.
      *
-     * @param {*} arena Vetor gerenciado pelo Balloc.
-     * @param {number} oldLength Comprimento anterior.
-     * @param {number} newLength Novo comprimento.
-     * @returns {void}
+     * @param {number} arena
+     * @param {number} oldLength
+     * @param {number} newLength
      */
     growArena8(arena, oldLength, newLength) {
-        this.memory8.realloc(arena);
-        this.memory8.fill(arena, 0, oldLength, newLength);
+        this.memory.realloc(arena, newLength);
+        this.memory.fill(arena, 0, oldLength, newLength);
     }
 
     /**
      * Verifica se a capacidade atual permite uma nova alocação.
-     *
-     * Caso não existam posições disponíveis nem nós na lista
-     * de posições livres, dobra a capacidade dos vetores internos.
-     *
-     * @returns {void}
      */
-    ensureCapacity() {
-        if (this.nextIndex < this.capacity || this.freeHead !== 0) return;
+    ensureCapacity(additional = 1) {
+        if (!Number.isSafeInteger(additional) || additional < 0) throw new RangeError("additional must be a non-negative safe integer");
+        const required = this.nextIndex + additional;
+        if (required <= this.capacity) return;
+
+        let newCapacity = this.capacity;
+        while (newCapacity < required) {
+            if (newCapacity >= 0x10000000) throw new RangeError("AVLTree capacity limit reached");
+            newCapacity *= 2;
+        }
 
         const oldCapacity = this.capacity;
-        const newCapacity = oldCapacity * 2;
-
         this.growArena32(this.keys, oldCapacity, newCapacity);
         this.growArena32(this.left, oldCapacity, newCapacity);
         this.growArena32(this.right, oldCapacity, newCapacity);
-
         this.growArena8(this.balance, Math.ceil(oldCapacity / 4), Math.ceil(newCapacity / 4));
         this.growArena8(this.height, oldCapacity, newCapacity);
-
         this.capacity = newCapacity;
     }
 
     /**
-     * Obtém visualizações temporárias dos vetores internos.
-     *
-     * Agrupa o acesso aos vetores de 32 bits e 8 bits, garantindo
-     * que o callback receba suas respectivas visualizações.
+     * Recupera visualizações temporárias dos vetores internos.
      *
      * @template T
-     * @param {Function} callback Função executada com as visualizações.
-     * @returns {T} Resultado retornado pelo callback.
+     * @param {Function} callback
+     * @returns {T}
      */
     withViews(callback) {
-        return this.memory32.withView(this.keys, this.left, this.right, (keys, left, right) => {
-            return this.memory8.withView(this.balance, this.height, (balance, height) => callback(keys, left, right, balance, height));
-        });
+        return this.memory.withView(
+            this.keys,
+            this.left,
+            this.right,
+            this.balance,
+            this.height,
+            callback
+        );
     }
 
     /**
      * Recupera o fator de balanceamento compactado de um nó.
      *
-     * Cada nó utiliza 2 bits dentro do vetor de bytes. O valor
-     * armazenado é codificado com deslocamento de +1:
-     *
-     * - 0 representa -1;
-     * - 1 representa 0;
-     * - 2 representa +1.
-     *
-     * @param {Uint8Array} balance Vetor contendo os fatores compactados.
-     * @param {number} index Índice do nó.
-     * @returns {number} Fator de balanceamento do nó.
+     * @param {Uint8Array} balance
+     * @param {number} index
+     * @returns {number}
      */
     getBalance(balance, index) {
         const byteIndex = index >>> 2;
@@ -274,13 +220,9 @@ export class AVLTree {
     /**
      * Atualiza o fator de balanceamento compactado de um nó.
      *
-     * Modifica exclusivamente os 2 bits correspondentes ao índice,
-     * preservando os demais fatores armazenados no mesmo byte.
-     *
-     * @param {Uint8Array} balance Vetor contendo os fatores compactados.
-     * @param {number} index Índice do nó.
-     * @param {-1|0|1} value Novo fator de balanceamento.
-     * @returns {void}
+     * @param {Uint8Array} balance
+     * @param {number} index
+     * @param {-1|0|1} value
      */
     setBalance(balance, index, value) {
         const byteIndex = index >>> 2;
@@ -291,16 +233,13 @@ export class AVLTree {
     }
 
     /**
-     * Calcula o fator de balanceamento de um nó a partir das alturas
-     * de suas subárvores.
+     * Calcula o fator de balanceamento de um nó.
      *
-     * O fator é definido como altura direita menos altura esquerda.
-     *
-     * @param {number} index Índice do nó.
-     * @param {Uint32Array} left Vetor de filhos esquerdos.
-     * @param {Uint32Array} right Vetor de filhos direitos.
-     * @param {Uint8Array} height Vetor de alturas.
-     * @returns {number} Fator de balanceamento calculado.
+     * @param {number} index
+     * @param {Uint32Array} left
+     * @param {Uint32Array} right
+     * @param {Uint8Array} height
+     * @returns {number}
      */
     balanceFactor(index, left, right, height) {
         if (index === 0) return 0;
@@ -312,18 +251,14 @@ export class AVLTree {
     }
 
     /**
-     * Atualiza a altura e, quando válido, o fator de balanceamento
-     * de um nó.
+     * Atualiza a altura e o fator de balanceamento de um nó.
      *
-     * A altura é calculada como uma unidade acima da maior altura
-     * entre as subárvores esquerda e direita.
-     *
-     * @param {number} index Índice do nó.
-     * @param {Uint32Array} left Vetor de filhos esquerdos.
-     * @param {Uint32Array} right Vetor de filhos direitos.
-     * @param {Uint8Array} balance Vetor de fatores compactados.
-     * @param {Uint8Array} height Vetor de alturas.
-     * @returns {number} Fator de balanceamento calculado.
+     * @param {number} index
+     * @param {Uint32Array} left
+     * @param {Uint32Array} right
+     * @param {Uint8Array} balance
+     * @param {Uint8Array} height
+     * @returns {number}
      */
     update(index, left, right, balance, height) {
         const leftHeight = left[index] === 0 ? 0 : height[left[index]];
@@ -339,16 +274,6 @@ export class AVLTree {
 
     /**
      * Executa uma rotação simples à esquerda.
-     *
-     * O filho direito assume a posição do nó original, que passa
-     * a integrar sua subárvore esquerda.
-     *
-     * @param {number} index Raiz da subárvore a ser rotacionada.
-     * @param {Uint32Array} left Vetor de filhos esquerdos.
-     * @param {Uint32Array} right Vetor de filhos direitos.
-     * @param {Uint8Array} balance Vetor de fatores compactados.
-     * @param {Uint8Array} height Vetor de alturas.
-     * @returns {number} Novo índice raiz da subárvore.
      */
     rotateLeft(index, left, right, balance, height) {
         const pivot = right[index];
@@ -364,16 +289,6 @@ export class AVLTree {
 
     /**
      * Executa uma rotação simples à direita.
-     *
-     * O filho esquerdo assume a posição do nó original, que passa
-     * a integrar sua subárvore direita.
-     *
-     * @param {number} index Raiz da subárvore a ser rotacionada.
-     * @param {Uint32Array} left Vetor de filhos esquerdos.
-     * @param {Uint32Array} right Vetor de filhos direitos.
-     * @param {Uint8Array} balance Vetor de fatores compactados.
-     * @param {Uint8Array} height Vetor de alturas.
-     * @returns {number} Novo índice raiz da subárvore.
      */
     rotateRight(index, left, right, balance, height) {
         const pivot = left[index];
@@ -389,16 +304,6 @@ export class AVLTree {
 
     /**
      * Restaura a propriedade AVL de uma subárvore.
-     *
-     * Identifica os casos de desbalanceamento e executa rotações
-     * simples ou duplas conforme os fatores dos nós envolvidos.
-     *
-     * @param {number} index Raiz da subárvore.
-     * @param {Uint32Array} left Vetor de filhos esquerdos.
-     * @param {Uint32Array} right Vetor de filhos direitos.
-     * @param {Uint8Array} balance Vetor de fatores compactados.
-     * @param {Uint8Array} height Vetor de alturas.
-     * @returns {number} Índice da nova raiz da subárvore.
      */
     rebalance(index, left, right, balance, height) {
         if (index === 0) return 0;
@@ -426,21 +331,6 @@ export class AVLTree {
 
     /**
      * Aloca e inicializa um novo nó.
-     *
-     * Prioriza a reutilização de um índice presente na lista de nós
-     * livres. Caso contrário, utiliza o próximo índice disponível.
-     *
-     * Atualiza os vetores estruturais, o armazenamento de valores
-     * e a quantidade de elementos da árvore.
-     *
-     * @param {number} key Chave do novo nó.
-     * @param {*} value Valor associado à chave.
-     * @param {Uint32Array} keys Vetor de chaves.
-     * @param {Uint32Array} left Vetor de filhos esquerdos.
-     * @param {Uint32Array} right Vetor de filhos direitos.
-     * @param {Uint8Array} balance Vetor de fatores compactados.
-     * @param {Uint8Array} height Vetor de alturas.
-     * @returns {number} Índice alocado.
      */
     allocateNode(key, value, keys, left, right, balance, height) {
         const index = this.freeHead !== 0 ? this.freeHead : this.nextIndex++;
@@ -462,16 +352,6 @@ export class AVLTree {
 
     /**
      * Libera um nó e o insere na lista de índices reutilizáveis.
-     *
-     * O campo left passa a armazenar o próximo índice livre,
-     * funcionando como encadeamento da lista de disponibilidade.
-     *
-     * @param {number} index Índice do nó liberado.
-     * @param {Uint32Array} left Vetor utilizado para encadear nós livres.
-     * @param {Uint32Array} right Vetor de filhos direitos.
-     * @param {Uint8Array} balance Vetor de fatores compactados.
-     * @param {Uint8Array} height Vetor de alturas.
-     * @returns {void}
      */
     releaseNode(index, left, right, balance, height) {
         left[index] = this.freeHead;
@@ -485,23 +365,6 @@ export class AVLTree {
 
     /**
      * Insere recursivamente uma chave em uma subárvore.
-     *
-     * Se a chave já existir, nenhuma alteração será realizada.
-     * Caso contrário, um novo nó será alocado e os ancestrais
-     * serão atualizados e rebalanceados conforme necessário.
-     *
-     * A flag interna _insertHeightChanged controla a propagação
-     * das alterações de altura durante o retorno da recursão.
-     *
-     * @param {number} root Índice da raiz da subárvore.
-     * @param {number} key Chave a inserir.
-     * @param {*} value Valor associado à chave.
-     * @param {Uint32Array} keys Vetor de chaves.
-     * @param {Uint32Array} left Vetor de filhos esquerdos.
-     * @param {Uint32Array} right Vetor de filhos direitos.
-     * @param {Uint8Array} balance Vetor de fatores compactados.
-     * @param {Uint8Array} height Vetor de alturas.
-     * @returns {number} Índice da raiz resultante.
      */
     insertNode(root, key, value, keys, left, right, balance, height) {
         if (root === 0) {
@@ -531,18 +394,6 @@ export class AVLTree {
 
     /**
      * Remove o menor elemento de uma subárvore.
-     *
-     * O nó removido é disponibilizado para reutilização e seu índice
-     * é armazenado em _minimumIndex, permitindo que a operação de
-     * remoção utilize sua chave como substituta.
-     *
-     * @param {number} root Raiz da subárvore pesquisada.
-     * @param {Uint32Array} keys Vetor de chaves.
-     * @param {Uint32Array} left Vetor de filhos esquerdos.
-     * @param {Uint32Array} right Vetor de filhos direitos.
-     * @param {Uint8Array} balance Vetor de fatores compactados.
-     * @param {Uint8Array} height Vetor de alturas.
-     * @returns {number} Nova raiz da subárvore.
      */
     removeMinimum(root, keys, left, right, balance, height) {
         const oldHeight = height[root];
@@ -574,28 +425,6 @@ export class AVLTree {
 
     /**
      * Remove recursivamente uma chave de uma subárvore.
-     *
-     * Trata os três cenários de remoção:
-     *
-     * - Nó inexistente: nenhuma alteração.
-     * - Nó com zero ou um filho: substituição direta pelo filho.
-     * - Nó com dois filhos: substituição pela menor chave da
-     *   subárvore direita.
-     *
-     * Após a remoção, atualiza alturas e executa o rebalanceamento
-     * dos ancestrais quando necessário.
-     *
-     * As flags _deleteRemoved e _deleteHeightChanged controlam
-     * a propagação dos resultados durante a recursão.
-     *
-     * @param {number} root Raiz da subárvore.
-     * @param {number} key Chave a remover.
-     * @param {Uint32Array} keys Vetor de chaves.
-     * @param {Uint32Array} left Vetor de filhos esquerdos.
-     * @param {Uint32Array} right Vetor de filhos direitos.
-     * @param {Uint8Array} balance Vetor de fatores compactados.
-     * @param {Uint8Array} height Vetor de alturas.
-     * @returns {number} Índice da raiz resultante.
      */
     removeNode(root, key, keys, left, right, balance, height) {
         if (root === 0) {
@@ -652,50 +481,77 @@ export class AVLTree {
     /**
      * Insere uma chave e seu respectivo valor na árvore.
      *
-     * As chaves devem ser inteiros sem sinal de 32 bits.
-     * Chaves duplicadas são ignoradas, sem substituir o valor
-     * previamente armazenado.
-     *
-     * @param {number} key Chave a inserir.
-     * @param {*} value Valor associado à chave.
-     * @returns {boolean} true se a inserção ocorreu; false se a chave já existia.
-     * @throws {RangeError} Se a chave não for um inteiro no intervalo permitido.
+     * @param {number} key
+     * @param {*} value
+     * @returns {boolean}
      */
     insert(key, value) {
-        if (!Number.isInteger(key) || key < 0 || key > 0xFFFFFFFF) {
-            throw new RangeError("key must be an unsigned 32-bit integer");
-        }
-
+        if (!Number.isInteger(key) || key < 0 || key > 0xFFFFFFFF) throw new RangeError("key must be an unsigned 32-bit integer");
         this.ensureCapacity();
 
         return this.withViews((keys, left, right, balance, height) => {
             const oldSize = this.size;
-
             this.root = this.insertNode(this.root, key, value, keys, left, right, balance, height);
-
             const inserted = this.size !== oldSize;
-
             if (inserted) this.arrangement++;
-
             return inserted;
         });
     }
 
     /**
-     * Verifica se uma chave está presente na árvore.
+     * Insere vários pares [key, value] usando um único empréstimo das views.
+     * Retorna a quantidade de chaves novas; chaves duplicadas são ignoradas.
      *
-     * @param {number} key Chave pesquisada.
-     * @returns {boolean} true se a chave existir; caso contrário, false.
+     * @param {Array<[number, *]>} entries
+     * @returns {number}
+     */
+    insertMany(entries) {
+        if (!Array.isArray(entries)) throw new TypeError("entries must be an array");
+        for (const entry of entries) {
+            if (!Array.isArray(entry) || entry.length < 2) throw new TypeError("each entry must be a [key, value] pair");
+            const key = entry[0];
+            if (!Number.isInteger(key) || key < 0 || key > 0xFFFFFFFF) throw new RangeError("key must be an unsigned 32-bit integer");
+        }
+        this.ensureCapacity(entries.length);
+
+        return this.withViews((keys, left, right, balance, height) => {
+            let inserted = 0;
+            for (const [key, value] of entries) {
+                const oldSize = this.size;
+                this.root = this.insertNode(this.root, key, value, keys, left, right, balance, height);
+                if (this.size !== oldSize) {
+                    inserted++;
+                    this.arrangement++;
+                }
+            }
+            return inserted;
+        });
+    }
+
+    /**
+     * Verifica se uma chave está presente no índice auxiliar de valores.
+     * Esta operação não percorre a árvore AVL.
      */
     has(key) {
         return Object.hasOwn(this.value, key);
     }
 
     /**
+     * Verifica a presença de uma chave percorrendo os nós da AVL.
+     */
+    hasTree(key) {
+        return this.withViews((keys, left, right) => {
+            let current = this.root;
+            while (current !== 0) {
+                if (key === keys[current]) return true;
+                current = key < keys[current] ? left[current] : right[current];
+            }
+            return false;
+        });
+    }
+
+    /**
      * Recupera o valor associado a uma chave.
-     *
-     * @param {number} key Chave pesquisada.
-     * @returns {*} Valor associado ou undefined se a chave não existir.
      */
     get(key) {
         return this.value[key];
@@ -703,38 +559,39 @@ export class AVLTree {
 
     /**
      * Remove uma chave da árvore.
-     *
-     * Caso a chave exista, o nó correspondente será removido,
-     * os metadados estruturais serão atualizados e o índice
-     * do nó ficará disponível para reutilização.
-     *
-     * @param {number} key Chave a remover.
-     * @returns {boolean} true se a chave foi removida; false caso contrário.
      */
     delete(key) {
         return this.withViews((keys, left, right, balance, height) => {
             this.root = this.removeNode(this.root, key, keys, left, right, balance, height);
-
             if (this._deleteRemoved) this.arrangement++;
-
             return this._deleteRemoved;
         });
     }
 
     /**
-     * Percorre a árvore em ordem simétrica (in-order).
+     * Remove várias chaves usando um único empréstimo das views.
+     * Retorna a quantidade de chaves efetivamente removidas.
      *
-     * Visita primeiro a subárvore esquerda, depois o próprio nó
-     * e finalmente a subárvore direita.
-     *
-     * Como a estrutura é uma árvore de busca binária, os elementos
-     * são produzidos em ordem crescente de chave.
-     *
-     * A iteração utiliza uma pilha explícita e detecta modificações
-     * estruturais realizadas durante o percurso.
-     *
-     * @yields {[number, *]} Par contendo a chave e seu valor.
-     * @throws {Error} Se a árvore for modificada durante a iteração.
+     * @param {number[]} keysToDelete
+     * @returns {number}
+     */
+    deleteMany(keysToDelete) {
+        if (!Array.isArray(keysToDelete)) throw new TypeError("keysToDelete must be an array");
+        return this.withViews((keys, left, right, balance, height) => {
+            let removed = 0;
+            for (const key of keysToDelete) {
+                this.root = this.removeNode(this.root, key, keys, left, right, balance, height);
+                if (this._deleteRemoved) {
+                    removed++;
+                    this.arrangement++;
+                }
+            }
+            return removed;
+        });
+    }
+
+    /**
+     * Percorre a árvore em ordem simétrica.
      */
     *inOrder() {
         const version = this.arrangement;
@@ -762,16 +619,7 @@ export class AVLTree {
     }
 
     /**
-     * Percorre a árvore em pré-ordem (pre-order).
-     *
-     * A ordem de visita é:
-     * raiz, subárvore esquerda e subárvore direita.
-     *
-     * Utiliza uma pilha explícita, inserindo primeiro o filho direito
-     * para que o esquerdo seja processado antes.
-     *
-     * @yields {[number, *]} Par contendo a chave e seu valor.
-     * @throws {Error} Se a árvore for modificada durante a iteração.
+     * Percorre a árvore em pré-ordem.
      */
     *preOrder() {
         const version = this.arrangement;
@@ -794,16 +642,7 @@ export class AVLTree {
     }
 
     /**
-     * Percorre a árvore em pós-ordem (post-order).
-     *
-     * A ordem de visita é:
-     * subárvore esquerda, subárvore direita e raiz.
-     *
-     * Utiliza uma pilha explícita e o índice lastVisited para
-     * determinar se a subárvore direita já foi processada.
-     *
-     * @yields {[number, *]} Par contendo a chave e seu valor.
-     * @throws {Error} Se a árvore for modificada durante a iteração.
+     * Percorre a árvore em pós-ordem.
      */
     *postOrder() {
         const version = this.arrangement;
@@ -838,34 +677,21 @@ export class AVLTree {
     }
 
     /**
-     * Itera sobre as chaves da árvore em ordem crescente.
-     *
-     * É um adaptador de {@link AVLTree.inOrder}, descartando os valores.
-     *
-     * @yields {number} Próxima chave.
+     * Itera sobre as chaves em ordem crescente.
      */
     *keys() {
         for (const [key] of this.inOrder()) yield key;
     }
 
     /**
-     * Itera sobre os valores associados às chaves em ordem crescente
-     * de chave.
-     *
-     * É um adaptador de {@link AVLTree.inOrder}, descartando as chaves.
-     *
-     * @yields {*} Próximo valor.
+     * Itera sobre os valores em ordem crescente de chave.
      */
     *values() {
         for (const [, value] of this.inOrder()) yield value;
     }
 
     /**
-     * Itera sobre os pares [chave, valor] em ordem crescente de chave.
-     *
-     * Encaminha diretamente a iteração de {@link AVLTree.inOrder}.
-     *
-     * @yields {[number, *]} Próximo par de chave e valor.
+     * Itera sobre os pares [chave, valor].
      */
     *entries() {
         yield* this.inOrder();
@@ -873,11 +699,6 @@ export class AVLTree {
 
     /**
      * Iterador padrão da árvore.
-     *
-     * Permite utilizar a instância diretamente em estruturas
-     * iteráveis, como for...of, mantendo a ordem crescente de chave.
-     *
-     * @yields {[number, *]} Próximo par de chave e valor.
      */
     *[Symbol.iterator]() {
         yield* this.inOrder();
@@ -886,26 +707,9 @@ export class AVLTree {
     /**
      * Itera sobre os elementos compreendidos em um intervalo de chaves.
      *
-     * A busca utiliza a propriedade de ordenação da árvore para
-     * evitar percorrer elementos anteriores ao limite inferior.
-     *
-     * O parâmetro inclusive controla a inclusão dos dois extremos.
-     *
-     * @param {number} start Limite inferior do intervalo.
-     * @param {number} end Limite superior do intervalo.
+     * @param {number} start
+     * @param {number} end
      * @param {boolean} [inclusive=true]
-     * Define se os limites inferior e superior serão inclusivos.
-     *
-     * @yields {[number, *]} Par contendo a chave e seu valor.
-     *
-     * @throws {RangeError}
-     * Se algum limite não for um inteiro sem sinal de 32 bits.
-     *
-     * @throws {TypeError}
-     * Se inclusive não for booleano.
-     *
-     * @throws {Error}
-     * Se a árvore for modificada durante a iteração.
      */
     *inBetween(start, end, inclusive = true) {
         if (!Number.isInteger(start) || start < 0 || start > 0xFFFFFFFF) {
@@ -959,31 +763,6 @@ export class AVLTree {
 
     /**
      * Valida a consistência estrutural da árvore AVL.
-     *
-     * Percorre recursivamente os nós e verifica:
-     *
-     * - Ausência de referências duplicadas ou ciclos.
-     * - Ordenação da árvore de busca binária.
-     * - Restrição de balanceamento AVL.
-     * - Consistência das alturas armazenadas.
-     * - Consistência dos fatores de balanceamento compactados.
-     * - Correspondência entre a quantidade de nós e this.size.
-     *
-     * A validação não modifica a estrutura.
-     *
-     * @returns {{
-     *   valid: boolean,
-     *   size: number,
-     *   height: number,
-     *   capacity: number,
-     *   head: number
-     * }}
-     * Relatório contendo o resultado da validação, quantidade
-     * de nós, altura da árvore, capacidade e valor armazenado
-     * na posição raiz do vetor de chaves.
-     *
-     * @throws {Error}
-     * Se qualquer invariante estrutural for violada.
      */
     validate() {
         return this.withViews((keys, left, right, balance, height) => {
@@ -1036,7 +815,7 @@ export class AVLTree {
                 size: result.count,
                 height: result.height,
                 capacity: this.capacity,
-                head: this.memory32.get(this.keys, this.root)
+                head: keys[this.root]
             };
         });
     }
@@ -1045,19 +824,9 @@ export class AVLTree {
 /**
  * Representa um erro ocorrido durante a desserialização de uma AVLTree.
  *
- * Essa exceção encapsula a falha original em {@link Error.cause},
- * preservando o contexto da operação de desserialização.
- *
  * @extends Error
  */
 export class AVLTreeDeserializationError extends Error {
-    /**
-     * Inicializa uma nova exceção de desserialização da AVLTree.
-     *
-     * @param {string} message Mensagem descritiva da falha.
-     * @param {ErrorOptions} [options] Opções adicionais da exceção,
-     * incluindo a causa original em cause.
-     */
     constructor(message, options) {
         super(message, options);
     }

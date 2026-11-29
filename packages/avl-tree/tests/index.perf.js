@@ -1,69 +1,55 @@
 import { AVLTree } from "../src/index.js";
 import Balloc from "balloc";
 
+function report(label, operations, duration) {
+    const opsPerSec = operations / (duration / 1000);
+    console.log(`[${label}] ${opsPerSec.toLocaleString(undefined, { maximumFractionDigits: 2 })} ops/sec (${(opsPerSec / 1_000_000).toFixed(2)} MOps/s) - Tempo: ${duration.toFixed(2)}ms`);
+}
+
 function runBenchmark() {
     const iterations = 1_000_000;
+    const entries = Array.from({ length: iterations }, (_, key) => [key, key]);
+    const keys = Array.from({ length: iterations }, (_, key) => key);
     const tree = new AVLTree();
 
-    console.log(`Iniciando teste de performance com ${iterations.toLocaleString()} operações...\n`);
+    console.log(`Iniciando benchmark com ${iterations.toLocaleString()} operações...\\n`);
 
-    // Teste de inserção (insert)
     let start = performance.now();
-    for (let i = 0; i < iterations; i++) {
-        tree.insert(i, i);
-    }
+    for (const [key, value] of entries) tree.insert(key, value);
     let duration = performance.now() - start;
-    let opsPerSec = (iterations / (duration / 1000));
-    let mOps = opsPerSec / 1_000_000;
-    console.log(`${tree.size} elementos na lista`);
-    console.log(`[Teste de inserção - insert(key, value)] ${opsPerSec.toLocaleString(undefined, { maximumFractionDigits: 2 })} ops/sec (${mOps.toFixed(2)} MOps/s) - Tempo: ${duration.toFixed(2)}ms`);
-
-    console.log("Inicializando Validador");
+    console.log(`${tree.size} elementos na árvore`);
+    report("insert individual (crescimento automático)", iterations, duration);
     console.log(tree.validate());
-    
 
-
-    // Teste de travessia (has)
     start = performance.now();
-    for (let i = 0; i < iterations; i++) {
-        tree.has(i);
-    }
+    for (const key of keys) tree.hasTree(key);
     duration = performance.now() - start;
-    opsPerSec = (iterations / (duration / 1000));
-    mOps = opsPerSec / 1_000_000;
-    console.log(`${tree.size} elementos na lista`);
-    console.log(`[Teste de existencia com chaves existentes - has(key)] ${opsPerSec.toLocaleString(undefined, { maximumFractionDigits: 2 })} ops/sec (${mOps.toFixed(2)} MOps/s) - Tempo: ${duration.toFixed(2)}ms`);
+    report("hasTree (busca AVL)", iterations, duration);
 
-
-start = performance.now();
-let count = 0;
-for (const [key, value] of tree.inBetween(400_000, 600_000)) {
-    count++;
-}
-
-duration = performance.now() - start;
-opsPerSec =(iterations / (duration / 1000));
-mOps = opsPerSec / 1_000_000;
-
-console.log(`${count} elementos percorridos`);
-console.log(`[Teste de intervalo - inBetween(start, end)] ${opsPerSec.toLocaleString(undefined, { maximumFractionDigits: 2 })} ops/sec (${mOps.toFixed(2)} MOps/s) - Tempo: ${duration.toFixed(2)}ms`);
-
-
-
-    // Teste de remoção (deleteFirst)
     start = performance.now();
-    for (let i = 0; i < iterations; i++) {
-        tree.delete(i);
-    }
+    for (const key of keys) tree.has(key);
     duration = performance.now() - start;
-    opsPerSec = (iterations / (duration / 1000));
-    mOps = opsPerSec / 1_000_000;
-    console.log(`${tree.size} elementos na lista`);
-    console.log(`[Teste de remoção - delete(key)] ${opsPerSec.toLocaleString(undefined, { maximumFractionDigits: 2 })} ops/sec (${mOps.toFixed(2)} MOps/s) - Tempo: ${duration.toFixed(2)}ms`);
-    
-    console.log("Inicializando Validador");
+    report("has (índice auxiliar Object)", iterations, duration);
+
+    let count = 0;
+    start = performance.now();
+    for (const entry of tree.inBetween(400_000, 600_000)) count++;
+    duration = performance.now() - start;
+    console.log(`${count} elementos percorridos`);
+    report("inBetween (elementos efetivamente emitidos)", count, duration);
+
+    start = performance.now();
+    const removed = tree.deleteMany(keys);
+    duration = performance.now() - start;
+    report("deleteMany (remoção em lote)", removed, duration);
     console.log(tree.validate());
-}
 
+    const batchTree = new AVLTree(iterations);
+    start = performance.now();
+    const inserted = batchTree.insertMany(entries);
+    duration = performance.now() - start;
+    report("insertMany (capacidade pré-reservada)", inserted, duration);
+    console.log(batchTree.validate());
+}
 
 runBenchmark();

@@ -178,9 +178,9 @@ export class SkipList {
             try {
                 const pack = decode(seed);
                 if (pack.format !== "SkipList") throw new TypeError(`Não é possivel ler a estrutura. Esperada SkipList, rebecida v${pack.format ?? "null"}.`);
-                if (pack.version !== 1) throw new RangeError(`Versão de dump inválido. Esperada v1, rebecida v${pack.version ?? "null"}.`);
+                if (pack.version !== 2) throw new RangeError(`Versão de dump inválido. Esperada v2, rebecida v${pack.version ?? "null"}.`);
                 this.#size = pack.size;
-                this.#memory = new Balloc(size, "32u");
+                this.#memory = new Balloc(0x80000000, "32u");
                 this.#probability = pack.probability;
                 this.#threshold = this.#probability * 0x100000000;
                 this.#random = new Xorshift32(0x9E3779B9);
@@ -200,12 +200,12 @@ export class SkipList {
             }
 
             this.#size = size;
-            this.#memory = new Balloc(size, "32u");
+            this.#memory = new Balloc(0x80000000, "32u");
             this.#probability = probability;
             this.#threshold = probability * 0x100000000;
             this.#random = new Xorshift32(seed);
 
-            this.#arena = this.#memory.alloc(size);
+            this.#arena = this.#memory.alloc(size * 4);
             this.#memory.fillAll(this.#arena, 0);
 
             this.#recycle = this.#memory.alloc();
@@ -317,12 +317,12 @@ export class SkipList {
     dump() {
         return encode({
             format: "SkipList",
-            version: 1,
+            version: 2,
             size: this.#size,
             count: this.#count,
             probability: this.#probability,
             state: this.#random.state,
-            lane0: this.#lane0, 
+            lane0: this.#lane0,
             data: {
                 arena: this.#memory.dump(this.#arena),
                 recycle: this.#memory.dump(this.#recycle),
@@ -391,7 +391,7 @@ export class SkipList {
 
         if (required > capacity) {
             this.#memory.realloc(this.#arena);
-            this.#memory.fill(this.#arena, 0, this.#count * STRIDE, null);
+            this.#memory.fill(this.#arena, 0, capacity);
         }
 
         this.#memory.withView(this.#arena, view => {
@@ -708,8 +708,7 @@ export class SkipList {
     clear() {
         this.#memory.free(this.#arena);
         this.#memory.free(this.#recycle);
-        this.#memory.gc();
-        this.#arena = this.#memory.alloc(this.#size);
+        this.#arena = this.#memory.alloc(this.#size * 4);
         this.#memory.fillAll(this.#arena, 0);
         this.#recycle = this.#memory.alloc();
 

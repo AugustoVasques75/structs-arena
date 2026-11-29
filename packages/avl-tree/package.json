@@ -12,6 +12,6 @@
          "test:debug": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js"
     },
     "dependencies": {
-        "balloc": "^1.0.1"
+        "balloc": "^2.0.0"
     }
 }
