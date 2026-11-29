@@ -708,6 +708,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
         list.next();
         list.next();
         list.next();
+        list.next();
         expect(list.delete()).toBe(50);
         expect(list.deleteTail()).toBe(60);
 
