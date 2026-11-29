@@ -558,8 +558,9 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(() => new DoubledLinkedListFactory(128, "32x")).toThrow(RangeError);
     });
 
-    test("factory aceita o limite mínimo do Balloc", () => {
-      expect(() => new DoubledLinkedListFactory(2)).not.toThrow();
+    test("factory exige capacidade suficiente para alocar os blocos da lista", () => {
+      expect(() => new DoubledLinkedListFactory(2)).toThrow(RangeError);
+      expect(() => new DoubledLinkedListFactory(3)).not.toThrow();
     });
 
     test("listas criadas pela mesma factory mantêm estados lógicos independentes", () => {
