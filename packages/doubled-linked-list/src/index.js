@@ -50,10 +50,10 @@ export class DoubledLinkedList {
                 this.#cursor = cursors ? pack.cursor : UNKNOWN;
                 this.#cursorIdx = cursors ? pack.cursorIdx : 0;
 
-                this.dataBus = arg4 ?? new Balloc(128, pack.type, 64);
+                this.dataBus = arg4 ?? new Balloc();
                 this.values = this.dataBus.load(pack.data.values);
 
-                this.idxBus = new Balloc(128, "32u", 64);
+                this.idxBus = new Balloc();
                 this.idxNext = this.idxBus.load(pack.indexes.idxNext);
                 this.idxPrevious = this.idxBus.load(pack.indexes.idxPrevious);
                 this.freeStack = this.idxBus.load(pack.indexes.freeStack);
@@ -66,15 +66,20 @@ export class DoubledLinkedList {
                 })
             }
         } else {
-            this.dataBus = arg5 ?? new Balloc(arg2 ?? 128, arg3 ?? "32u", arg4 ?? 64);;
-            this.idxBus = new Balloc(this.dataBus.size, "32u", this.dataBus.headerSize);
+            this.dataBus = arg5 ?? new Balloc(arg2 ?? 128, arg3 ?? "32u");
+            this.idxBus = new Balloc(this.dataBus.maxSize, "32u");
+
             this.#cyclic = arg1 ?? false;
-            this.values = this.dataBus.alloc();
-            this.idxPrevious = this.idxBus.alloc();
-            this.idxNext = this.idxBus.alloc();
-            this.freeStack = this.idxBus.alloc();
-            this.cursorStack = this.idxBus.alloc();
-            this.cursorFreeStack = this.idxBus.alloc();
+
+            const initialCapacity = Math.min(16, this.dataBus.maxSize - 1);
+
+            this.values = this.dataBus.alloc(initialCapacity);
+            this.idxPrevious = this.idxBus.alloc(initialCapacity);
+            this.idxNext = this.idxBus.alloc(initialCapacity);
+            this.freeStack = this.idxBus.alloc(initialCapacity);
+            this.cursorStack = this.idxBus.alloc(initialCapacity);
+            this.cursorFreeStack = this.idxBus.alloc(initialCapacity);
+
             this.idxBus.push(this.cursorStack, UNKNOWN);
         }
     }
@@ -104,12 +109,19 @@ export class DoubledLinkedList {
      */
     #allocateNode(value) {
         let idx = this.#recycleNode();
+
         if (idx === UNKNOWN) {
-            if (this.dataBus.occupied(this.values) === this.dataBus.length(this.values)) {
-                this.dataBus.realloc(this.values);
-                this.idxBus.realloc(this.idxPrevious);
-                this.idxBus.realloc(this.idxNext);
+            if (this.dataBus.isFull(this.values)) {
+                const oldCapacity = this.dataBus.length(this.values);
+                const newCapacity = Math.min(oldCapacity * 2, this.dataBus.maxSize - 1);
+
+                if (newCapacity <= oldCapacity) throw new RangeError("DoubledLinkedList capacity exceeded");
+
+                this.dataBus.realloc(this.values, newCapacity);
+                this.idxBus.realloc(this.idxPrevious, newCapacity);
+                this.idxBus.realloc(this.idxNext, newCapacity);
             }
+
             idx = this.idxBus.occupied(this.idxNext);
             this.dataBus.push(this.values, value);
             this.idxBus.push(this.idxPrevious, UNKNOWN);
@@ -119,6 +131,7 @@ export class DoubledLinkedList {
             this.idxBus.set(this.idxPrevious, idx, UNKNOWN);
             this.idxBus.set(this.idxNext, idx, UNKNOWN);
         }
+
         return idx;
     }
 
@@ -612,22 +625,25 @@ export class DoubledLinkedList {
         this.#tail = UNKNOWN;
         this.#cursor = UNKNOWN;
         this.#cursorIdx = 0;
+
         this.dataBus.free(this.values);
+
         this.idxBus.free(this.idxNext);
         this.idxBus.free(this.idxPrevious);
         this.idxBus.free(this.freeStack);
         this.idxBus.free(this.cursorStack);
         this.idxBus.free(this.cursorFreeStack);
 
-        this.dataBus.gc();
-        this.idxBus.gc();
+        const initialCapacity = Math.min(16, this.dataBus.maxSize - 1);
 
-        this.values = this.dataBus.alloc();
-        this.idxNext = this.idxBus.alloc();
-        this.idxPrevious = this.idxBus.alloc();
-        this.freeStack = this.idxBus.alloc();
-        this.cursorStack = this.idxBus.alloc();
-        this.cursorFreeStack = this.idxBus.alloc();
+        this.values = this.dataBus.alloc(initialCapacity);
+
+        this.idxNext = this.idxBus.alloc(initialCapacity);
+        this.idxPrevious = this.idxBus.alloc(initialCapacity);
+        this.freeStack = this.idxBus.alloc(initialCapacity);
+        this.cursorStack = this.idxBus.alloc(initialCapacity);
+        this.cursorFreeStack = this.idxBus.alloc(initialCapacity);
+
         this.idxBus.push(this.cursorStack, UNKNOWN);
     }
 
@@ -743,7 +759,7 @@ export class DoubledLinkedList {
             format: "DoubledLinkedList",
             version: 1,
             cyclic: this.#cyclic,
-            type: this.dataBus.wordType,
+            type: this.dataBus.bucketSize ?? "32u",
             head: this.#head,
             tail: this.#tail,
             cursors: options.cursors,
@@ -822,48 +838,38 @@ export class DoubledLinkedList {
 }
 
 export class DoubledLinkedListFactory {
-
-
     /**
-     * Inicializa uma fábrica de listas duplamente encadeadas com uma instância compartilhada do gerenciador de memória Balloc.
+     * Inicializa uma fábrica de listas duplamente encadeadas.
      *
-     * Valida os limites de tamanho da memória e metadados, inicializando o barramento principal de armazenamento.
-     *
-     * @param {number} [memSize=128] Capacidade de memória em blocos alocada para o Balloc compartilhado (entre 2 e 0x80000000).
-     * @param {string} [bucketSize="32u"] Definição dos baldes de armazenamento (tipo primitivo suportado pelo Balloc).
-     * @param {number} [metadataSize=64] Espaço alocado para os cabeçalhos de metadados da memória.
-     * @throws {RangeError} Lançado se memSize ou metadataSize não forem inteiros válidos dentro da faixa permitida.
+     * @param {number} [memSize=128] Capacidade máxima permitida por bloco, em elementos.
+     * @param {string} [bucketSize="32u"] Tipo numérico padrão dos valores.
      */
-    constructor(memSize = 128, bucketSize = "32u", metadataSize = 64) {
-        for (const [name, value] of Object.entries({ memSize, metadataSize })) {
-            if (!Number.isSafeInteger(value) || value < (name === "metadataSize" ? 16 : 2) || value > 0x80000000) {
-                throw new RangeError(`${name} deve ser um inteiro válido dentro da faixa permitida.`);
-            }
+    constructor(memSize = 128, bucketSize = "32u") {
+        if (!Number.isSafeInteger(memSize) || memSize < 3 || memSize > 0x80000000) {
+            throw new RangeError("memSize deve ser um inteiro entre 3 e 0x80000000.");
         }
-        this.memory = new Balloc(memSize, bucketSize, metadataSize);
+
+        this.memory = new Balloc(memSize, bucketSize);
     }
 
-
     /**
-     * Cria uma nova instância de DoubledLinkedList vinculada ao barramento de memória gerenciado por esta fábrica.
+     * Cria uma nova lista duplamente encadeada.
      *
-     * @param {boolean} [cyclic=false] Define se a lista criada terá comportamento cíclico durante a navegação.
-     * @returns {DoubledLinkedList} Nova lista duplamente encadeada instanciada sobre a memória compartilhada da fábrica.
+     * @param {boolean} [cyclic=false]
+     * @returns {DoubledLinkedList}
      */
     createDoubledLinkedList(cyclic = false) {
         return new DoubledLinkedList(cyclic, null, null, null, this.memory);
     }
 
-
     /**
-     * Restaura uma lista duplamente encadeada a partir de dados serializados em CBOR, associando-a à memória da fábrica.
+     * Restaura uma lista duplamente encadeada.
      *
-     * @param {Uint8Array|Buffer} data Pacote binário exportado via dump().
-     * @param {{cursors?: boolean}} [options={cursors:false}] Opções de importação dos cursores.
-     * @returns {DoubledLinkedList} Instância reconstituída da lista encadeada.
-     * @throws {TypeError} Se o formato do pacote for incompatível ou corrompido.
+     * @param {Uint8Array|Buffer} data
+     * @param {{cursors?: boolean}} [options={cursors:false}]
+     * @returns {DoubledLinkedList}
      */
-    loadDoubledLinkedList(data, options = { cursors: false, }) {
+    loadDoubledLinkedList(data, options = { cursors: false }) {
         return DoubledLinkedList.load(data, options, this.memory);
     }
 }

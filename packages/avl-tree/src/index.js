@@ -82,9 +82,9 @@ export class AVLTree {
 
             this.memory = new Balloc();
 
-            this.keys = this.memory.alloc(this.capacity * 4, "32u");
-            this.left = this.memory.alloc(this.capacity * 4, "32u");
-            this.right = this.memory.alloc(this.capacity * 4, "32u");
+            this.keys = this.memory.alloc(this.capacity, "32u");
+            this.left = this.memory.alloc(this.capacity, "32u");
+            this.right = this.memory.alloc(this.capacity, "32u");
             this.balance = this.memory.alloc(Math.max(2, Math.ceil(this.capacity / 4)), "8u");
             this.height = this.memory.alloc(this.capacity, "8u");
 
