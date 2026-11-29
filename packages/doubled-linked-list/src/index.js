@@ -23,8 +23,8 @@ export class DoubledLinkedList {
      * @param {boolean} [cyclic=false] Define se a navegação pelos extremos da lista através de next() e previous() opera de forma circular.
      * @param {number} [memSize=128] Capacidade inicial de armazenamento em blocos alocada para os valores no barramento de dados.
      * @param {string} [bucketSize="32u"] Tipo numérico ou formato estrutural dos buckets aceito pelo Balloc (ex.: "32u").
-     * @param {number} [metadataSize=64] Espaço reservado em bytes ou palavras para cabeçalhos e metadados no Balloc.
      * @param {Balloc} [memory] Instância compartilhada opcional do Balloc para os valores dos nós. Quando omitida, uma nova instância é instanciada.
+     * @param {Balloc} [legacyMemory] Instância compartilhada na posição usada pela assinatura anterior com metadataSize; mantida por compatibilidade.
      *
      * @overload
      * @param {symbol} token Token interno de autorização DoubledLinkedList.#token.
@@ -66,7 +66,7 @@ export class DoubledLinkedList {
                 })
             }
         } else {
-            this.dataBus = arg5 ?? new Balloc(arg2 ?? 128, arg3 ?? "32u");
+            this.dataBus = arg5 ?? (arg4 instanceof Balloc ? arg4 : null) ?? new Balloc(arg2 ?? 128, arg3 ?? "32u");
             this.idxBus = new Balloc(this.dataBus.maxSize, "32u");
 
             this.#cyclic = arg1 ?? false;
@@ -847,7 +847,7 @@ export class DoubledLinkedListFactory {
      * @returns {DoubledLinkedList}
      */
     createDoubledLinkedList(cyclic = false) {
-        return new DoubledLinkedList(cyclic, null, null, null, this.memory);
+        return new DoubledLinkedList(cyclic, null, null, this.memory);
     }
 
     /**
