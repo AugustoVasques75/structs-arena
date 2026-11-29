@@ -132,7 +132,6 @@ export class InterpolatedSkipList {
         const freeCount = this.#memory.occupied(this.#free);
         if (freeCount === 0) this.#ensureCapacity(this.#nextSlot + 1);
 
-        let inserted = false;
         this.#memory.withView(this.#keys, this.#heights, this.#links, (keys, heights, links) => {
             const path = this.#insertPath;
             let candidate = 0;
@@ -171,7 +170,6 @@ export class InterpolatedSkipList {
 
             this.#values[String(key)] = value;
             this.#size++;
-            inserted = true;
         });
 
         return this;
