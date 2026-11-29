@@ -35,7 +35,7 @@ def create_vscode(vscode_dir, package_name):
       "request": "launch",
       "runtimeExecutable": "node",
       
-      "program": "${{workspaceFolder}}/node_modules/jest/bin/jest.js",
+      "program": "${{workspaceFolder}}/node_modules/vitest/vitest.mjs",
       "args": [
         "run",
         "tests/index.test.js"
@@ -74,7 +74,7 @@ def create_package_json(base_dir, package_name):
         "test:watch": "vitest"
     }},
     "dependencies": {{
-        "balloc": "^1.0.1"
+        "balloc": "^2.0.1"
     }}
 }}
 """
@@ -107,9 +107,7 @@ npm install {package_full_name}
 ## Usage
 
 ```javascript
-import sum from "{package_full_name}";
-
-console.log(sum(2, 3)); // 5
+// Replace this example with the package API.
 ```
 
 ## License
