@@ -20,13 +20,13 @@ REVIEW_DIR = Path("revisao_documentacao")
 
 
 class DocstringItem(BaseModel):
-    signature: str = Field(description="Assinatura exata da função ou método.")
-    parent: str | None = Field(description="Classe ou objeto proprietário; null para entidades de nível superior.")
-    jsdoc: str = Field(description="Docstring JSDoc completa, incluindo /** e */.")
+    signature: str = Field(description="Assinatura exact da function ou method.")
+    parent: str | None = Field(description="Classe ou objeto owner; null for entidades de nível upper.")
+    jsdoc: str = Field(description="Docstring JSDoc complete, including /** e */.")
 
 
 class DocumentationResponse(BaseModel):
-    items: list[DocstringItem] = Field(description="Lista de métodos processados e documentados.")
+    items: list[DocstringItem] = Field(description="List de méall processed e documented.")
 
 
 def parse_js(source: bytes):
@@ -39,7 +39,7 @@ def get_node_text(source: bytes, node) -> str:
 
 
 def collect_methods(source: bytes, root):
-    """Identifica métodos e suas JSDocs existentes sem modificar o fonte."""
+    """Identifies méall e suas JSDocs existentes without modify o source."""
     methods = []
 
     def visit(node, parent=None):
@@ -71,7 +71,7 @@ def collect_methods(source: bytes, root):
             prefix = " ".join(modifiers)
             signature = f"{prefix + ' ' if prefix else ''}{name}{params}"
 
-            # Identifica o comentário JSDoc imediatamente anterior.
+            # Identifies o comment JSDoc immediately preceding.
             previous = child.prev_sibling
             while previous and previous.type in {"comment"}:
                 comment = get_node_text(source, previous)
@@ -98,13 +98,13 @@ def collect_methods(source: bytes, root):
     return methods
 
 def apply_jsdocs(source: bytes, methods, items):
-    """Insere ou substitui JSDocs, preservando o restante do fonte."""
+    """Inserts ou replaces JSDocs, preservando o remaining do source."""
     item_map = {}
 
     for item in items:
         key = (item["signature"], item.get("parent"))
         if key in item_map:
-            raise RuntimeError(f"JSDoc duplicada para a declaração: {key}")
+            raise RuntimeError(f"JSDoc duplicate for a declaration: {key}")
         item_map[key] = item["jsdoc"]
 
     method_map = {}
@@ -112,8 +112,8 @@ def apply_jsdocs(source: bytes, methods, items):
         key = (method["signature"], method["parent"])
         if key in method_map:
             raise RuntimeError(
-                f"Declaração ambígua no arquivo: {method['signature']} "
-                f"(proprietário: {method['parent']})"
+                f"Declaration ambiguous no file: {method['signature']} "
+                f"(owner: {method['parent']})"
             )
         method_map[key] = method
 
@@ -124,8 +124,8 @@ def apply_jsdocs(source: bytes, methods, items):
         missing = expected - returned
         unexpected = returned - expected
         raise RuntimeError(
-            f"Resultado incompatível com o fonte. "
-            f"Ausentes: {missing}; inesperadas: {unexpected}"
+            f"Result incompatible with o source. "
+            f"Missing: {missing}; inesperadas: {unexpected}"
         )
 
     edits = []
@@ -133,7 +133,7 @@ def apply_jsdocs(source: bytes, methods, items):
     for key, method in method_map.items():
         jsdoc = item_map[key].strip()
         if not jsdoc.startswith("/**") or not jsdoc.endswith("*/"):
-            raise RuntimeError(f"JSDoc inválida para {key}: delimitadores ausentes.")
+            raise RuntimeError(f"JSDoc invalid for {key}: delimiters missing.")
 
         declaration_start = method["start_byte"]
         line_start = source.rfind(b"\n", 0, declaration_start) + 1
@@ -154,7 +154,7 @@ def apply_jsdocs(source: bytes, methods, items):
         else:
             edits.append((line_start, line_start, formatted_jsdoc + b"\n"))
 
-    # Aplicação inversa: as posições anteriores não são deslocadas.
+    # Aplicação reverse: as positions anteriores not são deslocadas.
     for start, end, replacement in sorted(edits, reverse=True):
         source = source[:start] + replacement + source[end:]
 
@@ -162,183 +162,183 @@ def apply_jsdocs(source: bytes, methods, items):
 
 
 def generate_jsdoc_for_file(file_path: str):
-    print("LLM_API_KEY disponível:", bool(os.environ.get("LLM_API_KEY")))
+    print("LLM_API_KEY available:", bool(os.environ.get("LLM_API_KEY")))
 
     api_key = os.environ.get("LLM_API_KEY")
     if not api_key:
-        raise RuntimeError("Variável de ambiente LLM_API_KEY não configurada.")
+        raise RuntimeError("Variable de environment LLM_API_KEY not configured.")
 
     client = genai.Client(api_key=api_key)
 
     source_path = Path(file_path).resolve()
     if not source_path.is_file():
-        raise FileNotFoundError(f"Arquivo não encontrado: {source_path}")
+        raise FileNotFoundError(f"File not found: {source_path}")
 
     original = source_path.read_bytes()
     tree = parse_js(original)
 
     if tree.root_node.has_error:
-        raise RuntimeError(f"O arquivo contém erros sintáticos: {source_path}")
+        raise RuntimeError(f"O file contains errors sintáticos: {source_path}")
 
     methods = collect_methods(original, tree.root_node)
 
-    # O fonte integral é enviado ao modelo, sem fragmentação.
+    # O source complete é enviado ao modelo, without chunking.
     js_code = original.decode("utf-8")
 
     balloc_docs_url = (
-        "https://raw.githubusercontent.com/AugustoVasques75/balloc/"
+        "https://raw.githubusercontent.with/AugustoVasques75/balloc/"
         "refs/heads/main/docs/API%20%E2%80%94%20balloc.pt.md"
     )
 
     prompt = f"""
 # CONTEXTO
 
-Você é um Arquiteto de Software Sênior especializado em JavaScript, engenharia de software e sistemas de alta performance.
+Você é a Architect de Software Sênior specialized em JavaScript, engineering de software e systems de high performance.
 
-Sua tarefa é documentar todos os métodos encontrados no código-fonte utilizando JSDoc, considerando o contexto da classe, do módulo e das abstrações disponíveis.
+Sua task é documentar all os méall encontrados no code-source using JSDoc, considerando o contexto da classe, do module e das abstrações disponíveis.
 
-Utilize exclusivamente informações sustentadas pelo código-fonte e pelo contexto arquitetural efetivamente fornecido. Não presuma informações externas nem invente contratos, garantias ou comportamentos.
+Utilize exclusively informações sustentadas pelo code-source e pelo contexto arquitetural efetivamente provided. Not presuma informações externas nem invente contracts, garantias ou behaviors.
 
-# OBJETIVO
+# Goal
 
-Para cada método:
+For each method:
 
-- Crie sua JSDoc quando inexistente.
-- Atualize a documentação incorreta, incompleta ou desatualizada.
-- Preserve a documentação existente quando estiver correta e suficientemente completa.
-- Não altere o código-fonte, as assinaturas ou os identificadores.
-- Documente o comportamento efetivamente implementado, não o comportamento que seria ideal.
+- Crie sua JSDoc when inexistente.
+- Atualize a documentation incorreta, incompleta ou desatualizada.
+- Preserve a documentation existente when estiver correta e suficientemente complete.
+- Not altere o code-source, as assinaturas ou os identificadores.
+- Document o behavior efetivamente implementado, not o behavior que seria ideal.
 
-A documentação deve permitir compreender e utilizar o método sem precisar reconstruir toda a sua implementação.
+A documentation should permitir compreender e utilizar o method without precisar reconstruct toda a sua implementation.
 
 # METODOLOGIA DE ANÁLISE
 
-Antes de documentar cada método, reconstrua seu contrato operacional considerando os seguintes aspectos:
+Before de documentar each method, reconstrua seu contract operational considerando os seguintes aspectos:
 
 ## 1. Responsabilidade e contexto
 
-Identifique a responsabilidade do método dentro de sua classe ou módulo, sua finalidade operacional, as abstrações utilizadas e sua relação com outras operações.
+Identifique a responsabilidade do method dentro de sua classe ou module, sua finalidade operational, as abstrações utilizadas e sua relação with outras operações.
 
-Considere as estruturas de dados, dependências e decisões de implementação necessárias para compreender seu comportamento.
+Considere as estruturas de data, dependências e decisions de implementation necessárias for compreender seu behavior.
 
-Não confunda intenções inferidas com fatos comprovados.
+Not confunda intenções inferidas with fatos comprovados.
 
-## 2. Contratos de chamada e overloading
+## 2. Contracts de chamada e overloading
 
-Identifique todas as formas de invocação efetivamente reconhecidas pelo método, considerando:
+Identifique all as formas de invocação efetivamente reconhecidas pelo method, considerando:
 
-- Quantidade, posição e tipo dos argumentos.
-- Parâmetros opcionais e valores padrão.
+- Count, position e tipo dos argumentos.
+- Parameters opcionais e values default.
 - Argumentos alternativos ou discriminadores.
-- `null`, `undefined` e outros valores especiais.
-- Desestruturação, parâmetros rest e objetos de configuração.
+- `null`, `undefined` e outros values especiais.
+- Desestruturação, parameters rest e objetos de configuration.
 - Diferentes combinações de argumentos.
-- Delegações condicionais para outros métodos.
+- Delegações condicionais for outros méall.
 
-Considere a assinatura operacional, não apenas a assinatura sintática declarada.
+Considere a assinatura operational, not apenas a assinatura sintática declarada.
 
-Diferencie sobrecargas reais, parâmetros opcionais, valores padrão e caminhos internos de execução. Não invente overloads com base em possibilidades teóricas do JavaScript.
+Diferencie sobrecargas reais, parameters opcionais, values default e caminhos internos de execução. Not invente overloads with based em possibilidades teóricas do JavaScript.
 
-Quando existirem variantes reais, documente separadamente suas condições de seleção, argumentos, comportamento, retorno e efeitos colaterais.
+When existirem variantes reais, document separadamente suas conditions de seleção, argumentos, behavior, retorno e efeitos colaterais.
 
-Utilize `@overload` quando apropriado e compatível com o contrato de saída.
+Utilize `@overload` when apropriado e compatível with o contract de output.
 
-## 3. Comportamento e fluxo de execução
+## 3. Behavior e fluxo de execução
 
 Reconstrua os caminhos relevantes de execução, considerando:
 
-- Condições de entrada e ramificações.
+- Conditions de input e ramificações.
 - Estruturas de repetição e critérios de término.
 - Retornos antecipados e condicionais.
-- Tratamento de valores especiais.
-- Dependências do estado anterior.
+- Tratamento de values especiais.
+- Dependências do state preceding.
 - Chamadas condicionais e delegações.
-- Condições de sucesso e impedimento da operação.
+- Conditions de success e impedimento da operation.
 
-Priorize diferenças que alterem o comportamento, o retorno ou os efeitos observáveis. Não reproduza o código linha por linha.
+Priorize diferenças que alterem o behavior, o retorno ou os efeitos observable. Not reproduza o code linha por linha.
 
-## 4. Estado e efeitos colaterais
+## 4. State e efeitos colaterais
 
 Identifique:
 
 - Propriedades e estruturas consultadas ou modificadas.
-- Elementos criados, removidos, reutilizados ou atualizados.
-- Alterações em índices, cursores, referências e posições.
-- Efeitos sobre estruturas compartilhadas ou objetos relacionados.
-- Dependências do estado anterior.
-- Estado resultante e consequências para operações posteriores.
+- Elements criados, removidos, reutilizados ou atualizados.
+- Alterações em índices, cursores, referências e positions.
+- Efeitos about estruturas compartilhadas ou objetos relacionados.
+- Dependências do state preceding.
+- State resultante e consequences for operações posteriores.
 
-Explique os efeitos relevantes para o consumidor da API, sem se limitar a mencionar que houve uma alteração de estado.
+Explain os efeitos relevantes for o consumidor da API, without se limitar a mencionar que houve a alteração de state.
 
 ## 5. Entradas e saídas
 
-Para cada argumento, documente seu significado, tipo inferível, obrigatoriedade, restrições, valores padrão, valores especiais e tratamento de entradas ausentes ou inválidas.
+For each argumento, document seu significado, tipo inferível, obrigatoriedade, restrições, values default, values especiais e tratamento de entradas missing ou invalid.
 
-Identifique todos os resultados possíveis, incluindo tipos retornados, significados funcionais, retornos condicionais, retornos antecipados e `undefined` explícito ou implícito.
+Identifique all os resultados possíveis, including tipos retornados, significados funcionais, retornos condicionais, retornos antecipados e `undefined` explícito ou implícito.
 
-Não presuma uniformidade entre diferentes caminhos de execução.
+Not presuma uniformidade between diferentes caminhos de execução.
 
 ## 6. Exceções e dependências
 
-Documente exceções lançadas diretamente ou propagadas por operações chamadas, desde que sustentadas pela implementação ou pelo contexto disponível.
+Document exceções lançadas diretamente ou propagadas por operações chamadas, desde que sustentadas by implementation ou pelo contexto available.
 
-Identifique interações relevantes com métodos da classe, getters, setters, métodos estáticos, classes auxiliares, estruturas internas, objetos compartilhados e callbacks.
+Identifique interactions relevantes with méall da classe, getters, setters, méall estáticos, classes auxiliares, estruturas internas, objetos compartilhados e callbacks.
 
-Registre apenas as dependências necessárias para compreender o contrato do método. Não reproduza a documentação de métodos auxiliares.
+Registre apenas as dependências necessárias for compreender o contract do method. Not reproduza a documentation de méall auxiliares.
 
-# REQUISITOS DE DOCUMENTAÇÃO
+# REQUISITOS DE Documentation
 
-Utilize as tags JSDoc conforme sua aplicabilidade:
+Utilize as tags JSDoc according sua aplicabilidade:
 
-- `@param`: tipo, significado, restrições e condições de utilização.
+- `@param`: tipo, significado, restrições e conditions de usesção.
 - `@returns`: tipo e significado dos resultados possíveis.
 - `@throws`: exceções comprovadamente possíveis.
-- `@overload`: variantes reais de chamada, quando suportadas.
-- `@example`: exemplos que esclareçam contratos ou formas distintas de utilização.
-- Outras tags somente quando pertinentes e sustentadas pelo código.
+- `@overload`: variantes reais de chamada, when suportadas.
+- `@example`: exemplos que esclareçam contracts ou formas distintas de usesção.
+- Outras tags only when pertinentes e sustentadas pelo code.
 
-A documentação deve:
+A documentation should:
 
-- Descrever fielmente o comportamento implementado.
+- Descrever fielmente o behavior implementado.
 - Distinguir fatos explícitos de inferências.
-- Registrar condições de contorno relevantes.
-- Explicitar diferenças entre variantes de chamada.
+- Registrar conditions de edge relevantes.
+- Explicitar diferenças between variantes de chamada.
 - Preservar relações e dependências relevantes.
-- Evitar generalidades, redundâncias e descrições telegráficas.
-- Não inventar tipos, invariantes, garantias, validações ou exceções.
-- Explicar operações complexas com detalhamento suficiente para dispensar a consulta à implementação.
+- Evitar generalities, redundâncias e descrições telegráficas.
+- Not inventar tipos, invariantes, garantias, validações ou exceções.
+- Explicar operações complexas with detalhamento suficiente for dispensar a reads à implementation.
 
 # RESTRIÇÕES
 
-Esta etapa é exclusivamente documental.
+Esta etapa é exclusively documental.
 
-Não realize auditorias, revisões de qualidade, investigações de defeitos ou avaliações de correção.
+Not realize auditorias, revisões de qualidade, investigações de defeitos ou avaliações de correção.
 
-Não proponha refatorações, melhorias ou alterações arquiteturais.
+Not proponha refatorações, melhorias ou alterações arquiteturais.
 
-Não corrija comportamentos aparentemente problemáticos. Documente exatamente o que a implementação faz.
+Not corrija behaviors aparentemente problemáticos. Document exatamente o que a implementation faz.
 
-Quando não houver evidências suficientes, registre a incerteza em vez de inventar garantias.
+When not houver evidências suficientes, registre a incerteza em vez de inventar garantias.
 
 # LINGUAGEM
 
-Escreva em português brasileiro técnico, com terminologia consistente, precisão semântica e frases diretas.
+Escreva em português brasileiro técnico, with terminologia consistente, precisão withoutântica e frases diretas.
 
-Preserve integralmente os identificadores, nomes de parâmetros, assinaturas e termos técnicos do código.
+Preserve fully os identificadores, names de parameters, assinaturas e termos técnicos do code.
 
 Revise ortografia, concordância, regência e pontuação.
 
-# SAÍDA
+# Output
 
-Produza exclusivamente o resultado no formato JSON definido pelo esquema de saída.
+Produza exclusively o result no formato JSON definido pelo esquema de output.
 
-Gere exatamente uma documentação para cada método identificado.
+Gere exatamente a documentation for each method identificado.
 
-Preserve a assinatura exata e o proprietário de cada declaração, utilizando `null` para métodos sem proprietário.
+Preserve a assinatura exact e o owner de each declaration, using `null` for méall without owner.
 
-Não inclua comentários sobre o processo de análise, relatórios ou qualquer conteúdo fora do formato exigido.
+Not inclua comentários about o processo de análise, relatórios ou qualquer conteúdo fora do formato exigido.
 
-Não altere a implementação.
+Not altere a implementation.
 """
 
     response = client.models.generate_content(
@@ -360,7 +360,7 @@ Não altere a implementação.
 
     updated = apply_jsdocs(original, methods, items)
 
-    # Preserva a estrutura relativa do arquivo dentro da pasta de revisão.
+    # Preserves a structure relativa do file dentro da pasta de review.
     try:
         relative_path = source_path.relative_to(Path.cwd().resolve())
     except ValueError:
@@ -376,10 +376,10 @@ Não altere a implementação.
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_bytes(updated)
 
-    print(f"Processamento concluído: {source_path}")
-    print(f"Arquivo original preservado: {source_path}")
-    print(f"Arquivo para revisão humana: {output_path}")
-    print(f"Métodos processados: {len(items)}")
+    print(f"Processamento completed: {source_path}")
+    print(f"File original preservado: {source_path}")
+    print(f"File for review human: {output_path}")
+    print(f"Méall processed: {len(items)}")
 
 def execute_with_retry(operation, max_retries=5, base_delay=1, max_delay=16):
     retries = 0
@@ -403,7 +403,7 @@ def execute_with_retry(operation, max_retries=5, base_delay=1, max_delay=16):
             retries += 1
 
             print(
-                f"Erro 503: alta demanda no modelo. "
+                f"Error 503: high demanda no modelo. "
                 f"Tentativa {retries}/{max_retries} em {delay:.2f}s...",
                 file=sys.stderr
             )
@@ -412,7 +412,7 @@ def execute_with_retry(operation, max_retries=5, base_delay=1, max_delay=16):
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        print(f"Uso: python {Path(sys.argv[0]).name} <arquivo.js>")
+        print(f"Uso: python {Path(sys.argv[0]).name} <file.js>")
         sys.exit(2)
 
     try:
@@ -421,5 +421,5 @@ if __name__ == "__main__":
         )
 
     except Exception as exc:
-        print(f"Erro: {exc}", file=sys.stderr)
+        print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)
