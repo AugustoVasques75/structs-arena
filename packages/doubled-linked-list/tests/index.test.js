@@ -32,7 +32,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(list.isCyclic).toBe(cyclic ?? false);
     });
 
-    test("aceita a Balloc externo without alterar o state initial", () => {
+    test("accepts a Balloc external without alterar o state initial", () => {
       const memory = new Balloc(256, "32u");
       const list = new DoubledLinkedList(false, 256, "32u", memory);
       expect(list.length).toBe(0);
@@ -48,7 +48,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
     });
   });
 
-  describe("2. Navigation e topologia", () => {
+  describe("2. Navigation and topology", () => {
     test("next starts at the head when the cursor is neutral", () => {
       const list = makeList([11, 22, 33]);
       expect(list.next()).toBe(true);
@@ -61,7 +61,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(list.current).toBe(33);
     });
 
-    test("boundaries lineares not deslocam o cursor", () => {
+    test("boundaries linear not deslocam o cursor", () => {
       const list = makeList([1, 2]);
       expect(list.previous()).toBe(true);
       expect(list.current).toBe(2);
@@ -109,7 +109,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(list.current).toBe(20);
     });
 
-    test("peek nas endpoints respeita a topologia", () => {
+    test("peek at the endpoints respects the list topology", () => {
       const linear = makeList([1, 2]);
       linear.previous();
       expect(linear.peekAfter()).toBeUndefined();
@@ -184,7 +184,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(readValues(list)).toEqual([1, 2]);
     });
 
-    test("set altera only o value corrente", () => {
+    test("set changes only the current value", () => {
       const list = makeList([10, 20, 30]);
       list.next();
       list.next();
@@ -253,7 +253,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(list.next()).toBe(false);
     });
 
-    test("deleteBefore preserves o cursor corrente", () => {
+    test("deleteBefore preserves the current cursor position", () => {
       const list = makeList([10, 20, 30]);
       list.next();
       list.next();
@@ -264,7 +264,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(readValues(list)).toEqual([20, 30]);
     });
 
-    test("deleteAfter preserves o cursor corrente", () => {
+    test("deleteAfter preserves the current cursor position", () => {
       const list = makeList([10, 20, 30]);
       list.next();
 
@@ -305,7 +305,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
   });
 
   describe("5. Secondary cursors", () => {
-    test("cursores possuem positions independentes", () => {
+    test("cursors maintain independent positions", () => {
       const list = makeList([10, 20, 30]);
       const secondary = list.createCursor();
 
@@ -346,7 +346,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(list.current).toBe(2);
     });
 
-    test("cloneCursor rejeita identificadores invalid", () => {
+    test("cloneCursor rejects identificadores invalid", () => {
       const list = new DoubledLinkedList();
       expect(list.cloneCursor(-1)).toBeUndefined();
       expect(list.cloneCursor(9999)).toBeUndefined();
@@ -421,7 +421,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(list.isCyclic).toBe(true);
     });
 
-    test("clear can redefinir explicitamente a topologia", () => {
+    test("clear can explicitly reset the topology", () => {
       const list = makeList([1, 2], false);
       list.clear(true);
       expect(list.isCyclic).toBe(true);
@@ -447,8 +447,8 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
     });
   });
 
-  describe("7. Serializesção e restoresção", () => {
-    test.each([false, true])("dump/load preserves conteúdo e topologia cyclic=%s", cyclic => {
+  describe("7. Serialization and restoration", () => {
+    test.each([false, true])("dump/load preserves content and topology (cyclic=%s)", cyclic => {
       const original = makeList([10, 20, 30, 40], cyclic);
       const dump = original.dump();
 
@@ -472,7 +472,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(restored.current).toBe(1);
     });
 
-    test("dump without cursores secundários restores only o cursor default", () => {
+    test("dump without secondary cursors restores only the default cursor", () => {
       const original = makeList([10, 20]);
       const secondary = original.createCursor();
       original.setCursor(secondary);
@@ -485,7 +485,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(restored.current).toBe(10);
     });
 
-    test("dump with cursors=true preserves a navegabilidade dos cursores", () => {
+    test("dump with cursors=true preserves a navigability dos cursors", () => {
       const original = makeList([10, 20, 30]);
       const secondary = original.createCursor();
 
@@ -500,7 +500,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(restored.current).toBe(20);
     });
 
-    test("load aceita a alocador externo", () => {
+    test("load accepts a alocador external", () => {
       const original = makeList([5, 10, 15]);
       const memory = new Balloc(256, "32u");
       const restored = DoubledLinkedList.load(original.dump(), {}, memory);
@@ -513,19 +513,19 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       new Uint8Array(),
       new Uint8Array([1, 2, 3, 4, 5]),
       new Uint8Array([255, 255, 255, 255])
-    ])("load rejeita payload invalid", payload => {
+    ])("load rejects payload invalid", payload => {
       expect(() => DoubledLinkedList.load(payload))
         .toThrow(DoubledLinkedListDeserializationError);
     });
 
-    test("error de deserializesção deriva de Error", () => {
+    test("deserialization errors inherit from Error", () => {
       const error = new DoubledLinkedListDeserializationError("payload invalid");
       expect(error).toBeInstanceOf(Error);
       expect(error.name).toBe("DoubledLinkedListDeserializationError");
       expect(error.message).toBe("payload invalid");
     });
 
-    test("error de deserializesção preserves cause when fornecida", () => {
+    test("deserialization errors preserve the cause when provided", () => {
       const cause = new TypeError("cause original");
       const error = new DoubledLinkedListDeserializationError("failure", { cause });
 
@@ -534,7 +534,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
   });
 
   describe("8. Factory e memory compartilhada", () => {
-    test("factory creates lists lineares e cíclicas", () => {
+    test("the factory creates linear and cyclic lists", () => {
       const factory = new DoubledLinkedListFactory();
       const linear = factory.createDoubledLinkedList();
       const cyclic = factory.createDoubledLinkedList(true);
@@ -545,25 +545,25 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(cyclic.length).toBe(0);
     });
 
-    test("factory expõe a instance Balloc", () => {
+    test("the factory exposes its Balloc instance", () => {
       const factory = new DoubledLinkedListFactory();
       expect(factory.memory).toBeInstanceOf(Balloc);
     });
 
-    test.each([1, 0, 0x80000001, 3.14, NaN])("factory rejeita memSize invalid: %p", memSize => {
+    test.each([1, 0, 0x80000001, 3.14, NaN])("factory rejects memSize invalid: %p", memSize => {
       expect(() => new DoubledLinkedListFactory(memSize)).toThrow(RangeError);
     });
 
-    test("factory rejeita bucketSize invalid", () => {
+    test("factory rejects bucketSize invalid", () => {
       expect(() => new DoubledLinkedListFactory(128, "32x")).toThrow(RangeError);
     });
 
-    test("factory exige capacity suficiente for alocar os blocks da list", () => {
+    test("the factory requires sufficient capacity to allocate the list's blocks", () => {
       expect(() => new DoubledLinkedListFactory(2)).toThrow(RangeError);
       expect(() => new DoubledLinkedListFactory(3)).not.toThrow();
     });
 
-    test("lists criadas by mesma factory mantêm estados lógicos independentes", () => {
+    test("lists created by the same factory maintain independent logical states", () => {
       const factory = new DoubledLinkedListFactory(512);
       const a = factory.createDoubledLinkedList();
       const b = factory.createDoubledLinkedList();
@@ -590,15 +590,15 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(readValues(restored)).toEqual([10, 20, 30]);
     });
 
-    test("factory rejeita payload invalid with error específico", () => {
+    test("the factory rejects invalid payloads with a specific error", () => {
       const factory = new DoubledLinkedListFactory();
       expect(() => factory.loadDoubledLinkedList(new Uint8Array([1, 2, 3])))
         .toThrow(DoubledLinkedListDeserializationError);
     });
   });
 
-  describe("9. Testes metamórficos e sequências", () => {
-    test("sequência determinística de insertions e deletions preserves o modelo externo", () => {
+  describe("9. Metamorphic tests and sequences", () => {
+    test("a deterministic sequence of insertions and deletions preserves the external model", () => {
       const list = new DoubledLinkedList();
       const model = [];
 
@@ -621,7 +621,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       });
     });
 
-    test("dump/load é a transformação observacionalmente equivalente", () => {
+    test("dump/load is an observationally equivalent transformation", () => {
       const original = makeList([3, 6, 9, 12, 15], true);
       const restored = DoubledLinkedList.load(original.dump());
 
@@ -636,7 +636,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       }
     });
 
-    test("número de elements acompanha exatamente insertions e deletions", () => {
+    test("the number of elements tracks insertions and deletions exactly", () => {
       const list = new DoubledLinkedList();
       for (let i = 1; i <= 100; i++) {
         list.insertTail(i);
@@ -652,7 +652,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(list.current).toBeUndefined();
     });
 
-    test("reutilização após deletions not altera os values ainda ativos", () => {
+    test("reuse after deletions does not change the values that remain active", () => {
       const list = makeList([10, 20, 30, 40, 50]);
       list.next();
       list.next();
@@ -684,8 +684,8 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       return values;
     };
 
-    describe("1. Reciclagem de índices", () => {
-      test("reutiliza índice intermediário após removal da tail física", () => {
+    describe("1. Index recycling", () => {
+      test("reuses an intermediate index after removing the physical tail", () => {
         const list = createList([10, 20, 30, 40]);
 
         list.next();
@@ -701,7 +701,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
         expect(list.length).toBe(3);
       });
 
-      test("compacta lacunas free no fim após remover a tail física", () => {
+      test("compacts free gaps at the end after removing the physical tail", () => {
         const list = createList([10, 20, 30, 40, 50, 60]);
 
         list.next();
@@ -718,7 +718,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
         expect(list.length).toBe(5);
       });
 
-      test("reutiliza índices após múltiplas remoções not contíguas", () => {
+      test("reuses indexes after multiple non-contiguous removals", () => {
         const list = createList([10, 20, 30, 40, 50, 60]);
 
         list.next();
@@ -736,7 +736,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
         expect(list.length).toBe(6);
       });
 
-      test("mantém a integridade após alternar removal física e reciclagem", () => {
+      test("maintains integrity when alternating physical removal and recycling", () => {
         const list = createList([1, 2, 3, 4, 5]);
 
         list.next();
@@ -753,7 +753,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
         expect(list.length).toBe(4);
       });
 
-      test("mantém a order após reciclar índices removidos da head", () => {
+      test("maintains order after recycling indexes removed from the head", () => {
         const list = createList([10, 20, 30, 40]);
 
         expect(list.deleteHead()).toBe(10);
@@ -766,8 +766,8 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       });
     });
 
-    describe("2. Integridade dos cursores during reciclagem", () => {
-      test("cursor secondary redirecionado por deleteAfter not aponta for o nó reciclado", () => {
+    describe("2. Integridade dos cursors during recycling", () => {
+      test("a secondary cursor redirected by deleteAfter does not point to the recycled node", () => {
         const list = createList([10, 20, 30, 40]);
 
         list.next();
@@ -789,7 +789,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
         expect(collectValues(list)).toEqual([10, 20, 40, 50]);
       });
 
-      test("cursor secondary redirecionado por deleteBefore not aponta for o nó reciclado", () => {
+      test("a secondary cursor redirected by deleteBefore does not point to the recycled node", () => {
         const list = createList([10, 20, 30, 40]);
 
         list.next();
@@ -812,7 +812,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
         expect(collectValues(list)).toEqual([5, 10, 30, 40]);
       });
 
-      test("cursores independentes continuam válidos após deletions sucessivas", () => {
+      test("independent cursors remain valid after successive deletions", () => {
         const list = createList([10, 20, 30, 40, 50]);
 
         list.next();
@@ -845,8 +845,8 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       });
     });
 
-    describe("3. Crescimento e reutilização de memory", () => {
-      test("preserves os data após ultrapassar a capacity initial", () => {
+    describe("3. Memory growth and reuse", () => {
+      test("preserves data after exceeding the initial capacity", () => {
         const list = new DoubledLinkedList(false);
         const values = Array.from({ length: 512 }, (_, i) => i);
 
@@ -856,7 +856,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
         expect(collectValues(list)).toEqual(values);
       });
 
-      test("preserves a structure após crescimento, removal em massa e reciclagem", () => {
+      test("preserves the structure after growth, bulk removal, and recycling", () => {
         const list = new DoubledLinkedList(false);
 
         for (let i = 0; i < 512; i++) list.insertTail(i);
@@ -872,7 +872,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
         expect(collectValues(list)).toEqual(expected);
       });
 
-      test("mantém a navegabilidade após ciclos repetidos de allocatesção e releasesção", () => {
+      test("maintains navigability after repeated allocation and release cycles", () => {
         const list = new DoubledLinkedList(false);
         const expected = [];
 
@@ -895,8 +895,8 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       });
     });
 
-    describe("4. Limpeza e state dos cursores", () => {
-      test("clear invalida cursores secundários anteriores", () => {
+    describe("4. Limpeza e state dos cursors", () => {
+      test("clear invalidates previously created secondary cursors", () => {
         const list = createList([10, 20, 30]);
 
         const secondary = list.createCursor();
@@ -911,7 +911,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
         expect(list.current).toBeUndefined();
       });
 
-      test("clear allows reconstrução complete da list", () => {
+      test("clear allows the list to be fully rebuilt", () => {
         const list = createList([10, 20, 30], true);
 
         list.createCursor();
@@ -926,7 +926,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
         expect(collectValues(list)).toEqual([40, 50]);
       });
 
-      test("dump preserves a position observável do cursor ativo", () => {
+      test("dump preserves the observable position of the active cursor", () => {
         const list = createList([10, 20, 30, 40]);
 
         list.next();
