@@ -7,7 +7,7 @@
 			"path": "./packages/linked-list"
 		},
 		{
-			"path": "./packages/hased-linked-list"
+			"path": "./packages/hashed-linked-list"
 		},
 		{
 			"path": "./packages/doubled-linked-list"
