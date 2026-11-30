@@ -23,8 +23,8 @@ const makeList = (values = [], cyclic = false) => {
 };
 
 describe("HashedDoubledLinkedList — Black-box contract suite", () => {
-  describe("1. Estado inicial e construtores", () => {
-    test.each([undefined, false, true])("inicializa vazia com cyclic=%s", cyclic => {
+  describe("1. State initial e constructors", () => {
+    test.each([undefined, false, true])("initializes empty with cyclic=%s", cyclic => {
       const list = cyclic === undefined ? new HashedDoubledLinkedList() : new HashedDoubledLinkedList(cyclic);
       expect(list.length).toBe(0);
       expect(list.current).toBeUndefined();
@@ -32,7 +32,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(list.isCyclic).toBe(cyclic ?? false);
     });
 
-    test("aceita um Balloc externo sem alterar o estado inicial", () => {
+    test("aceita a Balloc externo without alterar o state initial", () => {
       const memory = new Balloc(256, "32u", 64);
       const list = new HashedDoubledLinkedList(false, 256, "32u", 64, memory);
       expect(list.length).toBe(0);
@@ -40,7 +40,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(list.tail).toBeUndefined();
     });
 
-    test("o cursor padrão começa neutro mesmo quando a lista já contém elementos", () => {
+    test("o cursor default começa neutral mesmo when a list já contains elements", () => {
       const list = makeList([10, 20, 30]);
       expect(list.current).toBeUndefined();
       expect(list.next()).toBe(true);
@@ -48,20 +48,20 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
     });
   });
 
-  describe("2. Navegação e topologia", () => {
-    test("next parte da cabeça quando o cursor está neutro", () => {
+  describe("2. Navigation e topologia", () => {
+    test("next parte da head when o cursor está neutral", () => {
       const list = makeList([11, 22, 33]);
       expect(list.next()).toBe(true);
       expect(list.current).toBe(11);
     });
 
-    test("previous parte da cauda quando o cursor está neutro", () => {
+    test("previous parte da tail when o cursor está neutral", () => {
       const list = makeList([11, 22, 33]);
       expect(list.previous()).toBe(true);
       expect(list.current).toBe(33);
     });
 
-    test("limites lineares não deslocam o cursor", () => {
+    test("boundaries lineares not deslocam o cursor", () => {
       const list = makeList([1, 2]);
       expect(list.previous()).toBe(true);
       expect(list.current).toBe(2);
@@ -76,7 +76,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(list.current).toBe(2);
     });
 
-    test("navegação cíclica atravessa as duas extremidades", () => {
+    test("navigation cyclic atravessa as duas endpoints", () => {
       const list = makeList([1, 2, 3], true);
 
       expect(list.previous()).toBe(true);
@@ -92,7 +92,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(list.current).toBe(1);
     });
 
-    test("peekAfter e peekBefore não modificam o cursor", () => {
+    test("peekAfter e peekBefore not modificam o cursor", () => {
       const list = makeList([10, 20, 30]);
       expect(list.peekAfter()).toBe(10);
       expect(list.current).toBeUndefined();
@@ -109,7 +109,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(list.current).toBe(20);
     });
 
-    test("peek nas extremidades respeita a topologia", () => {
+    test("peek nas endpoints respeita a topologia", () => {
       const linear = makeList([1, 2]);
       linear.previous();
       expect(linear.peekAfter()).toBeUndefined();
@@ -122,7 +122,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(cyclic.peekBefore()).toBe(1);
     });
 
-    test("navegação em lista vazia é estável", () => {
+    test("navigation em list empty é estável", () => {
       const list = new HashedDoubledLinkedList();
       expect(list.next()).toBe(false);
       expect(list.previous()).toBe(false);
@@ -132,8 +132,8 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
     });
   });
 
-  describe("3. Inserção e substituição", () => {
-    test("insertHead e insertTail preservam a ordem observável", () => {
+  describe("3. Insertion e replacesção", () => {
+    test("insertHead e insertTail preservam a order observável", () => {
       const list = new HashedDoubledLinkedList();
       expect(list.insertHead(20)).toBe(20);
       expect(list.insertHead(10)).toBe(10);
@@ -144,7 +144,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(readValues(list)).toEqual([10, 20, 30]);
     });
 
-    test("insertAfter insere imediatamente após o cursor", () => {
+    test("insertAfter inserts immediately após o cursor", () => {
       const list = makeList([10, 30, 40]);
       list.next();
 
@@ -153,7 +153,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(readValues(list)).toEqual([10, 20, 30, 40]);
     });
 
-    test("insertBefore insere imediatamente antes do cursor", () => {
+    test("insertBefore inserts immediately before do cursor", () => {
       const list = makeList([10, 30, 40]);
       list.next();
       list.next();
@@ -163,7 +163,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(readValues(list)).toEqual([10, 20, 30, 40]);
     });
 
-    test("inserções relativas atualizam corretamente cabeça e cauda", () => {
+    test("insertions relativas atualizam correctly head e tail", () => {
       const list = makeList([10, 20]);
       list.next();
       expect(list.insertBefore(5)).toBe(5);
@@ -176,7 +176,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(readValues(list)).toEqual([5, 10, 20, 30]);
     });
 
-    test("insertAfter e insertBefore falham sem cursor válido", () => {
+    test("insertAfter e insertBefore falham without cursor válido", () => {
       const list = makeList([1, 2]);
       expect(list.insertAfter(3)).toBeUndefined();
       expect(list.insertBefore(0)).toBeUndefined();
@@ -184,7 +184,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(readValues(list)).toEqual([1, 2]);
     });
 
-    test("set altera somente o valor corrente", () => {
+    test("set altera only o value corrente", () => {
       const list = makeList([10, 20, 30]);
       list.next();
       list.next();
@@ -196,7 +196,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(readValues(list)).toEqual([10, 200, 30]);
     });
 
-    test("set retorna false com cursor neutro", () => {
+    test("set returns false with cursor neutral", () => {
       const list = makeList([1]);
       expect(list.set(2)).toBe(false);
       expect(list.length).toBe(1);
@@ -204,8 +204,8 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
     });
   });
 
-  describe("4. Exclusões e reposicionamento", () => {
-    test("delete remove o nó corrente e avança por padrão", () => {
+  describe("4. Deletions e repositioning", () => {
+    test("delete removes o nó corrente e avança por default", () => {
       const list = makeList([10, 20, 30]);
       list.next();
       list.next();
@@ -216,7 +216,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(readValues(list)).toEqual([10, 30]);
     });
 
-    test("delete(false) reposiciona para o nó anterior", () => {
+    test("delete(false) reposiciona for o nó preceding", () => {
       const list = makeList([10, 20, 30]);
       list.next();
       list.next();
@@ -226,7 +226,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(readValues(list)).toEqual([10, 30]);
     });
 
-    test("deleteHead e deleteTail mantêm os limites consistentes", () => {
+    test("deleteHead e deleteTail mantêm os boundaries consistentes", () => {
       const list = makeList([10, 20, 30]);
       expect(list.deleteHead()).toBe(10);
       expect(list.length).toBe(2);
@@ -238,7 +238,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(readValues(list)).toEqual([20]);
     });
 
-    test.each(["delete", "deleteHead", "deleteTail"])("%s remove corretamente o único nó", operation => {
+    test.each(["delete", "deleteHead", "deleteTail"])("%s removes correctly o único nó", operation => {
       const list = makeList([99]);
       if (operation === "delete") {
         list.next();
@@ -253,7 +253,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(list.next()).toBe(false);
     });
 
-    test("deleteBefore preserva o cursor corrente", () => {
+    test("deleteBefore preserves o cursor corrente", () => {
       const list = makeList([10, 20, 30]);
       list.next();
       list.next();
@@ -264,7 +264,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(readValues(list)).toEqual([20, 30]);
     });
 
-    test("deleteAfter preserva o cursor corrente", () => {
+    test("deleteAfter preserves o cursor corrente", () => {
       const list = makeList([10, 20, 30]);
       list.next();
 
@@ -274,7 +274,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(readValues(list)).toEqual([10, 30]);
     });
 
-    test("deleteBefore e deleteAfter não removem nós inexistentes", () => {
+    test("deleteBefore e deleteAfter not removem nodes inexistentes", () => {
       const list = makeList([10, 20]);
       list.next();
 
@@ -286,7 +286,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(list.length).toBe(1);
     });
 
-    test("operações de exclusão em lista vazia não alteram o estado", () => {
+    test("operações de exclusão em list empty not alteram o state", () => {
       const list = new HashedDoubledLinkedList();
       expect(list.delete()).toBeUndefined();
       expect(list.deleteBefore()).toBeUndefined();
@@ -296,7 +296,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(list.length).toBe(0);
     });
 
-    test("delete com cursor neutro não remove elementos", () => {
+    test("delete with cursor neutral not removes elements", () => {
       const list = makeList([1, 2, 3]);
       expect(list.delete()).toBeUndefined();
       expect(list.length).toBe(3);
@@ -305,7 +305,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
   });
 
   describe("5. Cursores secundários", () => {
-    test("cursores possuem posições independentes", () => {
+    test("cursores possuem positions independentes", () => {
       const list = makeList([10, 20, 30]);
       const secondary = list.createCursor();
 
@@ -328,7 +328,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(list.current).toBe(20);
     });
 
-    test("cloneCursor replica a posição do cursor de origem", () => {
+    test("cloneCursor replica a position do cursor de origem", () => {
       const list = makeList([1, 2, 3]);
       list.next();
       list.next();
@@ -346,13 +346,13 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(list.current).toBe(2);
     });
 
-    test("cloneCursor rejeita identificadores inválidos", () => {
+    test("cloneCursor rejeita identificadores invalid", () => {
       const list = new HashedDoubledLinkedList();
       expect(list.cloneCursor(-1)).toBeUndefined();
       expect(list.cloneCursor(9999)).toBeUndefined();
     });
 
-    test("cursor primário não pode ser removido", () => {
+    test("cursor primário not can ser removed", () => {
       const list = makeList([7]);
       expect(list.deleteCursor(0)).toBe(false);
       expect(list.setCursor(0)).toBe(true);
@@ -360,7 +360,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(list.current).toBe(7);
     });
 
-    test("cursor removido deixa de ser selecionável ou removível novamente", () => {
+    test("cursor removed deixa de ser selecionável ou removível novamente", () => {
       const list = new HashedDoubledLinkedList();
       const cursor = list.createCursor();
 
@@ -369,7 +369,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(list.deleteCursor(cursor)).toBe(false);
     });
 
-    test("remover o cursor ativo restaura o cursor primário", () => {
+    test("remover o cursor ativo restores o cursor primário", () => {
       const list = makeList([10, 20]);
       list.next();
 
@@ -381,7 +381,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(list.current).toBe(10);
     });
 
-    test("remoção de nó atualiza todos os cursores que apontavam para ele", () => {
+    test("removal de nó updates all os cursores que apontavam for ele", () => {
       const list = makeList([10, 20, 30]);
       list.next();
       list.next();
@@ -410,7 +410,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(list.current).toBe(1);
     });
 
-    test("clear esvazia a lista e mantém a topologia quando omitida", () => {
+    test("clear esvazia a list e mantém a topologia when omitida", () => {
       const list = makeList([1, 2, 3], true);
       list.next();
       list.clear();
@@ -421,7 +421,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(list.isCyclic).toBe(true);
     });
 
-    test("clear pode redefinir explicitamente a topologia", () => {
+    test("clear can redefinir explicitamente a topologia", () => {
       const list = makeList([1, 2], false);
       list.clear(true);
       expect(list.isCyclic).toBe(true);
@@ -437,7 +437,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(list.current).toBe(4);
     });
 
-    test("lista continua utilizável após clear", () => {
+    test("list continua utilizável após clear", () => {
       const list = makeList([1, 2]);
       list.clear();
       list.insertTail(100);
@@ -447,8 +447,8 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
     });
   });
 
-  describe("7. Serialização e restauração", () => {
-    test.each([false, true])("dump/load preserva conteúdo e topologia cyclic=%s", cyclic => {
+  describe("7. Serializesção e restoresção", () => {
+    test.each([false, true])("dump/load preserves conteúdo e topologia cyclic=%s", cyclic => {
       const original = makeList([10, 20, 30, 40], cyclic);
       const dump = original.dump();
 
@@ -461,7 +461,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(readValues(restored)).toEqual([10, 20, 30, 40]);
     });
 
-    test("dump/load preserva cursor neutro no estado restaurado", () => {
+    test("dump/load preserves cursor neutral no state restaurado", () => {
       const original = makeList([1, 2, 3]);
       original.next();
       const restored = HashedDoubledLinkedList.load(original.dump());
@@ -471,7 +471,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(restored.current).toBe(1);
     });
 
-    test("dump sem cursores secundários restaura somente o cursor padrão", () => {
+    test("dump without cursores secundários restores only o cursor default", () => {
       const original = makeList([10, 20]);
       const secondary = original.createCursor();
       original.setCursor(secondary);
@@ -484,7 +484,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(restored.current).toBe(10);
     });
 
-    test("dump com cursors=true preserva a navegabilidade dos cursores", () => {
+    test("dump with cursors=true preserves a navegabilidade dos cursores", () => {
       const original = makeList([10, 20, 30]);
       const secondary = original.createCursor();
 
@@ -499,7 +499,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(restored.current).toBe(20);
     });
 
-    test("load aceita um alocador externo", () => {
+    test("load aceita a alocador externo", () => {
       const original = makeList([5, 10, 15]);
       const memory = new Balloc(256, "32u", 64);
       const restored = HashedDoubledLinkedList.load(original.dump(), {}, memory);
@@ -512,28 +512,28 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       new Uint8Array(),
       new Uint8Array([1, 2, 3, 4, 5]),
       new Uint8Array([255, 255, 255, 255])
-    ])("load rejeita payload inválido", payload => {
+    ])("load rejeita payload invalid", payload => {
       expect(() => HashedDoubledLinkedList.load(payload))
         .toThrow(HashedDoubledLinkedListDeserializationError);
     });
 
-    test("erro de desserialização deriva de Error", () => {
-      const error = new HashedDoubledLinkedListDeserializationError("payload inválido");
+    test("error de deserializesção deriva de Error", () => {
+      const error = new HashedDoubledLinkedListDeserializationError("payload invalid");
       expect(error).toBeInstanceOf(Error);
       expect(error.name).toBe("HashedDoubledLinkedListDeserializationError");
-      expect(error.message).toBe("payload inválido");
+      expect(error.message).toBe("payload invalid");
     });
 
-    test("erro de desserialização preserva cause quando fornecida", () => {
-      const cause = new TypeError("causa original");
-      const error = new HashedDoubledLinkedListDeserializationError("falha", { cause });
+    test("error de deserializesção preserves cause when fornecida", () => {
+      const cause = new TypeError("cause original");
+      const error = new HashedDoubledLinkedListDeserializationError("failure", { cause });
 
       expect(error.cause).toBe(cause);
     });
   });
 
-  describe("8. Factory e memória compartilhada", () => {
-    test("factory cria listas lineares e cíclicas", () => {
+  describe("8. Factory e memory compartilhada", () => {
+    test("factory creates lists lineares e cíclicas", () => {
       const factory = new HashedDoubledLinkedListFactory();
       const linear = factory.createHashedDoubledLinkedList();
       const cyclic = factory.createHashedDoubledLinkedList(true);
@@ -544,7 +544,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(cyclic.length).toBe(0);
     });
 
-    test("factory expõe uma instância Balloc", () => {
+    test("factory expõe a instance Balloc", () => {
       const factory = new HashedDoubledLinkedListFactory();
       expect(factory.memory).toBeInstanceOf(Balloc);
     });
@@ -558,16 +558,16 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       [128, "32u", 1],
       [128, "32u", 0],
       [128, "32u", 0x80000001]
-    ])("factory rejeita dimensões inválidas: %p", (memSize, bucketSize, metadataSize) => {
+    ])("factory rejeita dimensões invalid: %p", (memSize, bucketSize, metadataSize) => {
       expect(() => new HashedDoubledLinkedListFactory(memSize, bucketSize, metadataSize))
         .toThrow(RangeError);
     });
 
-    test("factory aceita os limites mínimos documentados", () => {
+    test("factory aceita os boundaries mínimos documented", () => {
       expect(() => new HashedDoubledLinkedListFactory(2, "32u", 16)).not.toThrow();
     });
 
-    test("listas criadas pela mesma factory mantêm estados lógicos independentes", () => {
+    test("lists criadas by mesma factory mantêm estados lógicos independentes", () => {
       const factory = new HashedDoubledLinkedListFactory(512);
       const a = factory.createHashedDoubledLinkedList();
       const b = factory.createHashedDoubledLinkedList();
@@ -584,7 +584,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(readValues(b)).toEqual([222, 333]);
     });
 
-    test("factory restaura listas serializadas", () => {
+    test("factory restores lists serializadas", () => {
       const original = makeList([10, 20, 30], true);
       const factory = new HashedDoubledLinkedListFactory(512);
       const restored = factory.loadHashedDoubledLinkedList(original.dump());
@@ -594,7 +594,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(readValues(restored)).toEqual([10, 20, 30]);
     });
 
-    test("factory rejeita payload inválido com erro específico", () => {
+    test("factory rejeita payload invalid with error específico", () => {
       const factory = new HashedDoubledLinkedListFactory();
       expect(() => factory.loadHashedDoubledLinkedList(new Uint8Array([1, 2, 3])))
         .toThrow(HashedDoubledLinkedListDeserializationError);
@@ -602,7 +602,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
   });
 
   describe("9. Testes metamórficos e sequências", () => {
-    test("sequência determinística de inserções e exclusões preserva o modelo externo", () => {
+    test("sequência determinística de insertions e deletions preserves o modelo externo", () => {
       const list = new HashedDoubledLinkedList();
       const model = [];
 
@@ -625,7 +625,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       });
     });
 
-    test("dump/load é uma transformação observacionalmente equivalente", () => {
+    test("dump/load é a transformação observacionalmente equivalente", () => {
       const original = makeList([3, 6, 9, 12, 15], true);
       const restored = HashedDoubledLinkedList.load(original.dump());
 
@@ -640,7 +640,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       }
     });
 
-    test("número de elementos acompanha exatamente inserções e exclusões", () => {
+    test("número de elements acompanha exatamente insertions e deletions", () => {
       const list = new HashedDoubledLinkedList();
       for (let i = 1; i <= 100; i++) {
         list.insertTail(i);
@@ -656,7 +656,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       expect(list.current).toBeUndefined();
     });
 
-    test("reutilização após exclusões não altera os valores ainda ativos", () => {
+    test("reutilização após deletions not altera os values ainda ativos", () => {
       const list = makeList([10, 20, 30, 40, 50]);
       list.next();
       list.next();
@@ -689,7 +689,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
     };
 
     describe("1. Reciclagem de índices", () => {
-      test("reutiliza índice intermediário após remoção da cauda física", () => {
+      test("reutiliza índice intermediário após removal da tail física", () => {
         const list = createList([10, 20, 30, 40]);
 
         list.next();
@@ -705,7 +705,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
         expect(list.length).toBe(3);
       });
 
-      test("reutiliza índices após múltiplas remoções não contíguas", () => {
+      test("reutiliza índices após múltiplas remoções not contíguas", () => {
         const list = createList([10, 20, 30, 40, 50, 60]);
 
         list.next();
@@ -723,7 +723,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
         expect(list.length).toBe(6);
       });
 
-      test("mantém a integridade após alternar remoção física e reciclagem", () => {
+      test("mantém a integridade após alternar removal física e reciclagem", () => {
         const list = createList([1, 2, 3, 4, 5]);
 
         list.next();
@@ -740,7 +740,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
         expect(list.length).toBe(4);
       });
 
-      test("mantém a ordem após reciclar índices removidos da cabeça", () => {
+      test("mantém a order após reciclar índices removidos da head", () => {
         const list = createList([10, 20, 30, 40]);
 
         expect(list.deleteHead()).toBe(10);
@@ -753,8 +753,8 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       });
     });
 
-    describe("2. Integridade dos cursores durante reciclagem", () => {
-      test("cursor secundário redirecionado por deleteAfter não aponta para o nó reciclado", () => {
+    describe("2. Integridade dos cursores during reciclagem", () => {
+      test("cursor secondary redirecionado por deleteAfter not aponta for o nó reciclado", () => {
         const list = createList([10, 20, 30, 40]);
 
         list.next();
@@ -776,7 +776,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
         expect(collectValues(list)).toEqual([10, 20, 40, 50]);
       });
 
-      test("cursor secundário redirecionado por deleteBefore não aponta para o nó reciclado", () => {
+      test("cursor secondary redirecionado por deleteBefore not aponta for o nó reciclado", () => {
         const list = createList([10, 20, 30, 40]);
 
         list.next();
@@ -799,7 +799,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
         expect(collectValues(list)).toEqual([5, 10, 30, 40]);
       });
 
-      test("cursores independentes continuam válidos após exclusões sucessivas", () => {
+      test("cursores independentes continuam válidos após deletions sucessivas", () => {
         const list = createList([10, 20, 30, 40, 50]);
 
         list.next();
@@ -832,8 +832,8 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       });
     });
 
-    describe("3. Crescimento e reutilização de memória", () => {
-      test("preserva os dados após ultrapassar a capacidade inicial", () => {
+    describe("3. Crescimento e reutilização de memory", () => {
+      test("preserves os data após ultrapassar a capacity initial", () => {
         const list = new HashedDoubledLinkedList(false);
         const values = Array.from({ length: 512 }, (_, i) => i);
 
@@ -843,7 +843,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
         expect(collectValues(list)).toEqual(values);
       });
 
-      test("preserva a estrutura após crescimento, remoção em massa e reciclagem", () => {
+      test("preserves a structure após crescimento, removal em massa e reciclagem", () => {
         const list = new HashedDoubledLinkedList(false);
 
         for (let i = 0; i < 512; i++) list.insertTail(i);
@@ -859,16 +859,16 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
         expect(collectValues(list)).toEqual(expected);
       });
 
-      test("mantém a navegabilidade após ciclos repetidos de alocação e liberação", () => {
+      test("mantém a navegabilidade após ciclos repetidos de allocatesção e releasesção", () => {
         const list = new HashedDoubledLinkedList(false);
         const expected = [];
 
         for (let round = 0; round < 20; round++) {
-          const base = round * 100;
+          const based = round * 100;
 
           for (let i = 0; i < 100; i++) {
-            list.insertTail(base + i);
-            expected.push(base + i);
+            list.insertTail(based + i);
+            expected.push(based + i);
           }
 
           for (let i = 0; i < 50; i++) {
@@ -882,7 +882,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
       });
     });
 
-    describe("4. Limpeza e estado dos cursores", () => {
+    describe("4. Limpeza e state dos cursores", () => {
       test("clear invalida cursores secundários anteriores", () => {
         const list = createList([10, 20, 30]);
 
@@ -898,7 +898,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
         expect(list.current).toBeUndefined();
       });
 
-      test("clear permite reconstrução completa da lista", () => {
+      test("clear allows reconstrução complete da list", () => {
         const list = createList([10, 20, 30], true);
 
         list.createCursor();
@@ -913,7 +913,7 @@ describe("HashedDoubledLinkedList — Black-box contract suite", () => {
         expect(collectValues(list)).toEqual([40, 50]);
       });
 
-      test("dump preserva a posição observável do cursor ativo", () => {
+      test("dump preserves a position observável do cursor ativo", () => {
         const list = createList([10, 20, 30, 40]);
 
         list.next();
