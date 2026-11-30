@@ -16,7 +16,7 @@ function measure(label, operations, callback) {
     return result;
 }
 
-console.log(`InterpolatedSkipList: benchmark with ${iterations.toLocaleString()} elementos\n`);
+console.log(`InterpolatedSkipList: benchmark with ${iterations.toLocaleString()} elements\n`);
 
 measure("Insertion - insert(key, value)", iterations, () => {
     for (let i = 0; i < iterations; i++) list.insert(i * 2 + 0.25, i * 3);
@@ -30,19 +30,19 @@ measure("Existing-key lookup - get(key)", iterations, () => {
     if (checksum !== (iterations - 1) * iterations * 1.5) throw new Error("Invalid checksum for existing-key lookup");
 });
 
-measure("Existência - has(key)", iterations, () => {
+measure("Existence - has(key)", iterations, () => {
     for (let i = 0; i < iterations; i++) {
         if (!list.has(i * 2 + 0.25)) throw new Error(`Missing key: ${i}`);
     }
 });
 
-measure("Interpolação sem consolidação - get(key, callback)", iterations - 1, () => {
+measure("Interpolation without consolidation - get(key, callback)", iterations - 1, () => {
     let checksum = 0;
     for (let i = 0; i < iterations - 1; i++) checksum += list.get(i * 2 + 1.25);
     if (!Number.isFinite(checksum)) throw new Error("Invalid interpolation checksum");
 });
 
-measure("Iteração ordenada - entries()", iterations, () => {
+measure("Ordered iteration - entries()", iterations, () => {
     let count = 0;
     let previous = -Infinity;
     for (const [key] of list) {
@@ -61,5 +61,5 @@ measure("Batch removal - deleteMany(keys)", iterations, () => {
     if (removed !== iterations) throw new Error(`Incorrect removal count: ${removed}`);
 });
 
-console.log(`\nFinal state: ${list.size} elementos; altura: ${list.height}`);
+console.log(`\nFinal state: ${list.size} elements; height: ${list.height}`);
 if (list.size !== 0) throw new Error("The list was not emptied after the benchmark");
