@@ -20,16 +20,16 @@ function create(probability = 0.25, seed = 12345, size = 4096) {
 }
 
 // Instrumentation structural independent da implementation.
-// Como #arena é privado, a inspeção usa a API pública available
-// only se a implementation expuser os data. Case contrário,
-// os testes funcionais continuam aplicáveis.
+// Since #arena is private, inspection uses the available public API
+// only if the implementation exposes the data. Otherwise,
+// functional tests remain applicable.
 
 function inspect(list) {
     const memory = list.__memory;
     const arena = list.__arena;
 
     if (!memory || !arena) {
-        throw new Error("A arena not está exposed for inspeção.");
+        throw new Error("The arena is not exposed for inspection.");
     }
 
     return memory.withView(arena, view => {
@@ -76,7 +76,7 @@ function assertSorted(nodes) {
 
 describe("SkipList — integridade structural", () => {
 
-    describe("Allocatesção", () => {
+    describe("Allocation", () => {
         it("initializes o HEAD root", () => {
             const list = create();
 
@@ -84,7 +84,7 @@ describe("SkipList — integridade structural", () => {
             expect(list.height).toBe(1);
         });
 
-        it("mantém a contagem de slots após insertion", () => {
+        it("maintains the slot count after insertion", () => {
             const list = create();
 
             list.insert(10, "A");
@@ -104,8 +104,8 @@ describe("SkipList — integridade structural", () => {
         });
     });
 
-    describe("Níveis e HEADs", () => {
-        it("mantém a altura initial em zero", () => {
+    describe("Levels and HEADs", () => {
+        it("keeps the initial height at zero", () => {
             const list = create(0);
 
             list.insert(10, "A");
@@ -113,7 +113,7 @@ describe("SkipList — integridade structural", () => {
             expect(list.height).toBe(1);
         });
 
-        it("mantém a altura máxima limitada by altura dos nodes", () => {
+        it("keeps the maximum height bounded by node height", () => {
             const list = create(1);
 
             for (let i = 0; i < 100; i++) {
@@ -124,7 +124,7 @@ describe("SkipList — integridade structural", () => {
             expect(list.height).toBeLessThan(102);
         });
 
-        it("mantém a determinabilidade da altura with a mesma seed", () => {
+        it("produces deterministic heights with the same seed", () => {
             const a = create(0.5, 12345);
             const b = create(0.5, 12345);
 
@@ -139,7 +139,7 @@ describe("SkipList — integridade structural", () => {
     });
 
     describe("Insertion structural", () => {
-        it("preserves a ordenação em insertions ascendentes", () => {
+        it("preserves ordering for ascending insertions", () => {
             const list = create(0);
 
             for (let i = 0; i < 100; i++) {
@@ -151,7 +151,7 @@ describe("SkipList — integridade structural", () => {
             );
         });
 
-        it("preserves a ordenação em insertions descendentes", () => {
+        it("preserves ordering for descending insertions", () => {
             const list = create(0);
 
             for (let i = 99; i >= 0; i--) {
@@ -163,7 +163,7 @@ describe("SkipList — integridade structural", () => {
             );
         });
 
-        it("preserves a ordenação em insertions intercaladas", () => {
+        it("preserves ordering for interleaved insertions", () => {
             const list = create(0);
 
             for (const key of [50, 10, 90, 30, 70, 20, 80, 40, 60]) {
@@ -189,7 +189,7 @@ describe("SkipList — integridade structural", () => {
     });
 
     describe("Removal structural", () => {
-        it("releases o slot de a nó removed", () => {
+        it("releases the slot of a removed node", () => {
             const list = create(0);
 
             list.insert(10, "A");
@@ -265,7 +265,7 @@ describe("SkipList — integridade structural", () => {
             expect([...list]).toEqual([]);
         });
 
-        it("allows reutilização após clear", () => {
+        it("allows reuse after clear", () => {
             const list = create(0);
 
             list.insert(10, "A");
@@ -367,7 +367,7 @@ describe("SkipList — integridade structural", () => {
 });
 
 describe("SkipList.dump()", () => {
-    it("returns a package binário", () => {
+    it("returns a binary package", () => {
         const list = new SkipList();
 
         const data = list.dump();
@@ -392,7 +392,7 @@ describe("SkipList.dump()", () => {
         expect(() => list.dump()).not.toThrow();
     });
 
-    it("allows serializar a list após remoções", () => {
+    it("allows the list to be serialized after removals", () => {
         const list = new SkipList();
 
         list.insert(10, "dez");
@@ -473,16 +473,16 @@ describe("SkipList.load()", () => {
         expect([...restored]).toEqual([[10, "value atualizado"]]);
     });
 
-    it("preserves os boundaries válidos das keys", () => {
+    it("preserves the valid key boundaries", () => {
         const original = new SkipList();
 
         original.insert(0, "zero");
-        original.insert(0xFFFFFFFD, "máximo");
+        original.insert(0xFFFFFFFD, "maximum");
 
         const restored = SkipList.load(original.dump());
 
         expect(restored.get(0)).toBe("zero");
-        expect(restored.get(0xFFFFFFFD)).toBe("máximo");
+        expect(restored.get(0xFFFFFFFD)).toBe("maximum");
         expect([...restored.keys()]).toEqual([0, 0xFFFFFFFD]);
     });
 
