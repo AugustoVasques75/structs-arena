@@ -7,7 +7,8 @@
     ".": "./src/index.js"
   },
   "files": [
-    "src"
+    "src",
+    "LICENSE"
   ],
   "license": "MIT",
   "description": "Skip list for finite floating-point keys with callback-driven interpolation.",
@@ -35,5 +36,8 @@
   },
   "dependencies": {
     "balloc": "^2.0.1"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
