@@ -4,19 +4,19 @@ import sys
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        print(f"Uso: python {Path(sys.argv[0]).name} <arquivo.js>")
+        print(f"Uso: python {Path(sys.argv[0]).name} <file.js>")
         sys.exit(2)
 
     try:
 
         source = Path(sys.argv[1]).resolve()
         if not source.is_file():
-            raise FileNotFoundError(f"Arquivo não encontrado: {source}")
+            raise FileNotFoundError(f"File not found: {source}")
 
         output = source
 
         if not source.exists():
-            raise FileNotFoundError(f"Arquivo não encontrado: {source}")
+            raise FileNotFoundError(f"File not found: {source}")
 
         lines = source.read_text(encoding="utf-8").splitlines(keepends=True)
 
@@ -47,11 +47,11 @@ if __name__ == "__main__":
                 indent = ""
 
         if inside:
-            raise RuntimeError("Foi encontrado um bloco JSDoc sem fechamento.")
+            raise RuntimeError("Foi found um block JSDoc sem closing.")
 
         output.write_text("".join(result), encoding="utf-8")
 
-        print(f"Arquivo criado: {output}")
+        print(f"File criado: {output}")
         print(f"Blocos JSDoc processados: {sum(1 for line in lines if re.match(r'^[ \t]*/\*\*', line))}")
 
     except Exception as exc:
