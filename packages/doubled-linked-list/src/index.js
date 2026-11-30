@@ -13,32 +13,26 @@ export class DoubledLinkedList {
     static #token = Symbol("DoubledLinkedList");
 
     /**
-     * Cria ou restaura uma lista duplamente encadeada alocada sobre blocos de memória da biblioteca Balloc.
-     *
-     * Possui dois modos operacionais de invocação:
-     * 1. Inicialização de uma nova lista vazia, alocando estruturas contíguas para valores e ponteiros (índices).
-     * 2. Restauração estrutural interna (desserialização) quando o primeiro argumento corresponde ao token estático privado (#token).
-     *
-     * @overload
-     * @param {boolean} [cyclic=false] Define se a navegação pelos extremos da lista através de next() e previous() opera de forma circular.
-     * @param {number} [memSize=128] Capacidade inicial de armazenamento em blocos alocada para os valores no barramento de dados.
-     * @param {string} [bucketSize="32u"] Tipo numérico ou formato estrutural dos buckets aceito pelo Balloc (ex.: "32u").
-     * @param {Balloc} [memory] Instância compartilhada opcional do Balloc para os valores dos nós. Quando omitida, uma nova instância é instanciada.
-     * @param {Balloc} [legacyMemory] Instância compartilhada na posição usada pela assinatura anterior com metadataSize; mantida por compatibilidade.
-     *
-     * @overload
-     * @param {symbol} token Token interno de autorização DoubledLinkedList.#token.
-     * @param {Uint8Array|Buffer} datapack Pacote binário codificado em CBOR gerado por dump().
-     * @param {{cursors?: boolean}} [options={cursors:false}] Configurações de importação de estado dos cursores.
-     * @param {Balloc} [memory] Instância opcional de Balloc para reconstrução dos dados.
-     *
-     * @throws {DoubledLinkedListDeserializationError} Lançado caso a desserialização receba um formato ou versão incompatível com o esperado.
-     */
+ * Creates a new list or restores a serialized instance.
+
+ * @overload
+ * @param {boolean}
+ * @param {number}
+ * @param {string}
+ * @param {Balloc}
+ * @param {Balloc}
+ * @overload
+ * @param {symbol}
+ * @param {Uint8Array|Buffer}
+ * @param {{cursors?: boolean}} [options={cursors:false}] Cursor-state import options.
+ * @param {Balloc}
+ * @throws {DoubledLinkedListDeserializationError}
+ */
     constructor(arg1, arg2, arg3, arg4, arg5) {
         if (arg1 === DoubledLinkedList.#token) {
             try {
                 const pack = decode(arg2);
-                if (pack.format !== "DoubledLinkedList") throw new TypeError(`Não é possivel ler a estrutura. Esperada LinkedList, rebecida v${pack.format ?? "null"}.`);
+                if (pack.format !== "DoubledLinkedList") throw new TypeError(`Unable to read the structure. Expected LinkedList, received v${pack.format ?? "null"}.`);
                 if (pack.version !== 1) throw new RangeError(`Versão de dump inválido. Esperada v1, rebecida v${pack.version ?? "null"}.`);
 
                 this.#cyclic = pack.cyclic;
@@ -61,7 +55,7 @@ export class DoubledLinkedList {
                 this.cursorFreeStack = cursors ? this.idxBus.load(pack.indexes.cursorFreeStack) : this.idxBus.alloc();
                 if (!cursors) this.idxBus.push(this.cursorStack, UNKNOWN);
             } catch (e) {
-                throw new DoubledLinkedListDeserializationError("Erro ao desserializar o pacote de dados. Mais informações em `cause`.", {
+                throw new DoubledLinkedListDeserializationError("Failed to deserialize the data package. See `cause` for details.", {
                     cause: e
                 })
             }
@@ -85,33 +79,29 @@ export class DoubledLinkedList {
     }
 
     /**
-     * Tenta reaproveitar um índice de nó previamente desalocado a partir da pilha de reciclagem de índices.
-     *
-     * Consulta a pilha interna de índices livres (freeStack). Caso haja nós disponíveis para reuso, desempilha e retorna o identificador do nó.
-     *
-     * @private
-     * @returns {number} O índice do nó recuperado da pilha livre ou a sentinela UNKNOWN (0xFFFFFFFF) se não houver nós reutilizáveis.
-     */
+ * Reuses a node index from the free-index stack when available.
+
+ * @private
+ * @returns {number}
+ */
     #recycleNode() {
         return this.idxBus.occupied(this.freeStack) > 0 ? this.idxBus.pop(this.freeStack) : UNKNOWN;
     }
 
 
     /**
-     * Aloca uma nova posição de nó na memória contígua ou reaproveita um nó liberado.
-     *
-     * Verifica primeiramente se há índices disponíveis via #recycleNode(). Se houver reciclagem, armazena o valor informado na posição reciclada e redefine os ponteiros next e previous para UNKNOWN.
-     * Caso contrário, se a capacidade do buffer de valores for atingida, expande a memória (realloc) tanto no barramento de dados quanto no de índices, inserindo o novo valor no final e configurando seus ponteiros como UNKNOWN.
-     *
-     * @private
-     * @param {*} value Valor a ser armazenado no nó recém-alocado.
-     * @returns {number} O índice associado ao nó recém-criado ou reciclado.
-     */
+ * A doubly linked list backed by Balloc-managed memory.
+
+ * @private
+ * @param {*}
+ * @returns {number}
+ */
     /**
-     * Libera um índice e compacta os espaços livres contíguos no fim dos blocos.
-     * @private
-     * @param {number} idx Índice do nó removido.
-     */
+ * Releases a node index and makes the slot available for reuse.
+
+ * @private
+ * @param {number}
+ */
     #releaseNode(idx) {
         if (idx !== this.idxBus.occupied(this.idxNext) - 1) {
             if (this.idxBus.occupied(this.freeStack) === this.idxBus.length(this.freeStack)) this.idxBus.realloc(this.freeStack);
@@ -174,15 +164,13 @@ export class DoubledLinkedList {
 
 
     /**
-     * Varre a pilha de cursores ativos e redireciona os cursores que apontam para um determinado nó para um novo nó de destino.
-     *
-     * Utilizado primariamente durante deleções e deslocamentos para manter a consistência de navegação de múltiplos cursores, ignorando entradas marcadas como DISABLED.
-     *
-     * @private
-     * @param {number} idx Índice do nó de origem a ser substituído.
-     * @param {number} newIdx Novo índice de destino atribuído aos cursores coincidentes.
-     * @returns {void}
-     */
+ * Moves cursors that reference a removed node to the specified replacement node.
+
+ * @private
+ * @param {number}
+ * @param {number}
+ * @returns {void}
+ */
     #updateCursors(idx, newIdx) {
         const length = this.idxBus.occupied(this.cursorStack);
         for (let i = 0; i < length; i++) {
@@ -194,13 +182,11 @@ export class DoubledLinkedList {
 
 
     /**
-     * Insere um novo nó com o valor especificado imediatamente após o nó atualmente apontado pelo cursor ativo.
-     *
-     * Se a lista estiver vazia ou o cursor estiver em estado UNKNOWN, nenhuma inserção é realizada. Caso o cursor seja a cauda (tail), o novo nó assume a posição de cauda. As ligações next e previous dos nós vizinhos são atualizadas no barramento de índices.
-     *
-     * @param {*} value Valor a ser inserido na lista.
-     * @returns {*|undefined} O próprio valor inserido em caso de sucesso, ou undefined se o cursor estiver indefinido (UNKNOWN).
-     */
+ * Inserts a value immediately after the active cursor.
+
+ * @param {*}
+ * @returns {*|undefined}
+ */
     insertAfter(value) {
         if (this.#cursor === UNKNOWN) return undefined;
 
@@ -225,13 +211,11 @@ export class DoubledLinkedList {
 
 
     /**
-     * Insere um novo nó com o valor especificado imediatamente antes do nó atualmente apontado pelo cursor ativo.
-     *
-     * Requer que o cursor esteja posicionado em um nó válido. Caso o cursor aponte para a cabeça (head), o novo nó torna-se a nova cabeça da lista. As ligações duplamente encadeadas adjacentes são ajustadas no barramento de índices.
-     *
-     * @param {*} value Valor a ser armazenado no nó criado.
-     * @returns {*|undefined} O valor inserido em caso de sucesso, ou undefined se o cursor atual for UNKNOWN.
-     */
+ * Inserts a value immediately before the active cursor.
+
+ * @param {*}
+ * @returns {*|undefined}
+ */
     insertBefore(value) {
         if (this.#cursor === UNKNOWN) return undefined;
 
@@ -255,13 +239,11 @@ export class DoubledLinkedList {
 
 
     /**
-     * Insere um novo nó no início (cabeça) da lista duplamente encadeada.
-     *
-     * Cria um nó através do mecanismo de alocação e o posiciona antes do head atual. Se a lista estiver vazia, define tanto head quanto tail para o novo nó. Atualiza o apontador head interno.
-     *
-     * @param {*} value Valor a ser alocado na nova cabeça da lista.
-     * @returns {*} O valor inserido.
-     */
+ * A doubly linked list backed by Balloc-managed memory.
+
+ * @param {*}
+ * @returns {*}
+ */
     insertHead(value) {
         const newNode = this.#allocateNode(value);
         if (this.#head === UNKNOWN) {
@@ -276,13 +258,11 @@ export class DoubledLinkedList {
 
 
     /**
-     * Insere um novo nó no final (cauda) da lista duplamente encadeada.
-     *
-     * Cria um novo nó e ajusta os ponteiros de encadeamento a partir da cauda atual. Caso a lista esteja vazia, o novo nó se torna simultaneamente head e tail.
-     *
-     * @param {*} value Valor a ser armazenado na cauda.
-     * @returns {*} O valor inserido.
-     */
+ * A doubly linked list backed by Balloc-managed memory.
+
+ * @param {*}
+ * @returns {*}
+ */
     insertTail(value) {
         const newNode = this.#allocateNode(value);
         if (this.#head === UNKNOWN) {
@@ -297,13 +277,11 @@ export class DoubledLinkedList {
 
 
     /**
-     * Substitui o valor do nó atualmente apontado pelo cursor ativo.
-     *
-     * Executa a sobrescrita direta na memória do barramento de dados para a posição indexada pelo cursor atual.
-     *
-     * @param {*} value Novo valor a ser atribuído ao nó selecionado.
-     * @returns {boolean} Retorna true se o valor foi atualizado com sucesso, ou false caso o cursor esteja posicionado em UNKNOWN.
-     */
+ * Replaces the value at the active cursor.
+
+ * @param {*}
+ * @returns {boolean}
+ */
     set(value) {
         if (this.#cursor === UNKNOWN) return false;
 
@@ -314,13 +292,11 @@ export class DoubledLinkedList {
 
 
     /**
-     * Remove da lista o nó atualmente apontado pelo cursor ativo.
-     *
-     * Realiza o desacoplamento das referências next e previous dos nós adjacentes. Se o nó removido for a extremidade superior do barramento de índices, desempilha diretamente da memória; caso contrário, registra o índice desocupado na pilha de livres (freeStack). Os cursores ativos apontados para este nó são redirecionados conforme a direção de avanço selecionada.
-     *
-     * @param {boolean} [forward=true] Determina a direção para a qual o cursor principal e os cursores coincidentes devem convergir (true para o sucessor, false para o antecessor).
-     * @returns {*|undefined} O valor contido no nó removido, ou undefined se o cursor estiver em UNKNOWN.
-     */
+ * Removes the node selected by the active cursor.
+
+ * @param {boolean}
+ * @returns {*|undefined}
+ */
     delete(forward = true) {
         if (this.#cursor === UNKNOWN) return undefined;
         if (this.#cursor === this.#head) return this.deleteHead(forward);
@@ -348,13 +324,11 @@ export class DoubledLinkedList {
     }
 
     /**
-     * Remove da lista o nó imediatamente anterior ao nó atualmente apontado pelo cursor ativo.
-     *
-     * Delega a remoção para deleteHead se o nó anterior for a cabeça da lista. Desfaz as referências adjacentes no barramento de índices, envia o índice removido para a pilha livre e atualiza os cursores que porventura apontavam para o nó excluído.
-     *
-     * @param {boolean} [forward=true] Direção de realocação dos cursores que apontavam para o nó deletado.
-     * @returns {*|undefined} O valor do nó excluído, ou undefined se o cursor estiver em UNKNOWN.
-     */
+ * Removes the node immediately before the active cursor.
+
+ * @param {boolean}
+ * @returns {*|undefined}
+ */
     deleteBefore(forward = true) {
         if (this.#cursor === UNKNOWN) return undefined;
 
@@ -378,13 +352,11 @@ export class DoubledLinkedList {
     }
 
     /**
-     * Remove da lista o nó imediatamente posterior ao nó atualmente apontado pelo cursor ativo.
-     *
-     * Delega para deleteTail caso o nó posterior seja a cauda da lista. Restaura o encadeamento entre o nó corrente e o nó subsequente ao excluído, liberando o índice no pool de reciclagem e reposicionando eventuais cursores afetados.
-     *
-     * @param {boolean} [forward=true] Direção adotada para atualizar os cursores que referenciavam o nó removido.
-     * @returns {*|undefined} O valor do nó removido, ou undefined se o cursor ativo for UNKNOWN.
-     */
+ * Removes the node immediately after the active cursor.
+
+ * @param {boolean}
+ * @returns {*|undefined}
+ */
     deleteAfter(forward = true) {
         if (this.#cursor === UNKNOWN) return undefined;
 
@@ -410,13 +382,11 @@ export class DoubledLinkedList {
 
 
     /**
-     * Remove o primeiro nó (cabeça) da lista duplamente encadeada.
-     *
-     * Recupera o valor armazenado, atualiza o ponteiro head para o sucessor direto e limpa a referência reversa. Caso a lista continha apenas um nó, head e tail passam a ser UNKNOWN. Libera o índice na memória e atualiza cursores dependentes.
-     *
-     * @param {boolean} [forward=true] Direção adotada para redirecionamento do cursor caso estivesse posicionado na cabeça removida.
-     * @returns {*|undefined} O valor contido no nó desfeito, ou undefined caso a lista esteja vazia.
-     */
+ * Removes the head node.
+
+ * @param {boolean}
+ * @returns {*|undefined}
+ */
     deleteHead(forward = true) {
         if (this.#head === UNKNOWN) {
             return undefined;
@@ -446,13 +416,11 @@ export class DoubledLinkedList {
 
 
     /**
-     * Remove o último nó (cauda) da lista duplamente encadeada.
-     *
-     * Obtém o valor presente na cauda, redefine o ponteiro tail para o antecessor imediato e ajusta o encadeamento. Caso o cursor estivesse apontado para a cauda, é reatribuído conforme a direção informada. O índice é devolvido para a pilha livre ou desempilhado da memória.
-     *
-     * @param {boolean} [forward=true] Direção adotada para a migração dos cursores que coincidiam com a cauda.
-     * @returns {*|undefined} O valor do nó desfeito, ou undefined caso a lista esteja vazia.
-     */
+ * Removes the tail node.
+
+ * @param {boolean}
+ * @returns {*|undefined}
+ */
     deleteTail(forward = true) {
         if (this.#tail === UNKNOWN) {
             return undefined;
@@ -481,12 +449,10 @@ export class DoubledLinkedList {
     }
 
     /**
-     * Avança o cursor ativo para o próximo nó da lista.
-     *
-     * Caso o cursor esteja indefinido (UNKNOWN), ele é posicionado na cabeça (head). Se já estiver na cauda (tail), o avanço para a cabeça só ocorre caso a lista tenha sido configurada como cíclica; caso não seja cíclica, o avanço é barrado e a operação retorna false.
-     *
-     * @returns {boolean} Retorna true se o cursor foi movido com sucesso para um nó válido; false se a lista estiver vazia ou se atingiu o fim de uma lista não cíclica.
-     */
+ * Moves the active cursor to the next node.
+
+ * @returns {boolean}
+ */
     next() {
         if (this.#tail === this.#head && this.#head == UNKNOWN) return false;
 
@@ -512,12 +478,10 @@ export class DoubledLinkedList {
     }
 
     /**
-     * Retrocede o cursor ativo para o nó anterior da lista.
-     *
-     * Caso o cursor esteja indefinido (UNKNOWN), posiciona-se diretamente na cauda (tail). Se a lista for cíclica e o cursor estiver na cabeça, retrocede para a cauda. Caso o cursor esteja na cauda em listas não cíclicas, a navegação não avança recursivamente para trás e retorna false.
-     *
-     * @returns {boolean} Retorna true se o cursor recuou para um nó válido; false se a lista estiver vazia ou se a condição de contorno não cíclica for atingida.
-     */
+ * Moves the active cursor to the previous node.
+
+ * @returns {boolean}
+ */
     previous() {
         if (this.#tail === this.#head && this.#head == UNKNOWN) return false;
 
@@ -544,12 +508,10 @@ export class DoubledLinkedList {
 
 
     /**
-     * Consulta o valor do nó posterior ao cursor ativo sem deslocar a posição do cursor.
-     *
-     * Se o cursor estiver em UNKNOWN, inspeciona o valor da cabeça. Se o cursor estiver na cauda, retorna o valor da cabeça se a lista for cíclica, ou undefined caso contrário.
-     *
-     * @returns {*|undefined} O valor do nó posterior, ou undefined se não houver sucessor ou a lista estiver vazia.
-     */
+ * Reads the value after the active cursor without moving it.
+
+ * @returns {*|undefined}
+ */
     peekAfter() {
         if (this.#head === UNKNOWN) return undefined;
 
@@ -566,12 +528,10 @@ export class DoubledLinkedList {
     }
 
     /**
-     * Consulta o valor do nó anterior ao cursor ativo sem alterar a posição do cursor.
-     *
-     * Se o cursor estiver em UNKNOWN, inspeciona o valor da cauda. Se o cursor estiver na cabeça, retorna o valor da cauda caso a lista seja cíclica, ou undefined caso contrário.
-     *
-     * @returns {*|undefined} O valor do nó anterior, ou undefined se não houver antecessor acessível ou a lista estiver vazia.
-     */
+ * Reads the value before the active cursor without moving it.
+
+ * @returns {*|undefined}
+ */
     peekBefore() {
         if (this.#tail === UNKNOWN) return undefined;
 
@@ -588,25 +548,21 @@ export class DoubledLinkedList {
     }
 
     /**
-     * Redefine o cursor ativo para o estado neutro/indefinido (UNKNOWN).
-     *
-     * Não altera as referências da lista nem desaloca nós, apenas reinicializa o apontamento do cursor corrente.
-     *
-     * @returns {void}
-     */
+ * Resets the active cursor to the unpositioned state.
+
+ * @returns {void}
+ */
     reset() {
         this.#cursor = UNKNOWN;
     }
 
 
     /**
-     * Limpa integralmente a lista encadeada, desalocando todos os blocos de memória e reinicializando as estruturas internas.
-     *
-     * Libera os segmentos ocupados nos barramentos dataBus e idxBus, executa a coleta de fragmentos (gc) e aloca novos blocos limpos para valores, ponteiros e pilhas de cursores.
-     *
-     * @param {boolean} [cyclic=this.#cyclic] Permite redefinir a propriedade de ciclicidade da lista limpa. Por padrão, mantém a configuração anterior.
-     * @returns {void}
-     */
+ * Removes all nodes and reinitializes the list's internal storage.
+
+ * @param {boolean}
+ * @returns {void}
+ */
     clear(cyclic = this.#cyclic) {
         this.#cyclic = cyclic;
         this.#head = UNKNOWN;
@@ -637,12 +593,10 @@ export class DoubledLinkedList {
 
 
     /**
-     * Registra e aloca um novo cursor secundário independente para a lista.
-     *
-     * Reaproveita identificadores de cursores desativados através de cursorFreeStack ou expande cursorStack se necessário. O novo cursor é inicializado apontando para UNKNOWN.
-     *
-     * @returns {number} O identificador numérico (índice na pilha de cursores) atribuído ao novo cursor.
-     */
+ * Creates an independent cursor.
+
+ * @returns {number}
+ */
     createCursor() {
         if (this.idxBus.occupied(this.cursorFreeStack) > 0) {
             const cursor = this.idxBus.pop(this.cursorFreeStack);
@@ -657,13 +611,11 @@ export class DoubledLinkedList {
     }
 
     /**
-     * Desativa e desaloca um cursor secundário previamente criado.
-     *
-     * Não permite a exclusão do cursor principal (índice 0). O cursor excluído é marcado com DISABLED e seu índice é adicionado à pilha de cursores livres para reciclagem futura. Caso o cursor ativo no momento seja o removido, o cursor principal (0) é restaurado como ativo.
-     *
-     * @param {number} cursor Identificador inteiro do cursor a ser removido (deve ser maior que zero).
-     * @returns {boolean} Retorna true se o cursor foi desativado com sucesso; false se for um identificador inválido ou já desativado.
-     */
+ * Disables an independent cursor and releases its identifier for reuse.
+
+ * @param {number}
+ * @returns {boolean}
+ */
     deleteCursor(cursor) {
         const length = this.idxBus.occupied(this.cursorStack);
         if (!Number.isInteger(cursor) || cursor <= 0 || cursor >= length) return false;
@@ -690,13 +642,11 @@ export class DoubledLinkedList {
 
 
     /**
-     * Altera o cursor em foco na instância, tornando ativo o cursor indicado pelo identificador.
-     *
-     * Salva o estado do cursor corrente na pilha de cursores e carrega a posição indexada pelo identificador fornecido.
-     *
-     * @param {number} cursor Identificador inteiro do cursor a ser ativado.
-     * @returns {boolean} Retorna true se o cursor foi ativado com sucesso; false caso o índice informado seja inválido ou o cursor esteja desabilitado.
-     */
+ * Selects the cursor used by position-dependent operations.
+
+ * @param {number}
+ * @returns {boolean}
+ */
     setCursor(cursor) {
         if (cursor === this.#cursorIdx) return true;
         const length = this.idxBus.occupied(this.cursorStack);
@@ -714,13 +664,11 @@ export class DoubledLinkedList {
 
 
     /**
-     * Cria uma duplicata independente de um cursor existente, copiando a sua posição atual de nó apontado.
-     *
-     * Aloca um novo cursor através de createCursor() e espelha nele a referência apontada pelo cursor informado.
-     *
-     * @param {number} cursor Identificador do cursor a ser clonado.
-     * @returns {number|undefined} O identificador do novo cursor clonado, ou undefined se o cursor de origem for inválido ou estiver desabilitado.
-     */
+ * Creates an independent cursor at the same position as another cursor.
+
+ * @param {number}
+ * @returns {number|undefined}
+ */
     cloneCursor(cursor) {
         const length = this.idxBus.occupied(this.cursorStack);
         if (!Number.isInteger(cursor) || cursor < 0 || cursor >= length) return undefined;
@@ -734,13 +682,11 @@ export class DoubledLinkedList {
 
 
     /**
-     * Serializa o estado estrutural e os blocos de memória da lista em um pacote binário compactado utilizando CBOR.
-     *
-     * Salva a lista completa (valores, apontadores head/tail, ciclicidade e pilha de índices livres). Opcionalmente exporta as estruturas de múltiplos cursores se configurado via opções.
-     *
-     * @param {{cursors?: boolean}} [options={cursors:false}] Opções de exportação; se cursors for true, inclui a pilha e o estado dos cursores secundários.
-     * @returns {Uint8Array} Buffer binário contendo a estrutura serializada em CBOR.
-     */
+ * Serializes the list state into a CBOR-encoded binary buffer.
+
+ * @param {{cursors?: boolean}} [options={cursors:false}] Export options. If cursors is true, the secondary cursor stack and states are included.
+ * @returns {Uint8Array}
+ */
     dump(options = { cursors: false, }) {
         this.idxBus.set(this.cursorStack, this.#cursorIdx, this.#cursor);
         return encode({
@@ -769,57 +715,53 @@ export class DoubledLinkedList {
     }
 
     /**
-     * Reconstrói uma instância de DoubledLinkedList a partir de um pacote serializado gerado por dump().
-     *
-     * Utiliza internamente o token privado para invocar a sobrecarga de restauração do construtor.
-     *
-     * @param {Uint8Array|Buffer} data Pacote binário CBOR previamente serializado por dump().
-     * @param {{cursors?: boolean}} [options={cursors:false}] Opções de importação dos cursores.
-     * @param {Balloc} [memory] Instância de Balloc compartilhada opcional para acomodar os dados.
-     * @returns {DoubledLinkedList} Uma nova instância da lista restaurada ao estado persistido.
-     * @throws {TypeError} Lançado caso a validação do formato ou da versão do pacote falhe.
-     */
+ * Restores a list from a CBOR-encoded binary buffer.
+
+ * @param {Uint8Array|Buffer}
+ * @param {{cursors?: boolean}} [options={cursors:false}] Cursor import options.
+ * @param {Balloc}
+ * @returns {DoubledLinkedList}
+ * @throws {TypeError}
+ */
     static load(data, options = { cursors: false, }, memory) {
         return new DoubledLinkedList(DoubledLinkedList.#token, data, options, memory);
     }
 
 
     /**
-     * Obtém o valor armazenado no nó atualmente apontado pelo cursor ativo.
-     *
-     * @returns {*|undefined} O valor no nó selecionado pelo cursor, ou undefined se o cursor estiver indefinido (UNKNOWN).
-     */
+ * Returns the value at the active cursor.
+
+ * @returns {*|undefined}
+ */
     get current() {
         return this.#cursor === UNKNOWN ? undefined : this.dataBus.get(this.values, this.#cursor);
     }
 
     /**
-     * Obtém o valor contido no último nó (cauda) da lista encadeada.
-     *
-     * @returns {*|undefined} O valor da cauda, ou undefined caso a lista esteja vazia.
-     */
+ * Returns the value stored at the tail node.
+
+ * @returns {*|undefined}
+ */
     get tail() {
         return this.#tail === UNKNOWN ? undefined : this.dataBus.get(this.values, this.#tail);
     }
 
 
     /**
-     * Indica se a lista está configurada para navegação cíclica (circular).
-     *
-     * @returns {boolean} true se a lista for cíclica; caso contrário, false.
-     */
+ * Indicates whether the list uses cyclic navigation.
+
+ * @returns {boolean}
+ */
     get isCyclic() {
         return this.#cyclic;
     }
 
 
     /**
-     * Calcula a quantidade de nós ativos presentes na lista duplamente encadeada.
-     *
-     * Computada deduzindo o total de nós na pilha de livres da quantidade total alocada no barramento de índices.
-     *
-     * @returns {number} O total de nós válidos e ativos na lista.
-     */
+ * Returns the number of active nodes in the list.
+
+ * @returns {number}
+ */
     get length() {
         return this.idxBus.occupied(this.idxNext) - this.idxBus.occupied(this.freeStack);
     }
@@ -827,57 +769,51 @@ export class DoubledLinkedList {
 
 export class DoubledLinkedListFactory {
     /**
-     * Inicializa uma fábrica de listas duplamente encadeadas.
-     *
-     * @param {number} [memSize=128] Capacidade máxima permitida por bloco, em elementos.
-     * @param {string} [bucketSize="32u"] Tipo numérico padrão dos valores.
-     */
+ * Creates a new list or restores a serialized instance.
+
+ * @param {number}
+ * @param {string}
+ */
     constructor(memSize = 128, bucketSize = "32u") {
         if (!Number.isSafeInteger(memSize) || memSize < 3 || memSize > 0x80000000) {
-            throw new RangeError("memSize deve ser um inteiro entre 3 e 0x80000000.");
+            throw new RangeError("memSize must be an integer between 3 and 0x80000000.");
         }
 
         this.memory = new Balloc(memSize, bucketSize);
     }
 
     /**
-     * Cria uma nova lista duplamente encadeada.
-     *
-     * @param {boolean} [cyclic=false]
-     * @returns {DoubledLinkedList}
-     */
+ * Creates a new doubly linked list using the factory's shared memory manager.
+
+ * @param {boolean}
+ * @returns {DoubledLinkedList}
+ */
     createDoubledLinkedList(cyclic = false) {
         return new DoubledLinkedList(cyclic, null, null, this.memory);
     }
 
     /**
-     * Restaura uma lista duplamente encadeada.
-     *
-     * @param {Uint8Array|Buffer} data
-     * @param {{cursors?: boolean}} [options={cursors:false}]
-     * @returns {DoubledLinkedList}
-     */
+ * Restores a doubly linked list using the factory's shared memory manager.
+
+ * @param {Uint8Array|Buffer}
+ * @param {{cursors?: boolean}} [options={cursors:false}]
+ * @returns {DoubledLinkedList}
+ */
     loadDoubledLinkedList(data, options = { cursors: false }) {
         return DoubledLinkedList.load(data, options, this.memory);
     }
 }
 
 /**
- * Representa uma falha ocorrida durante a desserialização ou restauração
- * de uma instância de DoubledLinkedList.
- *
- * Esta exceção permite distinguir erros de reconstrução de estruturas
- * serializadas de outras falhas operacionais da DoubledLinkedList.
- *
- * @extends Error
+ * A doubly linked list backed by Balloc-managed memory.
  */
 export class DoubledLinkedListDeserializationError extends Error {
     /**
-     * Inicializa uma nova instância de erro para falhas ocorridas durante a desserialização de listas duplamente encadeadas.
-     *
-     * @param {string} message Mensagem descritiva da falha de desserialização.
-     * @param {ErrorOptions} [options] Opções de erro adicionais, incluindo a causa (`cause`) original do erro.
-     */
+ * Creates a new list or restores a serialized instance.
+
+ * @param {string}
+ * @param {ErrorOptions}
+ */
     constructor(message, options) {
         super(message, options);
         this.name = "DoubledLinkedListDeserializationError";

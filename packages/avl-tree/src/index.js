@@ -2,25 +2,23 @@ import Balloc from "balloc";
 import { encode, decode } from "cbor-x";
 
 /**
- * Capacidade inicial padrão da árvore.
- * O valor efetivo é ajustado para a próxima potência de dois.
+ * Default initial tree capacity.
+ * The effective capacity is rounded up to the next power of two.
  * @type {number}
  */
 const INITIAL_CAPACITY = 16;
 
 /**
- * Implementa uma árvore AVL com chaves inteiras sem sinal de 32 bits.
+ * An AVL tree that maps unsigned 32-bit integer keys to values.
  *
- * A estrutura utiliza armazenamento contíguo gerenciado por Balloc,
- * índices inteiros para representar os nós e fatores de balanceamento
- * compactados em campos de 2 bits.
+ * The tree uses contiguous storage managed by Balloc, integer node
+ * indexes, and balance factors packed into 2-bit fields.
  *
- * Os valores associados às chaves são armazenados separadamente em
- * um objeto sem protótipo, enquanto a topologia da árvore é mantida
- * nos vetores de índices.
+ * Values are stored separately in a null-prototype object, while the
+ * tree topology is maintained in index arrays.
  *
- * Os índices dos nós são baseados em 1. O índice 0 representa
- * a ausência de nó (referência nula).
+ * Node indexes are one-based. Index 0 represents a missing node
+ * (a null reference).
  *
  * @class AVLTree
  */
@@ -28,7 +26,7 @@ export class AVLTree {
     static #token = Symbol("AVLTree");
 
     /**
-     * Cria uma nova árvore AVL ou reconstrói uma árvore serializada.
+     * Creates an AVL tree or restores a serialized tree.
      *
      * @param {number|symbol} [capacity=16]
      * @param {Uint8Array} [data]
@@ -45,11 +43,11 @@ export class AVLTree {
                 const pack = decode(data);
 
                 if (pack.format !== "AVLTree") {
-                    throw new TypeError(`Não é possivel ler a estrutura. Esperada AVLTree, recebida v${pack.format ?? "null"}.`);
+                    throw new TypeError(`Unable to read the structure. Expected AVLTree, received v${pack.format ?? "null"}.`);
                 }
 
                 if (pack.version !== 1) {
-                    throw new RangeError(`Versão de dump inválido. Esperada v1, recebida v${pack.version ?? "null"}.`);
+                    throw new RangeError(`Invalid dump version. Expected v1, received v${pack.version ?? "null"}.`);
                 }
 
                 this.root = pack.root;
@@ -69,7 +67,7 @@ export class AVLTree {
                 this.value = pack.data.value;
             } catch (e) {
                 throw new AVLTreeDeserializationError(
-                    "Não foi possível desserializar o pacote de dados. Mais detalhes em cause...",
+                    "Unable to deserialize the data package. See cause for details.",
                     { cause: e }
                 );
             }
@@ -104,7 +102,7 @@ export class AVLTree {
     }
 
     /**
-     * Serializa o estado completo da árvore em CBOR.
+     * Serializes the complete tree state as CBOR.
      *
      * @returns {Uint8Array}
      */
@@ -129,7 +127,7 @@ export class AVLTree {
     }
 
     /**
-     * Reconstrói uma árvore AVL a partir de um pacote CBOR.
+     * Restores an AVL tree from a CBOR package.
      *
      * @param {Uint8Array} data
      * @returns {AVLTree}
@@ -139,7 +137,7 @@ export class AVLTree {
     }
 
     /**
-     * Realoca um vetor de 32 bits e inicializa a região adicionada.
+     * Resizes a 32-bit array and initializes the newly added region.
      *
      * @param {number} arena
      * @param {number} oldLength
@@ -151,7 +149,7 @@ export class AVLTree {
     }
 
     /**
-     * Realoca um vetor de 8 bits e inicializa a região adicionada.
+     * Resizes an 8-bit array and initializes the newly added region.
      *
      * @param {number} arena
      * @param {number} oldLength
@@ -163,7 +161,7 @@ export class AVLTree {
     }
 
     /**
-     * Verifica se a capacidade atual permite uma nova alocação.
+     * Checks whether the current capacity can accommodate another allocation.
      */
     ensureCapacity(additional = 1) {
         if (!Number.isSafeInteger(additional) || additional < 0) throw new RangeError("additional must be a non-negative safe integer");
@@ -186,7 +184,7 @@ export class AVLTree {
     }
 
     /**
-     * Recupera visualizações temporárias dos vetores internos.
+     * Acquires temporary views of the internal arrays.
      *
      * @template T
      * @param {Function} callback
@@ -204,7 +202,7 @@ export class AVLTree {
     }
 
     /**
-     * Recupera o fator de balanceamento compactado de um nó.
+     * Reads a node's packed balance factor.
      *
      * @param {Uint8Array} balance
      * @param {number} index
@@ -218,7 +216,7 @@ export class AVLTree {
     }
 
     /**
-     * Atualiza o fator de balanceamento compactado de um nó.
+     * Updates a node's packed balance factor.
      *
      * @param {Uint8Array} balance
      * @param {number} index
@@ -233,7 +231,7 @@ export class AVLTree {
     }
 
     /**
-     * Calcula o fator de balanceamento de um nó.
+     * Calculates a node's balance factor.
      *
      * @param {number} index
      * @param {Uint32Array} left
@@ -251,7 +249,7 @@ export class AVLTree {
     }
 
     /**
-     * Atualiza a altura e o fator de balanceamento de um nó.
+     * Updates a node's height and balance factor.
      *
      * @param {number} index
      * @param {Uint32Array} left
@@ -273,7 +271,7 @@ export class AVLTree {
     }
 
     /**
-     * Executa uma rotação simples à esquerda.
+     * Performs a single left rotation.
      */
     rotateLeft(index, left, right, balance, height) {
         const pivot = right[index];
@@ -288,7 +286,7 @@ export class AVLTree {
     }
 
     /**
-     * Executa uma rotação simples à direita.
+     * Performs a single right rotation.
      */
     rotateRight(index, left, right, balance, height) {
         const pivot = left[index];
@@ -303,7 +301,7 @@ export class AVLTree {
     }
 
     /**
-     * Restaura a propriedade AVL de uma subárvore.
+     * Restores the AVL property of a subtree.
      */
     rebalance(index, left, right, balance, height) {
         if (index === 0) return 0;
@@ -330,7 +328,7 @@ export class AVLTree {
     }
 
     /**
-     * Aloca e inicializa um novo nó.
+     * Allocates and initializes a new node.
      */
     allocateNode(key, value, keys, left, right, balance, height) {
         const index = this.freeHead !== 0 ? this.freeHead : this.nextIndex++;
@@ -351,7 +349,7 @@ export class AVLTree {
     }
 
     /**
-     * Libera um nó e o insere na lista de índices reutilizáveis.
+     * Releases a node and adds its index to the reusable-index list.
      */
     releaseNode(index, left, right, balance, height) {
         left[index] = this.freeHead;
@@ -364,7 +362,7 @@ export class AVLTree {
     }
 
     /**
-     * Insere recursivamente uma chave em uma subárvore.
+     * Recursively inserts a key into a subtree.
      */
     insertNode(root, key, value, keys, left, right, balance, height) {
         if (root === 0) {
@@ -393,7 +391,7 @@ export class AVLTree {
     }
 
     /**
-     * Remove o menor elemento de uma subárvore.
+     * Removes the smallest element from a subtree.
      */
     removeMinimum(root, keys, left, right, balance, height) {
         const oldHeight = height[root];
@@ -424,7 +422,7 @@ export class AVLTree {
     }
 
     /**
-     * Remove recursivamente uma chave de uma subárvore.
+     * Recursively removes a key from a subtree.
      */
     removeNode(root, key, keys, left, right, balance, height) {
         if (root === 0) {
@@ -479,7 +477,7 @@ export class AVLTree {
     }
 
     /**
-     * Insere uma chave e seu respectivo valor na árvore.
+     * Inserts a key and its associated value into the tree.
      *
      * @param {number} key
      * @param {*} value
@@ -499,8 +497,8 @@ export class AVLTree {
     }
 
     /**
-     * Insere vários pares [key, value] usando um único empréstimo das views.
-     * Retorna a quantidade de chaves novas; chaves duplicadas são ignoradas.
+     * Inserts multiple [key, value] pairs using a single set of borrowed views.
+     * Returns the number of new keys inserted; duplicate keys are ignored.
      *
      * @param {Array<[number, *]>} entries
      * @returns {number}
@@ -529,15 +527,15 @@ export class AVLTree {
     }
 
     /**
-     * Verifica se uma chave está presente no índice auxiliar de valores.
-     * Esta operação não percorre a árvore AVL.
+     * Checks whether a key exists in the auxiliary value index.
+     * This operation does not traverse the AVL tree.
      */
     has(key) {
         return Object.hasOwn(this.value, key);
     }
 
     /**
-     * Verifica a presença de uma chave percorrendo os nós da AVL.
+     * Checks whether a key exists by traversing the AVL nodes.
      */
     hasTree(key) {
         return this.withViews((keys, left, right) => {
@@ -551,14 +549,14 @@ export class AVLTree {
     }
 
     /**
-     * Recupera o valor associado a uma chave.
+     * Retrieves the value associated with a key.
      */
     get(key) {
         return this.value[key];
     }
 
     /**
-     * Remove uma chave da árvore.
+     * Removes a key from the tree.
      */
     delete(key) {
         return this.withViews((keys, left, right, balance, height) => {
@@ -569,8 +567,8 @@ export class AVLTree {
     }
 
     /**
-     * Remove várias chaves usando um único empréstimo das views.
-     * Retorna a quantidade de chaves efetivamente removidas.
+     * Removes multiple keys using a single set of borrowed views.
+     * Returns the number of keys actually removed.
      *
      * @param {number[]} keysToDelete
      * @returns {number}
@@ -591,7 +589,7 @@ export class AVLTree {
     }
 
     /**
-     * Percorre a árvore em ordem simétrica.
+     * Traverses the tree in in-order sequence.
      */
     *inOrder() {
         const version = this.arrangement;
@@ -619,7 +617,7 @@ export class AVLTree {
     }
 
     /**
-     * Percorre a árvore em pré-ordem.
+     * Traverses the tree in pre-order.
      */
     *preOrder() {
         const version = this.arrangement;
@@ -642,7 +640,7 @@ export class AVLTree {
     }
 
     /**
-     * Percorre a árvore em pós-ordem.
+     * Traverses the tree in post-order.
      */
     *postOrder() {
         const version = this.arrangement;
@@ -677,35 +675,35 @@ export class AVLTree {
     }
 
     /**
-     * Itera sobre as chaves em ordem crescente.
+     * Iterates over keys in ascending order.
      */
     *keys() {
         for (const [key] of this.inOrder()) yield key;
     }
 
     /**
-     * Itera sobre os valores em ordem crescente de chave.
+     * Iterates over values in ascending key order.
      */
     *values() {
         for (const [, value] of this.inOrder()) yield value;
     }
 
     /**
-     * Itera sobre os pares [chave, valor].
+     * Iterates over [key, value] pairs.
      */
     *entries() {
         yield* this.inOrder();
     }
 
     /**
-     * Iterador padrão da árvore.
+     * Default tree iterator.
      */
     *[Symbol.iterator]() {
         yield* this.inOrder();
     }
 
     /**
-     * Itera sobre os elementos compreendidos em um intervalo de chaves.
+     * Iterates over elements whose keys fall within the specified range.
      *
      * @param {number} start
      * @param {number} end
@@ -762,7 +760,7 @@ export class AVLTree {
     }
 
     /**
-     * Valida a consistência estrutural da árvore AVL.
+     * Validates the structural consistency of the AVL tree.
      */
     validate() {
         return this.withViews((keys, left, right, balance, height) => {
@@ -822,11 +820,16 @@ export class AVLTree {
 }
 
 /**
- * Representa um erro ocorrido durante a desserialização de uma AVLTree.
+ * Represents an error that occurs while deserializing an AVLTree.
  *
  * @extends Error
  */
 export class AVLTreeDeserializationError extends Error {
+    /**
+     * Create an error that identifies a failure while restoring an AVL tree.
+     * @param {string} message - Error message.
+     * @param {ErrorOptions} [options]
+     */
     constructor(message, options) {
         super(message, options);
     }

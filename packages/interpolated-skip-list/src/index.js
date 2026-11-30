@@ -3,13 +3,16 @@ import Balloc from "balloc";
 const DEFAULT_SEED = 0x9E3779B9;
 const MAX_CAPACITY = 0x80000000;
 
+/** Deterministic 32-bit Xorshift generator used to select node heights. */
 class Xorshift32 {
     #state;
 
+    /** @param {number} seed - Initial pseudo-random state. */
     constructor(seed) {
         this.#state = seed >>> 0 || 1;
     }
 
+    /** @returns {number} The next unsigned 32-bit pseudo-random value. */
     next() {
         let x = this.#state;
         x ^= x << 13;
@@ -20,6 +23,11 @@ class Xorshift32 {
     }
 }
 
+/**
+ * Ordered skip list for finite JavaScript numbers with optional callback-driven
+ * interpolation for missing keys. Keys and links use Balloc-managed typed arrays;
+ * values are stored separately in a null-prototype dictionary.
+ */
 export class InterpolatedSkipList {
     #memory;
     #keys;
@@ -38,6 +46,17 @@ export class InterpolatedSkipList {
     #size = 0;
     #level = 1;
 
+    /**
+     * Create an empty interpolated skip list.
+     * @param {object} [options] - Construction options.
+     * @param {Function} [options.callback] - Default callback used to resolve missing keys.
+     * @param {number} [options.probability=0.25] - Probability used to promote a node to the next level.
+     * @param {number} [options.seed=0x9E3779B9] - Seed for deterministic node-height generation.
+     * @param {number} [options.capacity=16] - Initial node capacity.
+     * @param {number} [options.maxLevel=16] - Maximum number of levels.
+     * @throws {TypeError} If callback is provided and is not a function.
+     * @throws {RangeError} If a numeric option is outside its supported range.
+     */
     constructor({ callback, probability = 0.25, seed = DEFAULT_SEED, capacity = 16, maxLevel = 16 } = {}) {
         if (callback !== undefined && typeof callback !== "function") throw new TypeError("callback must be a function");
         if (!Number.isFinite(probability) || probability < 0 || probability > 1) throw new RangeError("probability must be between 0 and 1");
@@ -63,14 +82,17 @@ export class InterpolatedSkipList {
         this.#memory.fillAll(this.#links, 0);
     }
 
+    /** @returns {number} Number of keys currently stored. */
     get size() {
         return this.#size;
     }
 
+    /** @returns {number} Number of active skip-list levels. */
     get height() {
         return this.#level;
     }
 
+    /** @returns {number} Configured node-promotion probability. */
     get probability() {
         return this.#probability;
     }
@@ -127,6 +149,13 @@ export class InterpolatedSkipList {
         return this.#memory.get(this.#links, path[0] * this.#maxLevel);
     }
 
+    /**
+     * Insert a key/value pair or replace the value for an existing key.
+     * @param {number} key - Finite numeric key.
+     * @param {*} value - Value associated with the key.
+     * @returns {this} This list, for chaining.
+     * @throws {TypeError} If key is not a finite number.
+     */
     insert(key, value) {
         this.#validateKey(key);
         const freeCount = this.#memory.occupied(this.#free);
@@ -175,6 +204,12 @@ export class InterpolatedSkipList {
         return this;
     }
 
+    /**
+     * Insert or replace entries as a batch. Duplicate keys use the last value supplied.
+     * @param {Iterable<[number, *]>} entries - Iterable of key/value pairs.
+     * @returns {this} This list, for chaining.
+     * @throws {TypeError} If entries is not iterable, an entry is malformed, or a key is invalid.
+     */
     insertMany(entries) {
         if (entries == null || typeof entries[Symbol.iterator] !== "function") throw new TypeError("entries must be iterable");
         const batch = new Map();
@@ -235,6 +270,14 @@ export class InterpolatedSkipList {
         return this;
     }
 
+    /**
+     * Return a stored value or resolve a missing key through an interpolation callback.
+     * @param {number} key - Finite numeric key.
+     * @param {Function} [callback=this.#callback] - Callback receiving adjacent keys and values plus a consolidation function.
+     * @returns {*} Stored or callback-produced value.
+     * @throws {TypeError} If the key is invalid or no callback is available for a missing key.
+     * @throws {RangeError} If a missing key has no predecessor or successor.
+     */
     get(key, callback = this.#callback) {
         this.#validateKey(key);
         const path = this.#findPath(key);
@@ -260,6 +303,7 @@ export class InterpolatedSkipList {
         return callback(indexA, valueA, indexB, valueB, key, consolidate);
     }
 
+    /** @param {number} key - Finite numeric key. @returns {boolean} Whether the key is stored. */
     has(key) {
         this.#validateKey(key);
         const path = this.#findPath(key);
@@ -267,6 +311,7 @@ export class InterpolatedSkipList {
         return node !== 0 && this.#memory.get(this.#keys, node) === key;
     }
 
+    /** @param {number} key - Finite numeric key. @returns {boolean} Whether an entry was removed. */
     delete(key) {
         this.#validateKey(key);
         const path = this.#findPath(key);
@@ -298,6 +343,12 @@ export class InterpolatedSkipList {
         this.#memory.push(this.#free, node);
     }
 
+    /**
+     * Remove the unique keys supplied by an iterable.
+     * @param {Iterable<number>} keys - Keys to remove.
+     * @returns {number} Number of entries removed.
+     * @throws {TypeError} If keys is not iterable or contains an invalid key.
+     */
     deleteMany(keys) {
         if (keys == null || typeof keys[Symbol.iterator] !== "function") throw new TypeError("keys must be iterable");
         const batch = [...new Set(keys)];
@@ -344,6 +395,7 @@ export class InterpolatedSkipList {
         return removed;
     }
 
+    /** Remove all entries and reset the list to its initial logical state. @returns {this} This list. */
     clear() {
         this.#memory.fillAll(this.#keys, 0);
         this.#memory.fillAll(this.#heights, 0);
@@ -356,6 +408,7 @@ export class InterpolatedSkipList {
         return this;
     }
 
+    /** @yields {[number, *]} Stored key/value pairs in ascending key order. */
     *entries() {
         const entries = [];
         this.#memory.withView(this.#keys, this.#links, (keys, links) => {
@@ -368,14 +421,17 @@ export class InterpolatedSkipList {
         yield* entries;
     }
 
+    /** @yields {number} Stored keys in ascending order. */
     *keys() {
         for (const [key] of this.entries()) yield key;
     }
 
+    /** @yields {*} Values in ascending key order. */
     *values() {
         for (const [, value] of this.entries()) yield value;
     }
 
+    /** @returns {IterableIterator<[number, *]>} An iterator over ordered key/value pairs. */
     [Symbol.iterator]() {
         return this.entries();
     }
