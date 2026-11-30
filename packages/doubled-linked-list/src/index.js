@@ -776,7 +776,7 @@ export class DoubledLinkedListFactory {
  */
     constructor(memSize = 128, bucketSize = "32u") {
         if (!Number.isSafeInteger(memSize) || memSize < 3 || memSize > 0x80000000) {
-            throw new RangeError("memSize deve ser um inteiro entre 3 e 0x80000000.");
+            throw new RangeError("memSize must be an integer between 3 and 0x80000000.");
         }
 
         this.memory = new Balloc(memSize, bucketSize);
