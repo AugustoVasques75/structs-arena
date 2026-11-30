@@ -12,13 +12,13 @@ function runBenchmark() {
     const keys = Array.from({ length: iterations }, (_, key) => key);
     const tree = new AVLTree();
 
-    console.log(`Starting benchmark with ${iterations.toLocaleString()} operações...\\n`);
+    console.log(`Starting benchmark with ${iterations.toLocaleString()} operations...\\n`);
 
     let start = performance.now();
     for (const [key, value] of entries) tree.insert(key, value);
     let duration = performance.now() - start;
     console.log(`${tree.size} elements in the tree`);
-    report("insert individual (crescimento automático)", iterations, duration);
+    report("insert individual (automatic growth)", iterations, duration);
     console.log(tree.validate());
 
     start = performance.now();
@@ -36,7 +36,7 @@ function runBenchmark() {
     for (const entry of tree.inBetween(400_000, 600_000)) count++;
     duration = performance.now() - start;
     console.log(`${count} elements traversed`);
-    report("inBetween (elementos efetivamente emitidos)", count, duration);
+    report("inBetween (elements actually emitted)", count, duration);
 
     start = performance.now();
     const removed = tree.deleteMany(keys);
@@ -48,7 +48,7 @@ function runBenchmark() {
     start = performance.now();
     const inserted = batchTree.insertMany(entries);
     duration = performance.now() - start;
-    report("insertMany (capacidade pré-reservada)", inserted, duration);
+    report("insertMany (preallocated capacity)", inserted, duration);
     console.log(batchTree.validate());
 }
 
