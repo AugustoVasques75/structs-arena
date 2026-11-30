@@ -76,7 +76,7 @@ describe("LinkedList — Level 2: Functional", () => {
     expect(list.length).toBe(2);
   });
 
-  test("insertTail should inserir na head da list e return o value", () => {
+  test("insertTail should insert at the head of the list and return the value", () => {
     list.insertTail(20);
     const ret = list.insertHead(10);
 
