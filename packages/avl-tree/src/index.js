@@ -43,11 +43,11 @@ export class AVLTree {
                 const pack = decode(data);
 
                 if (pack.format !== "AVLTree") {
-                    throw new TypeError(`Não é possivel ler a estrutura. Esperada AVLTree, recebida v${pack.format ?? "null"}.`);
+                    throw new TypeError(`Unable to read the structure. Expected AVLTree, received v${pack.format ?? "null"}.`);
                 }
 
                 if (pack.version !== 1) {
-                    throw new RangeError(`Versão de dump inválido. Esperada v1, recebida v${pack.version ?? "null"}.`);
+                    throw new RangeError(`Invalid dump version. Expected v1, received v${pack.version ?? "null"}.`);
                 }
 
                 this.root = pack.root;
@@ -67,7 +67,7 @@ export class AVLTree {
                 this.value = pack.data.value;
             } catch (e) {
                 throw new AVLTreeDeserializationError(
-                    "Não foi possível desserializar o pacote de dados. Mais detalhes em cause...",
+                    "Unable to deserialize the data package. See cause for details.",
                     { cause: e }
                 );
             }
