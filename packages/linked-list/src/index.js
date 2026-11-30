@@ -38,7 +38,7 @@ export class LinkedList {
         if (arg1 === LinkedList.#token) {
             try {
                 const pack = decode(arg2);
-                if (pack.format !== "LinkedList") throw new TypeError(`Não é possivel ler a estrutura. Esperada LinkedList, rebecida v${pack.format ?? "null"}.`);
+                if (pack.format !== "LinkedList") throw new TypeError(`Unable to read the structure. Expected LinkedList, received v${pack.format ?? "null"}.`);
                 if (pack.version !== 1) throw new RangeError(`Versão de dump inválido. Esperada v1, rebecida v${pack.version ?? "null"}.`);
 
                 this.#cyclic = pack.cyclic;
@@ -61,11 +61,11 @@ export class LinkedList {
                 if (!cursors) this.idxBus.push(this.cursorStack, UNKNOWN);
                 return;
             } catch (e) {
-                throw new LinkedListDeserializationError("Não foi possivel desserializar o pacote de dados. Mais detalhes em cause...", { cause: e });
+                throw new LinkedListDeserializationError("Unable to deserialize the data package. See cause for details.", { cause: e });
             }
         } else {
             if (arg1 !== null && arg1 !== undefined && typeof arg1 !== "boolean") {
-                throw new TypeError("O argumento deve ser boolean, null ou undefined.");
+                throw new TypeError("The argument must be a boolean, null, or undefined.");
             }
             this.dataBus = arg5 ?? new Balloc(arg2 ?? 0x80000000, arg3 ?? "32u");
             this.idxBus = new Balloc(this.dataBus.maxSize, "32u");
@@ -218,7 +218,7 @@ export class LinkedList {
 
         this.idxBus.set(this.idxNext, this.#cursor, next);
 
-        // Atualiza a cauda independentemente de como o nó será liberado.
+        // Update the tail regardless of how the node is released.
         if (this.#tail === idx) {
             this.#tail = this.#cursor;
         }
@@ -254,7 +254,7 @@ export class LinkedList {
         const value = this.dataBus.get(this.values, idx);
         const next = this.idxBus.get(this.idxNext, idx);
 
-        // Os cursores que apontavam para o nó removido passam para o sucessor.
+        // Cursors that referenced the removed node are moved to its successor.
         this.#updateCursors(idx, next);
 
         if (idx === this.#tail) {
@@ -460,7 +460,7 @@ export class LinkedList {
     /**
  * Serializes the list state into a CBOR-encoded binary buffer.
 
- * @param {{cursors?: boolean}} [options={cursors:false}] Define se as pilhas de cursores auxiliares devem ser incluídas na serialização.
+ * @param {{cursors?: boolean}} [options={cursors:false}] Specifies whether auxiliary cursor stacks should be included in the serialized data.
  * @returns {Uint8Array}
  */
     dump(options = { cursors: false, }) {
@@ -493,7 +493,7 @@ export class LinkedList {
  * Restores a list from a CBOR-encoded binary buffer.
 
  * @param {Buffer | Uint8Array}
- * @param {{cursors?: boolean}} [options={cursors:false}] Define se o estado de cursores exportado deve ser restaurado.
+ * @param {{cursors?: boolean}} [options={cursors:false}] Specifies whether the exported cursor state should be restored.
  * @param {Balloc}
  * @returns {LinkedList}
  * @throws {LinkedListDeserializationError}
@@ -575,7 +575,7 @@ export class LinkedListFactory {
  * Restores a linked list using the factory's shared memory manager.
 
  * @param {Buffer | Uint8Array}
- * @param {{cursors?: boolean}} [options={cursors:false}] Define se o estado dos cursores contidos no pacote deve ser recuperado.
+ * @param {{cursors?: boolean}} [options={cursors:false}] Specifies whether the cursor states stored in the package should be restored.
  * @returns {LinkedList}
  * @throws {LinkedListDeserializationError}
  */
