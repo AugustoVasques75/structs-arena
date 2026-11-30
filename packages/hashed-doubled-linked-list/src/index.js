@@ -128,7 +128,7 @@ export class HashedDoubledLinkedList {
             this.idxBus.push(this.idxPrevious, UNKNOWN);
             this.idxBus.push(this.idxNext, UNKNOWN);
         } else {
-            // values armazena o índice de acesso ao dataBus, não o valor.
+            // values stores the access index into dataBus, not the value.
             this.idxBus.set(this.values, idx, idx);
             this.idxBus.set(this.idxPrevious, idx, UNKNOWN);
             this.idxBus.set(this.idxNext, idx, UNKNOWN);

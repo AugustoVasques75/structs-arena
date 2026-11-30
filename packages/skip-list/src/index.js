@@ -89,7 +89,7 @@ export class SkipList {
         if (probability === SkipList.#token) {
             try {
                 const pack = decode(seed);
-                if (pack.format !== "SkipList") throw new TypeError(`Não é possivel ler a estrutura. Esperada SkipList, rebecida v${pack.format ?? "null"}.`);
+                if (pack.format !== "SkipList") throw new TypeError(`Unable to read the structure. Expected SkipList, received v${pack.format ?? "null"}.`);
                 if (pack.version !== 2) throw new RangeError(`Invalid dump version. Expected v2, received v${pack.version ?? "null"}.`);
                 this.#size = pack.size;
                 this.#memory = new Balloc(0x80000000, "32u");

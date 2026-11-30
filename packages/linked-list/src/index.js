@@ -18,7 +18,7 @@ export class LinkedList {
  * @overload
  * @param {symbol}
  * @param {Buffer | Uint8Array}
- * @param {{cursors?: boolean}} [options={cursors:false}] Define se os cursores registrados no pacote devem ser restaurados.
+ * @param {{cursors?: boolean}} [options={cursors:false}] Specifies whether the cursors stored in the package should be restored.
  * @param {Balloc}
  * @overload
  * @param {boolean}

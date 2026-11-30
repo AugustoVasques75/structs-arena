@@ -49,7 +49,7 @@ describe("HashedLinkedList API Test Suite", () => {
     });
 
     describe("HashedLinkedListDeserializationError - Initialization", () => {
-      it("should herdar de Error e instantiate with message e options de cause", () => {
+      it("should inherit from Error and instantiate with a message and cause options", () => {
         const causeError = new Error("Cause root");
         const err = new HashedLinkedListDeserializationError("Deserialization error", {
           cause: causeError
@@ -132,7 +132,7 @@ describe("HashedLinkedList API Test Suite", () => {
         expect(list.current).toBe("A");
       });
 
-      it("peek not should produzir efeitos colaterais na position do cursor ativo", () => {
+      it("peek should not produce side effects on the active cursor position", () => {
         const list = new HashedLinkedList();
         list.insertTail(1);
         list.insertTail(2);
@@ -207,7 +207,7 @@ describe("HashedLinkedList API Test Suite", () => {
       });
     });
 
-    describe("Operation de Limpeza clear", () => {
+    describe("clear operation", () => {
       it("clear resets the element count and endpoints while preserving cyclic mode when called without arguments", () => {
         const list = new HashedLinkedList(true);
         list.insertTail(1);
@@ -293,9 +293,9 @@ describe("HashedLinkedList API Test Suite", () => {
     });
 
     describe("Serialization and independent restoration (dump / load)", () => {
-      it("should serializar with dump e desserializar with HashedLinkedList.load preservando data", () => {
+      it("should serialize with dump and deserialize with HashedLinkedList.load while preserving data", () => {
         const list = new HashedLinkedList(true);
-        list.insertTail({ id: 10, label: "teste" });
+        list.insertTail({ id: 10, label: "test" });
         list.insertTail([1, 2, 3]);
 
         const buffer = list.dump();
@@ -305,7 +305,7 @@ describe("HashedLinkedList API Test Suite", () => {
         expect(restored).toBeInstanceOf(HashedLinkedList);
         expect(restored.length).toBe(2);
         expect(restored.isCyclic).toBe(true);
-        expect(restored.head).toEqual({ id: 10, label: "teste" });
+        expect(restored.head).toEqual({ id: 10, label: "test" });
         expect(restored.tail).toEqual([1, 2, 3]);
         expect(restored.current).toBeUndefined();
       });
@@ -360,10 +360,10 @@ describe("HashedLinkedList API Test Suite", () => {
 
     it("deleteFirst restores the empty state when the list contains a single element", () => {
       const list = new HashedLinkedList();
-      list.insertTail("solitário");
+      list.insertTail("single");
       list.next();
       const rem = list.deleteHead();
-      expect(rem).toBe("solitário");
+      expect(rem).toBe("single");
       expect(list.length).toBe(0);
       expect(list.head).toBeUndefined();
       expect(list.tail).toBeUndefined();
@@ -603,7 +603,7 @@ describe("HashedLinkedList API Test Suite", () => {
       list.setCursor(cA);
       expect(list.current).toBe("3");
 
-      // Exclui cursor cA enquanto ativo
+      // Delete cursor cA while active
       expect(list.deleteCursor(cA)).toBe(true);
       // The active focus should switch back to cursor 0, which is unpositioned
       expect(list.current).toBeUndefined();

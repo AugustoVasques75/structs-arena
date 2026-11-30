@@ -41,7 +41,7 @@ function inspect(list) {
 
         while (cursor !== UNKNOWN) {
             if (visited.has(cursor)) {
-                throw new Error(`Ciclo NEXT detectado no offset ${cursor}`);
+                throw new Error(`NEXT cycle detected at offset ${cursor}`);
             }
 
             visited.add(cursor);
@@ -74,7 +74,7 @@ function assertSorted(nodes) {
     expect(new Set(keys).size).toBe(keys.length);
 }
 
-describe("SkipList — integridade structural", () => {
+describe("SkipList — structural integrity", () => {
 
     describe("Allocation", () => {
         it("initializes o HEAD root", () => {
@@ -175,7 +175,7 @@ describe("SkipList — integridade structural", () => {
             );
         });
 
-        it("not creates keys duplicadas", () => {
+        it("does not create duplicate keys", () => {
             const list = create(0);
 
             list.insert(10, "A");
@@ -228,7 +228,7 @@ describe("SkipList — integridade structural", () => {
     });
 
     describe("Purge", () => {
-        it("removes HEADs vazios", () => {
+        it("removes empty HEADs", () => {
             const list = create(0);
 
             for (let i = 0; i < 20; i++) list.insert(i, i);
@@ -239,7 +239,7 @@ describe("SkipList — integridade structural", () => {
             expect(list.height).toBe(1);
         });
 
-        it("not altera a list with elements", () => {
+        it("does not modify a list containing elements", () => {
             const list = create(0);
 
             for (let i = 0; i < 20; i++) list.insert(i, i);
@@ -252,7 +252,7 @@ describe("SkipList — integridade structural", () => {
         });
     });
 
-    describe("Limpeza", () => {
+    describe("Cleanup", () => {
         it("restores a structure initial", () => {
             const list = create(0);
 
@@ -376,18 +376,18 @@ describe("SkipList.dump()", () => {
         expect(data.byteLength).toBeGreaterThan(0);
     });
 
-    it("allows serializar a list empty", () => {
+    it("allows an empty list to be serialized", () => {
         const list = new SkipList();
 
         expect(() => list.dump()).not.toThrow();
     });
 
-    it("allows serializar a list preenchida", () => {
+    it("allows a populated list to be serialized", () => {
         const list = new SkipList();
 
-        list.insert(10, "dez");
-        list.insert(20, "vinte");
-        list.insert(30, "trinta");
+        list.insert(10, "ten");
+        list.insert(20, "twenty");
+        list.insert(30, "thirty");
 
         expect(() => list.dump()).not.toThrow();
     });
@@ -395,9 +395,9 @@ describe("SkipList.dump()", () => {
     it("allows the list to be serialized after removals", () => {
         const list = new SkipList();
 
-        list.insert(10, "dez");
-        list.insert(20, "vinte");
-        list.insert(30, "trinta");
+        list.insert(10, "ten");
+        list.insert(20, "twenty");
+        list.insert(30, "thirty");
         list.delete(20);
 
         expect(() => list.dump()).not.toThrow();
@@ -418,27 +418,27 @@ describe("SkipList.load()", () => {
     it("restores as keys e os values", () => {
         const original = new SkipList();
 
-        original.insert(30, "trinta");
-        original.insert(10, "dez");
-        original.insert(20, "vinte");
+        original.insert(30, "thirty");
+        original.insert(10, "ten");
+        original.insert(20, "twenty");
 
         const restored = SkipList.load(original.dump());
 
         expect([...restored]).toEqual([
-            [10, "dez"],
-            [20, "vinte"],
-            [30, "trinta"]
+            [10, "ten"],
+            [20, "twenty"],
+            [30, "thirty"]
         ]);
     });
 
     it("preserves a order ascending das keys", () => {
         const original = new SkipList();
 
-        original.insert(50, "cinquenta");
-        original.insert(10, "dez");
-        original.insert(40, "quarenta");
-        original.insert(20, "vinte");
-        original.insert(30, "trinta");
+        original.insert(50, "fifty");
+        original.insert(10, "ten");
+        original.insert(40, "forty");
+        original.insert(20, "twenty");
+        original.insert(30, "thirty");
 
         const restored = SkipList.load(original.dump());
 
@@ -448,8 +448,8 @@ describe("SkipList.load()", () => {
     it("preserves get() e has()", () => {
         const original = new SkipList();
 
-        original.insert(10, "dez");
-        original.insert(20, "vinte");
+        original.insert(10, "ten");
+        original.insert(20, "twenty");
 
         const restored = SkipList.load(original.dump());
 
@@ -457,12 +457,12 @@ describe("SkipList.load()", () => {
         expect(restored.has(20)).toBe(true);
         expect(restored.has(30)).toBe(false);
 
-        expect(restored.get(10)).toBe("dez");
-        expect(restored.get(20)).toBe("vinte");
+        expect(restored.get(10)).toBe("ten");
+        expect(restored.get(20)).toBe("twenty");
         expect(restored.get(30)).toBeUndefined();
     });
 
-    it("preserves values associados a keys sobrescritas", () => {
+    it("preserves values associated with overwritten keys", () => {
         const original = new SkipList();
 
         original.insert(10, "value initial");
@@ -489,10 +489,10 @@ describe("SkipList.load()", () => {
     it("preserves the state after removals", () => {
         const original = new SkipList();
 
-        original.insert(10, "dez");
-        original.insert(20, "vinte");
-        original.insert(30, "trinta");
-        original.insert(40, "quarenta");
+        original.insert(10, "ten");
+        original.insert(20, "twenty");
+        original.insert(30, "thirty");
+        original.insert(40, "forty");
         original.delete(20);
         original.delete(40);
 
@@ -503,27 +503,27 @@ describe("SkipList.load()", () => {
         expect(restored.has(40)).toBe(false);
     });
 
-    it("allows continuar using a structure restaurada", () => {
+    it("allows continued use of a restored structure", () => {
         const original = new SkipList();
 
-        original.insert(10, "dez");
-        original.insert(30, "trinta");
+        original.insert(10, "ten");
+        original.insert(30, "thirty");
 
         const restored = SkipList.load(original.dump());
 
-        restored.insert(20, "vinte");
+        restored.insert(20, "twenty");
         restored.delete(10);
 
         expect([...restored]).toEqual([
-            [20, "vinte"],
-            [30, "trinta"]
+            [20, "twenty"],
+            [30, "thirty"]
         ]);
     });
 
-    it("preserves a configuration de probabilidade", () => {
+    it("preserves a probability configuration", () => {
         const original = new SkipList(0.75);
 
-        original.insert(10, "dez");
+        original.insert(10, "ten");
 
         const restored = SkipList.load(original.dump());
 
@@ -533,9 +533,9 @@ describe("SkipList.load()", () => {
     it("preserves the structure's height", () => {
         const original = new SkipList(1);
 
-        original.insert(10, "dez");
-        original.insert(20, "vinte");
-        original.insert(30, "trinta");
+        original.insert(10, "ten");
+        original.insert(20, "twenty");
+        original.insert(30, "thirty");
 
         const restored = SkipList.load(original.dump());
 
@@ -545,17 +545,17 @@ describe("SkipList.load()", () => {
     it("preserves the generator's deterministic behavior", () => {
         const original = new SkipList(0.5, 12345);
 
-        original.insert(10, "dez");
-        original.insert(20, "vinte");
-        original.insert(30, "trinta");
+        original.insert(10, "ten");
+        original.insert(20, "twenty");
+        original.insert(30, "thirty");
 
         const restored = SkipList.load(original.dump());
 
-        original.insert(40, "quarenta");
-        restored.insert(40, "quarenta");
+        original.insert(40, "forty");
+        restored.insert(40, "forty");
 
-        original.insert(50, "cinquenta");
-        restored.insert(50, "cinquenta");
+        original.insert(50, "fifty");
+        restored.insert(50, "fifty");
 
         expect([...restored]).toEqual([...original]);
         expect(restored.height).toBe(original.height);
@@ -564,29 +564,29 @@ describe("SkipList.load()", () => {
     it("allows independent restorations to be created", () => {
         const original = new SkipList();
 
-        original.insert(10, "dez");
-        original.insert(20, "vinte");
+        original.insert(10, "ten");
+        original.insert(20, "twenty");
 
         const data = original.dump();
         const first = SkipList.load(data);
         const second = SkipList.load(data);
 
-        first.insert(30, "trinta");
+        first.insert(30, "thirty");
         second.delete(10);
 
         expect([...original]).toEqual([
-            [10, "dez"],
-            [20, "vinte"]
+            [10, "ten"],
+            [20, "twenty"]
         ]);
 
         expect([...first]).toEqual([
-            [10, "dez"],
-            [20, "vinte"],
-            [30, "trinta"]
+            [10, "ten"],
+            [20, "twenty"],
+            [30, "thirty"]
         ]);
 
         expect([...second]).toEqual([
-            [20, "vinte"]
+            [20, "twenty"]
         ]);
     });
 

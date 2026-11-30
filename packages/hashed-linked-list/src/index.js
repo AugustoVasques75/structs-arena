@@ -43,7 +43,7 @@ export class HashedLinkedList {
             try {
                 const pack = decode(arg2);
                 if (pack.format !== "HashedLinkedList") throw new TypeError(`Unable to read the structure. Expected HashedLinkedList, received v${pack.format??"null"}.`);
-                if (pack.version !== 1) throw new RangeError(`Versão de dump inválido. Esperada v1, rebecida v${pack.version??"null"}.`);
+                if (pack.version !== 1) throw new RangeError(`Invalid dump version. Expected v1, received v${pack.version??"null"}.`);
 
 
                 this.#cyclic = pack.cyclic;
@@ -80,7 +80,7 @@ export class HashedLinkedList {
             try {
                 const pack = decode(arg2);
                 if (pack.format !== "HashedLinkedList") throw new TypeError(`Unable to read the structure. Expected HashedLinkedList, received v${pack.format??"null"}.`);
-                if (pack.version !== 1) throw new RangeError(`Versão de dump inválido. Esperada v1, rebecida v${pack.version??"null"}.`);
+                if (pack.version !== 1) throw new RangeError(`Invalid dump version. Expected v1, received v${pack.version??"null"}.`);
 
                 this.#cyclic = pack.cyclic;
                 this.#head = pack.head;

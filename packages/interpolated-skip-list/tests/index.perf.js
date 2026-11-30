@@ -16,50 +16,50 @@ function measure(label, operations, callback) {
     return result;
 }
 
-console.log(`InterpolatedSkipList: benchmark com ${iterations.toLocaleString()} elementos\n`);
+console.log(`InterpolatedSkipList: benchmark with ${iterations.toLocaleString()} elementos\n`);
 
-measure("Inserção - insert(key, value)", iterations, () => {
+measure("Insertion - insert(key, value)", iterations, () => {
     for (let i = 0; i < iterations; i++) list.insert(i * 2 + 0.25, i * 3);
 });
 
-console.log(`${list.size.toLocaleString()} elementos armazenados\n`);
+console.log(`${list.size.toLocaleString()} stored elements\n`);
 
-measure("Busca existente - get(key)", iterations, () => {
+measure("Existing-key lookup - get(key)", iterations, () => {
     let checksum = 0;
     for (let i = 0; i < iterations; i++) checksum += list.get(i * 2 + 0.25);
-    if (checksum !== (iterations - 1) * iterations * 1.5) throw new Error("Checksum inválido na busca existente");
+    if (checksum !== (iterations - 1) * iterations * 1.5) throw new Error("Invalid checksum for existing-key lookup");
 });
 
 measure("Existência - has(key)", iterations, () => {
     for (let i = 0; i < iterations; i++) {
-        if (!list.has(i * 2 + 0.25)) throw new Error(`Chave ausente: ${i}`);
+        if (!list.has(i * 2 + 0.25)) throw new Error(`Missing key: ${i}`);
     }
 });
 
 measure("Interpolação sem consolidação - get(key, callback)", iterations - 1, () => {
     let checksum = 0;
     for (let i = 0; i < iterations - 1; i++) checksum += list.get(i * 2 + 1.25);
-    if (!Number.isFinite(checksum)) throw new Error("Checksum inválido na interpolação");
+    if (!Number.isFinite(checksum)) throw new Error("Invalid interpolation checksum");
 });
 
 measure("Iteração ordenada - entries()", iterations, () => {
     let count = 0;
     let previous = -Infinity;
     for (const [key] of list) {
-        if (key <= previous) throw new Error(`Ordem inválida na chave ${key}`);
+        if (key <= previous) throw new Error(`Invalid ordering at key ${key}`);
         previous = key;
         count++;
     }
-    if (count !== iterations) throw new Error(`Quantidade iterada incorreta: ${count}`);
+    if (count !== iterations) throw new Error(`Incorrect iteration count: ${count}`);
 });
 
 const keys = new Float64Array(iterations);
 for (let i = 0; i < iterations; i++) keys[i] = i * 2 + 0.25;
 
-measure("Remoção em lote - deleteMany(keys)", iterations, () => {
+measure("Batch removal - deleteMany(keys)", iterations, () => {
     const removed = list.deleteMany(keys);
-    if (removed !== iterations) throw new Error(`Quantidade removida incorreta: ${removed}`);
+    if (removed !== iterations) throw new Error(`Incorrect removal count: ${removed}`);
 });
 
-console.log(`\nEstado final: ${list.size} elementos; altura: ${list.height}`);
-if (list.size !== 0) throw new Error("A lista não foi esvaziada após o benchmark");
+console.log(`\nFinal state: ${list.size} elementos; altura: ${list.height}`);
+if (list.size !== 0) throw new Error("The list was not emptied after the benchmark");

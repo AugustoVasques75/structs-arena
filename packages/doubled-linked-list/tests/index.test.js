@@ -32,7 +32,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(list.isCyclic).toBe(cyclic ?? false);
     });
 
-    test("accepts a Balloc external without alterar o state initial", () => {
+    test("accepts a Balloc external without changing the initial state", () => {
       const memory = new Balloc(256, "32u");
       const list = new DoubledLinkedList(false, 256, "32u", memory);
       expect(list.length).toBe(0);
@@ -397,7 +397,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
   });
 
   describe("6. Reset e clear", () => {
-    test("reset neutraliza apenas o cursor ativo", () => {
+    test("reset only neutralizes the active cursor", () => {
       const list = makeList([1, 2]);
       list.next();
 
@@ -462,7 +462,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(readValues(restored)).toEqual([10, 20, 30, 40]);
     });
 
-    test("dump/load preserves cursor neutral no state restaurado", () => {
+    test("dump/load preserves the neutral cursor state after restoration", () => {
       const original = makeList([1, 2, 3]);
       original.next();
       const restored = DoubledLinkedList.load(original.dump());
@@ -485,7 +485,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(restored.current).toBe(10);
     });
 
-    test("dump with cursors=true preserves a navigability dos cursors", () => {
+    test("dump with cursors=true preserves cursor navigability", () => {
       const original = makeList([10, 20, 30]);
       const secondary = original.createCursor();
 
@@ -766,7 +766,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       });
     });
 
-    describe("2. Integridade dos cursors during recycling", () => {
+    describe("2. Cursor integrity during recycling", () => {
       test("a secondary cursor redirected by deleteAfter does not point to the recycled node", () => {
         const list = createList([10, 20, 30, 40]);
 
@@ -895,7 +895,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       });
     });
 
-    describe("4. Limpeza e state dos cursors", () => {
+    describe("4. Cursor cleanup and state", () => {
       test("clear invalidates previously created secondary cursors", () => {
         const list = createList([10, 20, 30]);
 

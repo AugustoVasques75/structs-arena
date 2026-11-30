@@ -33,7 +33,7 @@ export class DoubledLinkedList {
             try {
                 const pack = decode(arg2);
                 if (pack.format !== "DoubledLinkedList") throw new TypeError(`Unable to read the structure. Expected LinkedList, received v${pack.format ?? "null"}.`);
-                if (pack.version !== 1) throw new RangeError(`Versão de dump inválido. Esperada v1, rebecida v${pack.version ?? "null"}.`);
+                if (pack.version !== 1) throw new RangeError(`Invalid dump version. Expected v1, received v${pack.version ?? "null"}.`);
 
                 this.#cyclic = pack.cyclic;
                 this.#head = pack.head;

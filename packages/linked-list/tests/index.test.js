@@ -133,7 +133,7 @@ describe("LinkedList — Level 2: Functional", () => {
     expect(list.head).toBe(10);
   });
 
-  test("reset should desposicionar o cursor ativo", () => {
+  test("reset should unposition the active cursor", () => {
     list.insertTail(10);
     list.next();
     expect(list.current).toBe(10);
@@ -519,7 +519,7 @@ describe("LinkedList — Level 7: Adversarial tests", () => {
   });
 });
 
-describe("LinkedListFactory — Suites de teste", () => {
+describe("LinkedListFactory — Test suites", () => {
   test("initializes with a valid Balloc instance in factory.memory", () => {
     const factory = new LinkedListFactory(256, "32u", 64);
     expect(factory.memory).toBeInstanceOf(Balloc);
@@ -564,7 +564,7 @@ describe("LinkedListFactory — Suites de teste", () => {
 
 describe("LinkedListDeserializationError — Type integrity and inheritance", () => {
   test("is a subclass of Error and correctly stores the message and cause", () => {
-    const causeError = new Error("Cause interna");
+    const causeError = new Error("Internal cause");
     const err = new LinkedListDeserializationError("Failure ao desserializar", { cause: causeError });
 
     expect(err).toBeInstanceOf(Error);

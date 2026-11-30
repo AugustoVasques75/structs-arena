@@ -25,11 +25,11 @@ const rootDir = process.cwd();
 const perfFiles = findPerfFiles(rootDir);
 
 if (perfFiles.length === 0) {
-    console.log("Nenhum arquivo de performance (*.perf.js) encontrado.");
+    console.log("No performance files (*.perf.js) found.");
     process.exit(0);
 }
 
-console.log(`Encontrados ${perfFiles.length} arquivos de performance. Executando...\n`);
+console.log(`Found ${perfFiles.length} performance files. Running...\n`);
 
 for (const file of perfFiles) {
     const relativePath = path.relative(rootDir, file);
@@ -37,17 +37,17 @@ for (const file of perfFiles) {
     const fileName = path.basename(file);
 
     console.log(`----------------------------------------`);
-    console.log(`Executando: ${relativePath}`);
+    console.log(`Running: ${relativePath}`);
     console.log(`----------------------------------------`);
 
     try {
-        // Executa dentro do diretório do próprio arquivo para respeitar o contexto de módulos e dependências
+        // Run from the file's own directory to preserve the module and dependency context
         execSync(`node "${fileName}"`, { 
             cwd: fileDir, 
             stdio: "inherit" 
         });
     } catch (error) {
-        console.error(`Erro ao executar o arquivo ${relativePath}`);
+        console.error(`Error running file ${relativePath}`);
         process.exit(1);
     }
 }

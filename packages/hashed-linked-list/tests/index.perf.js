@@ -4,9 +4,9 @@ function runBenchmark() {
     const iterations = 1_000_000;
     const list = new HashedLinkedList(false);
 
-    console.log(`Iniciando teste de performance com ${iterations.toLocaleString()} operações...\n`);
+    console.log(`Starting performance test with ${iterations.toLocaleString()} operações...\n`);
 
-    // Teste de inserção (insert)
+    // Insertion test (insert)
     let start = performance.now();
     for (let i = 0; i < iterations; i++) {
         list.insertTail(i);
@@ -14,23 +14,23 @@ function runBenchmark() {
     let duration = performance.now() - start;
     let opsPerSec = (iterations / (duration / 1000));
     let mOps = opsPerSec / 1_000_000;
-    console.log(`${list.length} elementos na lista`);
-    console.log(`[Teste de inserção - insert()] ${opsPerSec.toLocaleString(undefined, { maximumFractionDigits: 2 })} ops/sec (${mOps.toFixed(2)} MOps/s) - Tempo: ${duration.toFixed(2)}ms`);
+    console.log(`${list.length} elements in the list`);
+    console.log(`[Insertion test - insert()] ${opsPerSec.toLocaleString(undefined, { maximumFractionDigits: 2 })} ops/sec (${mOps.toFixed(2)} MOps/s) - Time: ${duration.toFixed(2)}ms`);
 
-    // Teste de travessia (next)
+    // Traversal test (next)
     list.reset();
     start = performance.now();
     for (let i = 0; i < iterations; i++) {
-        if ( !list.next() ) console.log(`Erro retornado em ${i}`);
+        if ( !list.next() ) console.log(`Error returned at ${i}`);
     }
     duration = performance.now() - start;
     opsPerSec = (iterations / (duration / 1000));
     mOps = opsPerSec / 1_000_000;
-    console.log(`${list.length} elementos na lista`);
-    console.log(`[Teste de travessia - next()] ${opsPerSec.toLocaleString(undefined, { maximumFractionDigits: 2 })} ops/sec (${mOps.toFixed(2)} MOps/s) - Tempo: ${duration.toFixed(2)}ms`);
+    console.log(`${list.length} elements in the list`);
+    console.log(`[Traversal test - next()] ${opsPerSec.toLocaleString(undefined, { maximumFractionDigits: 2 })} ops/sec (${mOps.toFixed(2)} MOps/s) - Time: ${duration.toFixed(2)}ms`);
 
 
-    // Teste de remoção (deleteFirst)
+    // Removal test (deleteFirst)
     start = performance.now();
     for (let i = 0; i < iterations; i++) {
         list.deleteHead();
@@ -38,8 +38,8 @@ function runBenchmark() {
     duration = performance.now() - start;
     opsPerSec = (iterations / (duration / 1000));
     mOps = opsPerSec / 1_000_000;
-    console.log(`${list.length} elementos na lista`);
-    console.log(`[Teste de remoção - deleteFirst()] ${opsPerSec.toLocaleString(undefined, { maximumFractionDigits: 2 })} ops/sec (${mOps.toFixed(2)} MOps/s) - Tempo: ${duration.toFixed(2)}ms`);
+    console.log(`${list.length} elements in the list`);
+    console.log(`[Removal test - deleteFirst()] ${opsPerSec.toLocaleString(undefined, { maximumFractionDigits: 2 })} ops/sec (${mOps.toFixed(2)} MOps/s) - Time: ${duration.toFixed(2)}ms`);
 }
 
 
