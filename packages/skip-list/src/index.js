@@ -70,8 +70,8 @@ export class SkipList {
     #probability;
     #threshold;
 
-    #count = 0;       //Número de slots ocupados na arena.
-    #lane0 = 0;      //Offset do HEAD do nível 0.
+    #count = 0;       // Number of occupied slots in the arena.
+    #lane0 = 0;      // HEAD offset for level 0.
     #size = 0;
 
     static #token = Symbol("SkipList");
@@ -90,7 +90,7 @@ export class SkipList {
             try {
                 const pack = decode(seed);
                 if (pack.format !== "SkipList") throw new TypeError(`Não é possivel ler a estrutura. Esperada SkipList, rebecida v${pack.format ?? "null"}.`);
-                if (pack.version !== 2) throw new RangeError(`Versão de dump inválido. Esperada v2, rebecida v${pack.version ?? "null"}.`);
+                if (pack.version !== 2) throw new RangeError(`Invalid dump version. Expected v2, received v${pack.version ?? "null"}.`);
                 this.#size = pack.size;
                 this.#memory = new Balloc(0x80000000, "32u");
                 this.#probability = pack.probability;
@@ -103,7 +103,7 @@ export class SkipList {
                 this.#count = pack.count;
                 this.#lane0 = pack.lane0;
             } catch (e) {
-                throw new SkipListDeserializationError("Não foi possivel desserializar o pacote de dados. Mais detalhes em cause...", { cause: e });
+                throw new SkipListDeserializationError("Unable to deserialize the data package. See cause for details.", { cause: e });
             }
         } else {
 
@@ -128,7 +128,7 @@ export class SkipList {
                     UNKNOWN,            //NEXT
                     UNKNOWN,            //BOTTOM
                     0                   //LANE
-                ], HEAD);               //head do nível mais elevado(0)
+                ], HEAD);               // HEAD of the highest level (level 0).
             });
             this.#count = 1;             //1 slot ocupado pelo head
             this.#values = Object.create(null);
@@ -387,7 +387,7 @@ export class SkipList {
             let k = UNKNOWN;
             let next = UNKNOWN;
             let bottom = UNKNOWN;
-            let offset = UNKNOWN;             //Offset do último nó na arena.
+            let offset = UNKNOWN;             // Offset of the last node in the arena.
             while (true) {
                 k = view[cursor + KEY];
                 next = view[cursor + NEXT];
@@ -519,10 +519,10 @@ export class SkipList {
                 UNKNOWN,            //NEXT
                 UNKNOWN,            //BOTTOM
                 0                   //HEIGHT
-            ], HEAD);               //head do nível mais elevado(0)
+            ], HEAD);               // HEAD of the highest level (level 0).
         });
         this.#count = 1;             //1 slot ocupado pelo head
-        this.#lane0 = 0;            //Offset do HEAD do nível 0.
+        this.#lane0 = 0;            // HEAD offset for level 0.
         this.#values = Object.create(null);
     }
 
