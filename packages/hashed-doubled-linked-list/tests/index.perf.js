@@ -4,7 +4,7 @@ function runBenchmark() {
     const iterations = 1_000_000;
     const list = new HashedDoubledLinkedList();
 
-    console.log(`Starting performance test with ${iterations.toLocaleString()} operações...\n`);
+    console.log(`Starting performance test with ${iterations.toLocaleString()} operations...\n`);
 
     // Insertion test (insert)
     let start = performance.now();
