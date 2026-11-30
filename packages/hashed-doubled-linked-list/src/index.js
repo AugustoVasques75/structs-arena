@@ -795,7 +795,7 @@ export class HashedDoubledLinkedListFactory {
     constructor(memSize = 128, bucketSize = "32u", metadataSize = 64) {
         for (const [name, value] of Object.entries({ memSize, metadataSize })) {
             if (!Number.isSafeInteger(value) || value < (name === "metadataSize" ? 16 : 2) || value > 0x80000000) {
-                throw new RangeError(`${name} deve ser um inteiro válido dentro da faixa permitida.`);
+                throw new RangeError(`${name} must be a valid integer within the allowed range.`);
             }
         }
 
