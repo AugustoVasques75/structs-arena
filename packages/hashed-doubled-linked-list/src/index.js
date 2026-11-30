@@ -31,11 +31,11 @@ export class HashedDoubledLinkedList {
                 const pack = decode(arg2);
 
                 if (pack?.format !== "HashedDoubledLinkedList") {
-                    throw new TypeError(`Não é possível ler a estrutura. Esperada HashedDoubledLinkedList, recebida ${pack?.format ?? "null"}.`);
+                    throw new TypeError(`Unable to read the structure. Expected HashedDoubledLinkedList, received ${pack?.format ?? "null"}.`);
                 }
 
                 if (pack.version !== 1) {
-                    throw new RangeError(`Versão de dump inválida. Esperada v1, recebida v${pack.version ?? "null"}.`);
+                    throw new RangeError(`Invalid dump version. Expected v1, received v${pack.version ?? "null"}.`);
                 }
 
                 const cursors = pack.cursors === true && arg3?.cursors === true;
@@ -61,7 +61,7 @@ export class HashedDoubledLinkedList {
                     const length = this.idxBus.occupied(this.cursorStack);
 
                     if (!Number.isInteger(pack.cursorIdx) || pack.cursorIdx < 0 || pack.cursorIdx >= length) {
-                        throw new RangeError("Índice do cursor principal inválido.");
+                        throw new RangeError("Invalid primary cursor index.");
                     }
 
                     this.#cursorIdx = pack.cursorIdx;
@@ -73,7 +73,7 @@ export class HashedDoubledLinkedList {
                 }
             } catch (e) {
                 throw new HashedDoubledLinkedListDeserializationError(
-                    "Erro ao desserializar o pacote de dados. Mais informações em `cause`.",
+                    "Failed to deserialize the data package. See `cause` for details.",
                     { cause: e }
                 );
             }
