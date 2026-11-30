@@ -6,7 +6,7 @@ import {
 } from "../src/index";
 
 describe("LinkedList — Level 1: Fundamentals", () => {
-  test("should inicializar with values default corretos for list linear empty", () => {
+  test("initializes with the correct default values for an empty linear list", () => {
     const list = new LinkedList();
 
     expect(list.length).toBe(0);
@@ -31,7 +31,7 @@ describe("LinkedList — Level 1: Fundamentals", () => {
     expect(cyclicList.tail).toBeUndefined();
   });
 
-  test("should aceitar parameters nulos ou indefinidos no constructor assumindo values default", () => {
+  test("accepts null or undefined constructor parameters and uses default values", () => {
     const listNull = new LinkedList(null, null, null, null, null);
     expect(listNull.isCyclic).toBe(false);
     expect(listNull.length).toBe(0);
@@ -41,14 +41,14 @@ describe("LinkedList — Level 1: Fundamentals", () => {
     expect(listUndefined.length).toBe(0);
   });
 
-  test("should permitir customizar a configuration do alocador Balloc no constructor", () => {
+  test("allows the Balloc allocator configuration to be customized in the constructor", () => {
     const customList = new LinkedList(false, 256, "64f", 128);
     expect(customList.isCyclic).toBe(false);
     expect(customList.length).toBe(0);
     expect(customList.dataBus.maxSize).toBeGreaterThanOrEqual(256);
   });
 
-  test("should compartilhar o bus de data when a instance externa de Balloc for fornecida", () => {
+  test("shares the data bus when an external Balloc instance is provided", () => {
     const sharedMemory = new Balloc(512, "32u");
     const list = new LinkedList(false, 128, "32u", 64, sharedMemory);
     expect(list.dataBus).toBe(sharedMemory);
@@ -62,7 +62,7 @@ describe("LinkedList — Level 2: Functional", () => {
     list = new LinkedList();
   });
 
-  test("insertTail should append elements na tail e return o value inserido", () => {
+  test("insertTail appends elements to the tail and returns the inserted value", () => {
     const ret1 = list.insertTail(10);
     expect(ret1).toBe(10);
     expect(list.head).toBe(10);
@@ -86,7 +86,7 @@ describe("LinkedList — Level 2: Functional", () => {
     expect(list.length).toBe(2);
   });
 
-  test("next should navegar a partir da head when o cursor estiver unpositioned", () => {
+  test("next starts at the head when the cursor is unpositioned", () => {
     list.insertTail(10);
     list.insertTail(20);
 
@@ -126,7 +126,7 @@ describe("LinkedList — Level 2: Functional", () => {
     expect(list.head).toBe(99);
   });
 
-  test("set should return false se o cursor estiver unpositioned", () => {
+  test("set returns false when the cursor is unpositioned", () => {
     list.insertTail(10);
     expect(list.current).toBeUndefined();
     expect(list.set(99)).toBe(false);
@@ -144,7 +144,7 @@ describe("LinkedList — Level 2: Functional", () => {
     expect(list.current).toBe(10);
   });
 
-  test("deleteNext should remover o element posterior ao cursor ativo e atualizar os ponteiros", () => {
+  test("deleteNext removes the element after the active cursor and updates the pointers", () => {
     list.insertTail(10);
     list.insertTail(20);
     list.insertTail(30);
@@ -350,7 +350,7 @@ describe("LinkedList — Level 4: State and sequencing", () => {
     expect(list.tail).toBe(99);
   });
 
-  test("deleteHead sucessivo should remapear cursores apontados for a antiga head", () => {
+  test("successive deleteHead calls remap cursors that pointed to the previous head", () => {
     const list = new LinkedList();
     list.insertTail(10);
     list.insertTail(20);
@@ -364,7 +364,7 @@ describe("LinkedList — Level 4: State and sequencing", () => {
     expect(list.head).toBe(20);
   });
 
-  test("removal do cursor currently ativo should restaurar o foco for o cursor 0", () => {
+  test("removing the currently active cursor restores focus to cursor 0", () => {
     const list = new LinkedList();
     list.insertTail(10);
     list.insertTail(20);
@@ -437,31 +437,31 @@ describe("LinkedList — Level 6: Exceptions and invalid conditions", () => {
     expect(() => new LinkedList({})).toThrow(TypeError);
   });
 
-  test("load should lançar LinkedListDeserializationError ao receber data invalid ou corrompidos", () => {
+  test("load throws LinkedListDeserializationError when given invalid or corrupted data", () => {
     const corruptedData = new Uint8Array([1, 2, 3, 4, 5]);
     expect(() => LinkedList.load(corruptedData)).toThrow(LinkedListDeserializationError);
   });
 
-  test("setCursor should return false for cursor invalid ou inexistente", () => {
+  test("setCursor returns false for an invalid or nonexistent cursor", () => {
     const list = new LinkedList();
     expect(list.setCursor(999)).toBe(false);
     expect(list.setCursor(-1)).toBe(false);
   });
 
-  test("deleteCursor should return false for cursor inexistente ou cursor default 0", () => {
+  test("deleteCursor returns false for a nonexistent cursor or the default cursor (0)", () => {
     const list = new LinkedList();
     expect(list.deleteCursor(0)).toBe(false);
     expect(list.deleteCursor(999)).toBe(false);
   });
 
-  test("cloneCursor should return undefined for cursor inexistente", () => {
+  test("cloneCursor returns undefined for a nonexistent cursor", () => {
     const list = new LinkedList();
     expect(list.cloneCursor(999)).toBeUndefined();
   });
 });
 
-describe("LinkedList — Nível 7: Testes adversariais", () => {
-  test("múltiplas remoções e reciclagens alternadas with insertions preservam integridade e contagem", () => {
+describe("LinkedList — Level 7: Adversarial tests", () => {
+  test("alternating removals, recycling, and insertions preserve integrity and element count", () => {
     const list = new LinkedList();
     for (let i = 0; i < 50; i++) {
       list.insertTail(i);
@@ -490,7 +490,7 @@ describe("LinkedList — Nível 7: Testes adversariais", () => {
     expect(traversed[49]).toBe(124);
   });
 
-  test("reutilização de IDs de cursores liberados via cursorFreeStack", () => {
+  test("reuse of released cursor IDs through cursorFreeStack", () => {
     const list = new LinkedList();
     const c1 = list.createCursor();
     const c2 = list.createCursor();
@@ -501,7 +501,7 @@ describe("LinkedList — Nível 7: Testes adversariais", () => {
     expect(c3).toBe(c1);
   });
 
-  test("clear seguido de novas operações de insertion e navigation reinicia barramentos without vazamentos", () => {
+  test("clear followed by new insertion and navigation operations resets the buses without leaks", () => {
     const list = new LinkedList();
     list.insertTail(1);
     list.insertTail(2);
@@ -520,12 +520,12 @@ describe("LinkedList — Nível 7: Testes adversariais", () => {
 });
 
 describe("LinkedListFactory — Suites de teste", () => {
-  test("should inicializar with instance válida de Balloc em factory.memory", () => {
+  test("initializes with a valid Balloc instance in factory.memory", () => {
     const factory = new LinkedListFactory(256, "32u", 64);
     expect(factory.memory).toBeInstanceOf(Balloc);
   });
 
-  test("createLinkedList should originar instâncias vinculadas à memory da factory", () => {
+  test("createLinkedList creates instances bound to the factory's memory", () => {
     const factory = new LinkedListFactory();
     const listLinear = factory.createLinkedList(false);
     const listCyclic = factory.createLinkedList(true);
@@ -539,7 +539,7 @@ describe("LinkedListFactory — Suites de teste", () => {
     expect(listCyclic.dataBus).toBe(factory.memory);
   });
 
-  test("loadLinkedList should restaurar list encadeada usando a memory da factory", () => {
+  test("loadLinkedList restores a linked list using the factory's memory", () => {
     const factory = new LinkedListFactory(512, "32u", 64);
     const originalList = factory.createLinkedList();
     originalList.insertTail(777);
@@ -562,8 +562,8 @@ describe("LinkedListFactory — Suites de teste", () => {
   });
 });
 
-describe("LinkedListDeserializationError — Integridade do tipo e herança", () => {
-  test("should ser a subclasse de Error e instantiate message e cause adequadamente", () => {
+describe("LinkedListDeserializationError — Type integrity and inheritance", () => {
+  test("is a subclass of Error and correctly stores the message and cause", () => {
     const causeError = new Error("Cause interna");
     const err = new LinkedListDeserializationError("Failure ao desserializar", { cause: causeError });
 
