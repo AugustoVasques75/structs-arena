@@ -161,11 +161,11 @@ describe("HashedLinkedList API Test Suite", () => {
     describe("Mutation with set", () => {
       it("set updates the value of the node at the active cursor and returns true", () => {
         const list = new HashedLinkedList();
-        list.insertTail("antigo");
+        list.insertTail("old");
         list.next();
 
-        const atualizado = list.set("new");
-        expect(atualizado).toBe(true);
+        const updated = list.set("new");
+        expect(updated).toBe(true);
         expect(list.current).toBe("new");
         expect(list.head).toBe("new");
         expect(list.tail).toBe("new");
