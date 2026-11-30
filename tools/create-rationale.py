@@ -18,54 +18,54 @@ REVIEW_DIR = Path("revisao_documentacao")
 
 
 class DocstringItem(BaseModel):
-    document: str = Field(description="Integra do documento Rationale no formato markdown.")
+    document: str = Field(description="Integra do document Rationale no formato markdown.")
 
 
 class DocumentationResponse(BaseModel):
-    items: list[DocstringItem] = Field(description="Documentação Rationale")
+    items: list[DocstringItem] = Field(description="Documentation Rationale")
 
 
 def generate_api_for_file(file_path: str):
-    print("LLM_API_KEY disponível:", bool(os.environ.get("LLM_API_KEY")))
+    print("LLM_API_KEY available:", bool(os.environ.get("LLM_API_KEY")))
 
     api_key = os.environ.get("LLM_API_KEY")
     if not api_key:
-        raise RuntimeError("Variável de ambiente LLM_API_KEY não configurada.")
+        raise RuntimeError("Variable de environment LLM_API_KEY not configured.")
 
     client = genai.Client(api_key=api_key)
 
     source_path = Path(file_path).resolve()
     if not source_path.is_file():
-        raise FileNotFoundError(f"Arquivo não encontrado: {source_path}")
+        raise FileNotFoundError(f"File not found: {source_path}")
 
     original = source_path.read_bytes()
     
 
-    # O fonte integral é enviado ao modelo, sem fragmentação.
+    # O source complete é enviado ao modelo, without chunking.
     api_raw = original.decode("utf-8")
 
     balloc_docs_url = (
-        "https://raw.githubusercontent.com/AugustoVasques75/balloc/"
+        "https://raw.githubusercontent.with/AugustoVasques75/balloc/"
         "refs/heads/main/docs/API%20%E2%80%94%20balloc.pt.md"
     )
 
 
     prompt = f"""
-Você é um Arquiteto de Software Sênior e Especialista em Engenharia de Dados e Sistemas de Alta Performance. 
-Sua tarefa é elaborar um Documento de Defesa Técnica formal, completo e tecnicamente rigoroso para um módulo de software em JavaScript, com base exclusivamente na especificação da API Estruturada fornecida abaixo.
+Você é a Architect de Software Sênior e Especialista em Engineering de Data e Systems de High Performance. 
+Sua task é prepare a Document de Rationale Technical formal, completo e tecnicamente rigorous for a module de software em JavaScript, with based exclusively na specification da API Structured fornecida abaixo.
 
-## Diretrizes de Elaboração:
-1. **Rigor Técnico e Profissional**: Adote uma postura analítica, objetiva e madura. Evite generalidades; explique o porquê das decisões arquiteturais e os trade-offs envolvidos.
-2. **Estrutura Obrigatória do Documento**:
+## Guidelines de Authoring:
+1. **Rigor Técnico e Profissional**: Adopt a approach analytical, objective e mature. Avoid generalities; explain o porquê das decisions arquiteturais e os trade-offs involved.
+2. **Structure Required do Document**:
    - Resumo Executivo e Arquitetura de Alto Nível
-   - Fundamentação e Decisões de Design (Trade-offs)
-   - Conformidade, Invariantes e Garantias Operacionais
-   - Conclusão Técnica
-3. **Fidelidade à Especificação**: Utilize estritamente os detalhes, nomes de métodos, classes, parâmetros, complexidades e comportamentos descritos na API de entrada. Não invente comportamentos que não estejam explicitamente documentados.
+   - Fundamentação e Decisions de Design (Trade-offs)
+   - Compliant, Invariantes e Garantias Operacionais
+   - Conclusion Technical
+3. **Fidelity à Specification**: Utilize estritamente os details, names de méall, classes, parameters, complexities e behaviors described na API de input. Not invente behaviors que not estejam explicitamente documented.
 
 ---
 
-### Especificação da API do Módulo (Entrada):
+### Specification da API do Module (Input):
 {api_raw}
 """
 
@@ -83,7 +83,7 @@ Sua tarefa é elaborar um Documento de Defesa Técnica formal, completo e tecnic
     result_data = DocumentationResponse.model_validate_json(response.text)
     items = result_data.items
 
-    # Preserva a estrutura relativa do arquivo dentro da pasta de revisão.
+    # Preserves a structure relativa do file dentro da pasta de review.
     try:
         relative_path = source_path.relative_to(Path.cwd().resolve())
     except ValueError:
@@ -99,10 +99,10 @@ Sua tarefa é elaborar um Documento de Defesa Técnica formal, completo e tecnic
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(response.parsed.items[0].document, encoding="utf-8")
 
-    print(f"Processamento concluído: {source_path}")
-    print(f"Arquivo original preservado: {source_path}")
-    print(f"Arquivo para revisão humana: {output_path}")
-    print(f"Documentos processados: {len(items)}")
+    print(f"Processamento completed: {source_path}")
+    print(f"File original preservado: {source_path}")
+    print(f"File for review human: {output_path}")
+    print(f"Documentos processed: {len(items)}")
 
 def execute_with_retry(operation, max_retries=5, base_delay=1, max_delay=16):
     retries = 0
@@ -126,7 +126,7 @@ def execute_with_retry(operation, max_retries=5, base_delay=1, max_delay=16):
             retries += 1
 
             print(
-                f"Erro 503: alta demanda no modelo. "
+                f"Error 503: high demanda no modelo. "
                 f"Tentativa {retries}/{max_retries} em {delay:.2f}s...",
                 file=sys.stderr
             )
@@ -135,7 +135,7 @@ def execute_with_retry(operation, max_retries=5, base_delay=1, max_delay=16):
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        print(f"Uso: python {Path(sys.argv[0]).name} <arquivo.js>")
+        print(f"Uso: python {Path(sys.argv[0]).name} <file.js>")
         sys.exit(2)
 
     try:
@@ -144,5 +144,5 @@ if __name__ == "__main__":
         )
 
     except Exception as exc:
-        print(f"Erro: {exc}", file=sys.stderr)
+        print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)
