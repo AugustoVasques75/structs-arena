@@ -24,7 +24,7 @@ export class DoubledLinkedList {
  * @overload
  * @param {symbol}
  * @param {Uint8Array|Buffer}
- * @param {{cursors?: boolean}} [options={cursors:false}] Configurações de importação de estado dos cursores.
+ * @param {{cursors?: boolean}} [options={cursors:false}] Cursor-state import options.
  * @param {Balloc}
  * @throws {DoubledLinkedListDeserializationError}
  */
@@ -32,7 +32,7 @@ export class DoubledLinkedList {
         if (arg1 === DoubledLinkedList.#token) {
             try {
                 const pack = decode(arg2);
-                if (pack.format !== "DoubledLinkedList") throw new TypeError(`Não é possivel ler a estrutura. Esperada LinkedList, rebecida v${pack.format ?? "null"}.`);
+                if (pack.format !== "DoubledLinkedList") throw new TypeError(`Unable to read the structure. Expected LinkedList, received v${pack.format ?? "null"}.`);
                 if (pack.version !== 1) throw new RangeError(`Versão de dump inválido. Esperada v1, rebecida v${pack.version ?? "null"}.`);
 
                 this.#cyclic = pack.cyclic;
@@ -55,7 +55,7 @@ export class DoubledLinkedList {
                 this.cursorFreeStack = cursors ? this.idxBus.load(pack.indexes.cursorFreeStack) : this.idxBus.alloc();
                 if (!cursors) this.idxBus.push(this.cursorStack, UNKNOWN);
             } catch (e) {
-                throw new DoubledLinkedListDeserializationError("Erro ao desserializar o pacote de dados. Mais informações em `cause`.", {
+                throw new DoubledLinkedListDeserializationError("Failed to deserialize the data package. See `cause` for details.", {
                     cause: e
                 })
             }
@@ -684,7 +684,7 @@ export class DoubledLinkedList {
     /**
  * Serializes the list state into a CBOR-encoded binary buffer.
 
- * @param {{cursors?: boolean}} [options={cursors:false}] Opções de exportação; se cursors for true, inclui a pilha e o estado dos cursores secundários.
+ * @param {{cursors?: boolean}} [options={cursors:false}] Export options. If cursors is true, the secondary cursor stack and states are included.
  * @returns {Uint8Array}
  */
     dump(options = { cursors: false, }) {
@@ -718,7 +718,7 @@ export class DoubledLinkedList {
  * Restores a list from a CBOR-encoded binary buffer.
 
  * @param {Uint8Array|Buffer}
- * @param {{cursors?: boolean}} [options={cursors:false}] Opções de importação dos cursores.
+ * @param {{cursors?: boolean}} [options={cursors:false}] Cursor import options.
  * @param {Balloc}
  * @returns {DoubledLinkedList}
  * @throws {TypeError}
