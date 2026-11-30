@@ -7,8 +7,8 @@ import {
 
 describe("HashedLinkedList API Test Suite", () => {
   describe("Level 1 — Fundamentals", () => {
-    describe("HashedLinkedList - Initializesção e State Básico", () => {
-      it("should instantiate a list linear default with cardinalidade zero e endpoints indefinidas", () => {
+    describe("HashedLinkedList - Initialization and basic state", () => {
+      it("instantiates a default linear list with zero elements and undefined endpoints", () => {
         const list = new HashedLinkedList();
         expect(list).toBeInstanceOf(HashedLinkedList);
         expect(list.length).toBe(0);
@@ -18,13 +18,13 @@ describe("HashedLinkedList API Test Suite", () => {
         expect(list.isCyclic).toBe(false);
       });
 
-      it("should instantiate with sinalizador cyclic true", () => {
+      it("instantiates a list with the cyclic flag set to true", () => {
         const list = new HashedLinkedList(true);
         expect(list.isCyclic).toBe(true);
         expect(list.length).toBe(0);
       });
 
-      it("should tratar values nulos ou indefinidos no constructor avaliando cyclic como false", () => {
+      it("treats null or undefined values in the constructor as cyclic=false", () => {
         const listNull = new HashedLinkedList(null);
         expect(listNull.isCyclic).toBe(false);
 
@@ -33,7 +33,7 @@ describe("HashedLinkedList API Test Suite", () => {
       });
     });
 
-    describe("HashedLinkedListFactory - Initializesção e Property memory", () => {
+    describe("HashedLinkedListFactory - Initialization and memory property", () => {
       it("should instantiate a factory with values default provisionando instance de Balloc with wordType 32u", () => {
         const factory = new HashedLinkedListFactory();
         expect(factory).toBeInstanceOf(HashedLinkedListFactory);
@@ -48,7 +48,7 @@ describe("HashedLinkedList API Test Suite", () => {
       });
     });
 
-    describe("HashedLinkedListDeserializationError - Initializesção", () => {
+    describe("HashedLinkedListDeserializationError - Initialization", () => {
       it("should herdar de Error e instantiate with message e options de cause", () => {
         const causeError = new Error("Cause root");
         const err = new HashedLinkedListDeserializationError("Deserialization error", {
@@ -64,7 +64,7 @@ describe("HashedLinkedList API Test Suite", () => {
 
   describe("Level 2 — Functional", () => {
     describe("Insertion e Endpoints", () => {
-      it("insertTail should append à tail, return o value e atualizar length", () => {
+      it("insertTail appends to the tail, returns the value, and updates length", () => {
         const list = new HashedLinkedList();
         const ret1 = list.insertTail("first");
         expect(ret1).toBe("first");
@@ -79,7 +79,7 @@ describe("HashedLinkedList API Test Suite", () => {
         expect(list.length).toBe(2);
       });
 
-      it("insertHead should append à head, return o value e atualizar head", () => {
+      it("insertHead prepends to the head and returns the inserted value", () => {
         const list = new HashedLinkedList();
         const ret1 = list.insertHead("B");
         expect(ret1).toBe("B");
@@ -116,7 +116,7 @@ describe("HashedLinkedList API Test Suite", () => {
         expect(list.current).toBe(20);
       });
 
-      it("next should ciclar da tail de volta for a head when cyclic for true", () => {
+      it("next wraps from the tail to the head when cyclic is true", () => {
         const list = new HashedLinkedList(true);
         list.insertTail("A");
         list.insertTail("B");
@@ -144,7 +144,7 @@ describe("HashedLinkedList API Test Suite", () => {
         expect(list.current).toBe(1);
       });
 
-      it("reset should desposicionar o cursor ativo for o state neutral", () => {
+      it("reset moves the active cursor to the neutral state", () => {
         const list = new HashedLinkedList();
         list.insertTail("dado");
         list.next();
@@ -171,7 +171,7 @@ describe("HashedLinkedList API Test Suite", () => {
         expect(list.tail).toBe("new");
       });
 
-      it("set should return false e not mutar se o cursor estiver unpositioned", () => {
+      it("set returns false without mutation when the cursor is unpositioned", () => {
         const list = new HashedLinkedList();
         list.insertTail("antigo");
         expect(list.set("tentativa")).toBe(false);
@@ -208,7 +208,7 @@ describe("HashedLinkedList API Test Suite", () => {
     });
 
     describe("Operation de Limpeza clear", () => {
-      it("clear without argumentos should redefinir cardinalidade e endpoints mantendo cyclic", () => {
+      it("clear resets the element count and endpoints while preserving cyclic mode when called without arguments", () => {
         const list = new HashedLinkedList(true);
         list.insertTail(1);
         list.insertTail(2);
@@ -222,7 +222,7 @@ describe("HashedLinkedList API Test Suite", () => {
         expect(list.isCyclic).toBe(true);
       });
 
-      it("clear with argumento booleano should reconfigurar topologia cyclic", () => {
+      it("clear updates the cyclic topology when passed a boolean argument", () => {
         const list = new HashedLinkedList(false);
         list.insertTail(1);
         list.clear(true);
@@ -230,7 +230,7 @@ describe("HashedLinkedList API Test Suite", () => {
       });
     });
 
-    describe("Gerenciamento de Cursores Independentes", () => {
+    describe("Independent cursor management", () => {
       it("createCursor returns a numeric identifier and operates independently of the active cursor", () => {
         const list = new HashedLinkedList();
         list.insertTail("A");
@@ -262,7 +262,7 @@ describe("HashedLinkedList API Test Suite", () => {
         expect(list.deleteCursor(0)).toBe(false);
       });
 
-      it("deleteCursor should remover cursor secondary e reverter for cursor 0 se ativo", () => {
+      it("deleteCursor removes a secondary cursor and switches back to cursor 0 if it was active", () => {
         const list = new HashedLinkedList();
         list.insertTail("based");
         list.next(); // Cursor 0 em 'based'
@@ -273,7 +273,7 @@ describe("HashedLinkedList API Test Suite", () => {
 
         const removed = list.deleteCursor(c1);
         expect(removed).toBe(true);
-        expect(list.current).toBe("based"); // Revertido for o cursor 0
+        expect(list.current).toBe("based"); // Switched back to cursor 0
       });
 
       it("cloneCursor should replicar a position de navigation em a new identifier", () => {
@@ -341,7 +341,7 @@ describe("HashedLinkedList API Test Suite", () => {
       expect(list.length).toBe(0);
     });
 
-    it("delete when o cursor ativo estiver posicionado about a tail should return undefined", () => {
+    it("delete returns undefined when the active cursor is at the tail", () => {
       const list = new HashedLinkedList();
       list.insertTail("single");
       list.next(); // cursor na tail
@@ -358,7 +358,7 @@ describe("HashedLinkedList API Test Suite", () => {
       expect(list.length).toBe(0);
     });
 
-    it("deleteFirst em list with element single should restaurar o state empty", () => {
+    it("deleteFirst restores the empty state when the list contains a single element", () => {
       const list = new HashedLinkedList();
       list.insertTail("solitário");
       list.next();
@@ -370,7 +370,7 @@ describe("HashedLinkedList API Test Suite", () => {
       expect(list.current).toBeUndefined();
     });
 
-    it("should permitir storage de múltiplos tipos especiais (null, undefined, 0, NaN, empty, boolean)", () => {
+    it("allows storing special values (null, undefined, 0, NaN, empty string, and booleans)", () => {
       const list = new HashedLinkedList();
       list.insertTail(null);
       list.insertTail(undefined);
@@ -409,7 +409,7 @@ describe("HashedLinkedList API Test Suite", () => {
       expect(list.cloneCursor(-1)).toBeUndefined();
     });
 
-    it("deleteCursor with identifier invalid ou já excluído should return false", () => {
+    it("deleteCursor returns false for an invalid or previously deleted identifier", () => {
       const list = new HashedLinkedList();
       expect(list.deleteCursor(999)).toBe(false);
       const c1 = list.createCursor();
@@ -418,8 +418,8 @@ describe("HashedLinkedList API Test Suite", () => {
     });
   });
 
-  describe("Nível 4 — State e Sequenciamento", () => {
-    it("delete should promover o cursor ativo à new tail ao excluir o último element", () => {
+  describe("Level 4 — State and sequencing", () => {
+    it("delete moves the active cursor to the new tail when removing the last element", () => {
       const list = new HashedLinkedList();
       list.insertTail("A");
       list.insertTail("B");
@@ -434,7 +434,7 @@ describe("HashedLinkedList API Test Suite", () => {
       expect(list.length).toBe(2);
     });
 
-    it("delete e deleteFirst should realinhar cursores secundários apontando for o nó removed", () => {
+    it("delete and deleteFirst realign secondary cursors that point to the removed node", () => {
       const list = new HashedLinkedList();
       list.insertTail("A");
       list.insertTail("B");
@@ -448,16 +448,16 @@ describe("HashedLinkedList API Test Suite", () => {
       list.setCursor(0); // volta ao cursor 0
       list.next(); // cursor 0 em 'A'
 
-      // Removes 'B' (que é sucessor de 'A')
+      // Remove 'B' (the successor of 'A')
       const rem = list.deleteNext();
       expect(rem).toBe("B");
 
-      // Checks se cB foi realinhado for o sucessor de 'B', ou seja, 'C'
+      // Check whether cB was realigned to the successor of 'B', namely 'C'
       list.setCursor(cB);
       expect(list.current).toBe("C");
     });
 
-    it("deleteFirst should realinhar cursores secundários que apontavam for head", () => {
+    it("deleteFirst realigns secondary cursors that pointed to the head", () => {
       const list = new HashedLinkedList();
       list.insertTail("first");
       list.insertTail("segundo");
@@ -475,12 +475,12 @@ describe("HashedLinkedList API Test Suite", () => {
       expect(list.current).toBe("segundo");
     });
 
-    it("reciclagem de nodes: insertion após exclusão should manter integridade da list", () => {
+    it("node recycling: insertion after deletion preserves list integrity", () => {
       const list = new HashedLinkedList();
       list.insertTail("1");
       list.insertTail("2");
       list.deleteHead(); // '1' reciclado
-      list.insertTail("3"); // should reutilizar índice reciclado
+      list.insertTail("3"); // should reuse the recycled index
 
       expect(list.length).toBe(2);
       expect(list.head).toBe("2");
@@ -494,7 +494,7 @@ describe("HashedLinkedList API Test Suite", () => {
       expect(list.next()).toBe(false);
     });
 
-    it("reciclagem de identificadores de cursor após exclusão", () => {
+    it("cursor identifier recycling after deletion", () => {
       const list = new HashedLinkedList();
       const c1 = list.createCursor();
       list.deleteCursor(c1);
@@ -503,7 +503,7 @@ describe("HashedLinkedList API Test Suite", () => {
     });
   });
 
-  describe("Nível 5 — Interactions e Dependências (Factory e Balloc)", () => {
+  describe("Level 5 — Interactions and dependencies (Factory and Balloc)", () => {
     it("HashedLinkedListFactory.createHashedLinkedList should produzir lists operacionais", () => {
       const factory = new HashedLinkedListFactory();
       const list1 = factory.createHashedLinkedList();
@@ -535,28 +535,28 @@ describe("HashedLinkedList API Test Suite", () => {
     });
   });
 
-  describe("Nível 6 — Exceções e Conditions Impeditivas", () => {
-    it("constructor de HashedLinkedList should lançar TypeError when cyclic not for boolean, null ou undefined", () => {
+  describe("Level 6 — Exceptions and invalid conditions", () => {
+    it("HashedLinkedList constructor throws TypeError when cyclic is not a boolean, null, or undefined", () => {
       expect(() => new HashedLinkedList(123)).toThrow(TypeError);
       expect(() => new HashedLinkedList("true")).toThrow(TypeError);
       expect(() => new HashedLinkedList({})).toThrow(TypeError);
       expect(() => new HashedLinkedList([])).toThrow(TypeError);
     });
 
-    it("HashedLinkedList.load should lançar HashedLinkedListDeserializationError ao receber buffer corrompido ou invalid", () => {
+    it("HashedLinkedList.load throws HashedLinkedListDeserializationError when given a corrupted or invalid buffer", () => {
       const invalidBuffer = Buffer.from([0x00, 0x11, 0x22, 0x33, 0xff]);
       expect(() => HashedLinkedList.load(invalidBuffer)).toThrow(HashedLinkedListDeserializationError);
     });
 
-    it("factory.loadHashedLinkedList should disparar HashedLinkedListDeserializationError for payload invalid", () => {
+    it("factory.loadHashedLinkedList throws HashedLinkedListDeserializationError for an invalid payload", () => {
       const factory = new HashedLinkedListFactory();
       const invalidBuffer = Buffer.from([0xaa, 0xbb, 0xcc]);
       expect(() => factory.loadHashedLinkedList(invalidBuffer)).toThrow(HashedLinkedListDeserializationError);
     });
   });
 
-  describe("Nível 7 — Testes Adversariais", () => {
-    it("adversarial: ciclo de insertions e deleções maciças should preservar invariante length >= 0", () => {
+  describe("Level 7 — Adversarial tests", () => {
+    it("adversarial: repeated bulk insertions and deletions preserve the invariant length >= 0", () => {
       const list = new HashedLinkedList();
       for (let i = 0; i < 50; i++) {
         list.insertTail(i);
@@ -578,7 +578,7 @@ describe("HashedLinkedList API Test Suite", () => {
       expect(list.tail).toBeUndefined();
     });
 
-    it("adversarial: alternância caótica de múltiplos cursores e deletions cruzadas", () => {
+    it("adversarial: chaotic switching between multiple cursors and cross-deletions", () => {
       const list = new HashedLinkedList();
       list.insertTail("1");
       list.insertTail("2");
@@ -595,23 +595,23 @@ describe("HashedLinkedList API Test Suite", () => {
       list.setCursor(cB);
       list.next(); // '1'
 
-      // cB está em '1'. Deleta sucessor de '1', que é '2'.
+      // cB is at '1'. Delete the successor of '1', which is '2'.
       const rem = list.deleteNext();
       expect(rem).toBe("2");
 
-      // cA que estava em '2' should ter sido realinhado for '3'
+      // cA, which was at '2', should have been realigned to '3'
       list.setCursor(cA);
       expect(list.current).toBe("3");
 
       // Exclui cursor cA enquanto ativo
       expect(list.deleteCursor(cA)).toBe(true);
-      // O foco ativo should reverter for o cursor 0, que está unpositioned
+      // The active focus should switch back to cursor 0, which is unpositioned
       expect(list.current).toBeUndefined();
     });
 
-    it("adversarial: serializesção with buffer truncado", () => {
+    it("adversarial: serialization with a truncated buffer", () => {
       const list = new HashedLinkedList();
-      list.insertTail("conteúdo seguro");
+      list.insertTail("safe content");
       const buf = list.dump();
       const truncated = buf.subarray(0, Math.floor(buf.length / 2));
       expect(() => HashedLinkedList.load(truncated)).toThrow(HashedLinkedListDeserializationError);
