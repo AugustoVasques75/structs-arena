@@ -6,7 +6,7 @@ function runBenchmark() {
     const list = new SkipList(0.1);
 
 
-    console.log(`Starting performance test with ${iterations.toLocaleString()} operações...\n`);
+    console.log(`Starting performance test with ${iterations.toLocaleString()} operations...\n`);
 
     // Insertion test (insert)
     let start = performance.now();
