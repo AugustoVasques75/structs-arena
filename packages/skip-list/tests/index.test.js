@@ -466,11 +466,11 @@ describe("SkipList.load()", () => {
         const original = new SkipList();
 
         original.insert(10, "value initial");
-        original.insert(10, "value atualizado");
+        original.insert(10, "updated value");
 
         const restored = SkipList.load(original.dump());
 
-        expect([...restored]).toEqual([[10, "value atualizado"]]);
+        expect([...restored]).toEqual([[10, "updated value"]]);
     });
 
     it("preserves the valid key boundaries", () => {
