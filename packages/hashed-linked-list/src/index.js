@@ -28,11 +28,11 @@ export class HashedLinkedList {
  * @overload
  * @param {symbol}
  * @param {Buffer|Uint8Array}
- * @param {{cursors?: boolean}} [options={cursors:false}] Opções de restauração de cursores.
+ * @param {{cursors?: boolean}} [options={cursors:false}] Cursor restoration options.
  * @overload
  * @param {symbol}
  * @param {Buffer|Uint8Array}
- * @param {{cursors?: boolean}} [options={cursors:false}] Opções de restauração de cursores.
+ * @param {{cursors?: boolean}} [options={cursors:false}] Cursor restoration options.
  * @param {Balloc}
  * @throws {TypeError}
  * @throws {HashedLinkedListDeserializationError}
@@ -42,7 +42,7 @@ export class HashedLinkedList {
         if (arg1 === HashedLinkedList.#token) {
             try {
                 const pack = decode(arg2);
-                if (pack.format !== "HashedLinkedList") throw new TypeError(`Não é possivel ler a estrutura. Esperada HashedLinkedList, rebecida v${pack.format??"null"}.`);
+                if (pack.format !== "HashedLinkedList") throw new TypeError(`Unable to read the structure. Expected HashedLinkedList, received v${pack.format??"null"}.`);
                 if (pack.version !== 1) throw new RangeError(`Versão de dump inválido. Esperada v1, rebecida v${pack.version??"null"}.`);
 
 
@@ -65,7 +65,7 @@ export class HashedLinkedList {
                 if (!cursors) this.dataBus.push(this.cursorStack, UNKNOWN);
                 return;
             } catch (e) {
-                 throw new HashedLinkedListDeserializationError("Não foi possivel desserializar o pacote de dados. Mais detalhes em cause...", {cause: e});
+                 throw new HashedLinkedListDeserializationError("Unable to deserialize the data package. See cause for details.", {cause: e});
             }
         } else if (arg1 === _factoryToken) {
             this.dataBus = arg3;
@@ -79,7 +79,7 @@ export class HashedLinkedList {
         } else if (arg1 === _loadToken) {
             try {
                 const pack = decode(arg2);
-                if (pack.format !== "HashedLinkedList") throw new TypeError(`Não é possivel ler a estrutura. Esperada HashedLinkedList, rebecida v${pack.format??"null"}.`);
+                if (pack.format !== "HashedLinkedList") throw new TypeError(`Unable to read the structure. Expected HashedLinkedList, received v${pack.format??"null"}.`);
                 if (pack.version !== 1) throw new RangeError(`Versão de dump inválido. Esperada v1, rebecida v${pack.version??"null"}.`);
 
                 this.#cyclic = pack.cyclic;
@@ -101,11 +101,11 @@ export class HashedLinkedList {
                 if (!cursors) this.dataBus.push(this.cursorStack, UNKNOWN);
                 return;
             } catch (e) {
-                 throw new HashedLinkedListDeserializationError("Não foi possivel desserializar o pacote de dados. Mais detalhes em cause...", {cause: e});
+                 throw new HashedLinkedListDeserializationError("Unable to deserialize the data package. See cause for details.", {cause: e});
             }
         } else {
             if (arg1 !== null && arg1 !== undefined && typeof arg1 !== "boolean") {
-                throw new TypeError("O argumento deve ser boolean, null ou undefined.");
+                throw new TypeError("The argument must be a boolean, null, or undefined.");
             }
             this.dataBus = new Balloc(0x80000000, "32u");
             this.hashTable = Object.create(null);
@@ -256,7 +256,7 @@ export class HashedLinkedList {
         this.dataBus.set(this.idxNext, this.#cursor, next);
         delete this.hashTable[idx];
 
-        // Atualiza a cauda independentemente de como o nó será liberado.
+        // Update the tail regardless of how the node is released.
         if (this.#tail === idx) {
             this.#tail = this.#cursor;
         }
@@ -288,7 +288,7 @@ export class HashedLinkedList {
         const value = this.hashTable[idx];
         const next = this.dataBus.get(this.idxNext, idx);
 
-        // Os cursores que apontavam para o nó removido passam para o sucessor.
+        // Cursors that referenced the removed node are moved to its successor.
         this.#updateCursors(idx, next);
         delete this.hashTable[idx];
 
@@ -491,7 +491,7 @@ export class HashedLinkedList {
     /**
  * Serializes the list state into a CBOR-encoded binary buffer.
 
- * @param {{cursors?: boolean}} [options={cursors:false}] Opções de serialização. Se `cursors` for `true`, inclui o estado das pilhas de cursores.
+ * @param {{cursors?: boolean}} [options={cursors:false}] Serialization options. If `cursors` is true, cursor stack states are included.
  * @returns {Buffer}
  */
     dump(options = { cursors: false, }) {
@@ -524,12 +524,12 @@ export class HashedLinkedList {
 
  * @overload
  * @param {Buffer|Uint8Array}
- * @param {{cursors?: boolean}} [options={cursors:false}] Opções de restauração dos cursores.
+ * @param {{cursors?: boolean}} [options={cursors:false}] Cursor restoration options.
  * @returns {HashedLinkedList}
  * @overload
  * @param {symbol}
  * @param {Buffer|Uint8Array}
- * @param {{cursors?: boolean}} [options={cursors:false}] Opções de restauração dos cursores.
+ * @param {{cursors?: boolean}} [options={cursors:false}] Cursor restoration options.
  * @param {Balloc}
  * @returns {HashedLinkedList}
  * @throws {TypeError|HashedLinkedListDeserializationError}
@@ -614,7 +614,7 @@ export class HashedLinkedListFactory {
  * Restores a hash-indexed linked list using the factory's shared memory manager.
 
  * @param {Buffer|Uint8Array}
- * @param {{cursors?: boolean}} [options={cursors:false}] Configurações de restauração de cursores.
+ * @param {{cursors?: boolean}} [options={cursors:false}] Cursor restoration options.
  * @returns {HashedLinkedList}
  * @throws {TypeError}
  */
