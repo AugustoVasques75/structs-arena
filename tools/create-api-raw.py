@@ -18,250 +18,250 @@ REVIEW_DIR = Path("revisao_documentacao")
 
 
 class DocstringItem(BaseModel):
-    document: str = Field(description="Integra do documento no formato markdown documentando a API.")
+    document: str = Field(description="Integra do document no formato markdown documentando a API.")
 
 
 class DocumentationResponse(BaseModel):
-    items: list[DocstringItem] = Field(description="Documentação da API")
+    items: list[DocstringItem] = Field(description="Documentation da API")
 
 
 def generate_api_for_file(file_path: str):
-    print("LLM_API_KEY disponível:", bool(os.environ.get("LLM_API_KEY")))
+    print("LLM_API_KEY available:", bool(os.environ.get("LLM_API_KEY")))
 
     api_key = os.environ.get("LLM_API_KEY")
     if not api_key:
-        raise RuntimeError("Variável de ambiente LLM_API_KEY não configurada.")
+        raise RuntimeError("Variable de environment LLM_API_KEY not configured.")
 
     client = genai.Client(api_key=api_key)
 
     source_path = Path(file_path).resolve()
     if not source_path.is_file():
-        raise FileNotFoundError(f"Arquivo não encontrado: {source_path}")
+        raise FileNotFoundError(f"File not found: {source_path}")
 
     original = source_path.read_bytes()
     
 
-    # O fonte integral é enviado ao modelo, sem fragmentação.
+    # O source complete é enviado ao modelo, without chunking.
     js_code = original.decode("utf-8")
 
     balloc_docs_url = (
-        "https://raw.githubusercontent.com/AugustoVasques75/balloc/"
+        "https://raw.githubusercontent.with/AugustoVasques75/balloc/"
         "refs/heads/main/docs/API%20%E2%80%94%20balloc.pt.md"
     )
 
-    dependencies = """Balloc é um alocador de memória baseado em bump allocation e pode ser encontrado em:
+    dependencies = """Balloc é a alocador de memory baseado em bump allocation e can ser found em:
 
-📦 **[Balloc NPM Package](https://www.npmjs.com/package/balloc)** | 🔗 **[Repositório Balloc no GitHub](https://github.com/AugustoVasques75/balloc)**
+📦 **[Balloc NPM Package](https://www.npmjs.with/package/balloc)** | 🔗 **[Repository Balloc no GitHub](https://github.with/AugustoVasques75/balloc)**
 
-A API Balloc pode ser encontrada em:
+A API Balloc can ser encontrada em:
 
 | Idioma | Link |
 |---|---|
-| Arabic | [API — balloc.ar.md](https://github.com/AugustoVasques75/balloc/blob/main/docs/API%20%E2%80%94%20balloc.ar.md) |
-| Chinese | [API — balloc.zh.md](https://github.com/AugustoVasques75/balloc/blob/main/docs/API%20%E2%80%94%20balloc.zh.md) |
-| Spanish | [API — balloc.es.md](https://github.com/AugustoVasques75/balloc/blob/main/docs/API%20%E2%80%94%20balloc.es.md) |
-| English | [API — balloc.en.md](https://github.com/AugustoVasques75/balloc/blob/main/docs/API%20%E2%80%94%20balloc.en.md) |
-| Japanese | [API — balloc.ja.md](https://github.com/AugustoVasques75/balloc/blob/main/docs/API%20%E2%80%94%20balloc.ja.md) |
-| Portuguese | [API — balloc.pt.md](https://github.com/AugustoVasques75/balloc/blob/main/docs/API%20%E2%80%94%20balloc.pt.md) |
+| Arabic | [API — balloc.ar.md](https://github.with/AugustoVasques75/balloc/blob/main/docs/API%20%E2%80%94%20balloc.ar.md) |
+| Chinese | [API — balloc.zh.md](https://github.with/AugustoVasques75/balloc/blob/main/docs/API%20%E2%80%94%20balloc.zh.md) |
+| Spanish | [API — balloc.es.md](https://github.with/AugustoVasques75/balloc/blob/main/docs/API%20%E2%80%94%20balloc.es.md) |
+| English | [API — balloc.en.md](https://github.with/AugustoVasques75/balloc/blob/main/docs/API%20%E2%80%94%20balloc.en.md) |
+| Japanese | [API — balloc.ja.md](https://github.with/AugustoVasques75/balloc/blob/main/docs/API%20%E2%80%94%20balloc.ja.md) |
+| Portuguese | [API — balloc.pt.md](https://github.with/AugustoVasques75/balloc/blob/main/docs/API%20%E2%80%94%20balloc.pt.md) |
 
 ---
-O cbor-x package é um pacote extremamente rápido em conformidade com a implementação CBOR NodeJS/JavaScript.
-📦 **[cbor-x NPM Package](https://www.npmjs.com/package/cbor-x)**  | **[Repositório cbor-x no GitHub](https://github.com/kriszyp/cbor-x)**
+O cbor-x package é a package extremely fast em compliant with a implementation CBOR NodeJS/JavaScript.
+📦 **[cbor-x NPM Package](https://www.npmjs.with/package/cbor-x)**  | **[Repository cbor-x no GitHub](https://github.with/kriszyp/cbor-x)**
 """
 
     prompt = f"""
-# [PAPEL E OBJETIVO]
+# [PAPEL E Goal]
 
-Atue como Arquiteto de Software Sênior, especializado em JavaScript, engenharia de dados e sistemas de alta performance.
+Atue como Architect de Software Sênior, specialized em JavaScript, engineering de data e systems de high performance.
 
-Documente integralmente a API estruturada do código-fonte fornecido, utilizando os JSDocs como fonte normativa dos contratos e a implementação como evidência para reconstruir o comportamento operacional.
+Document fully a API structured do code-source provided, using os JSDocs como source authoritative dos contracts e a implementation como evidence for reconstruct o behavior operational.
 
-Documentação arquitetural de referência:
+Documentation arquitetural de reference:
 {balloc_docs_url}
 
-Considere informações arquiteturais somente quando efetivamente disponíveis. Não presuma que URLs foram consultadas. Na ausência de contexto arquitetural, utilize exclusivamente as evidências do código e dos JSDocs.
+Considere informações arquiteturais only when efetivamente disponíveis. Not presuma que URLs foram consultadas. Na ausência de contexto arquitetural, utilize exclusively as evidências do code e dos JSDocs.
 
 Contexto de dependências:
 {dependencies}
 
-# [REGRAS FUNDAMENTAIS]
+# [REGRAS Fundamental]
 
-1. Produza documentação em português brasileiro técnico, com terminologia consistente e precisão semântica.
-2. Reconstrua o contrato de cada elemento antes de documentá-lo, considerando responsabilidade, entradas, saídas, caminhos de execução, dependências, estado e efeitos colaterais.
-3. Os JSDocs prevalecem como fonte normativa em caso de inconsistência com a implementação. Registre divergências relevantes no apêndice, sem ocultar o comportamento efetivamente observado.
-4. Não invente tipos, garantias, invariantes, exceções, restrições, complexidades ou comportamentos. Quando não houver evidência suficiente, registre a incerteza ou utilize `_`.
+1. Produza documentation em português brasileiro técnico, with terminologia consistente e precisão withoutântica.
+2. Reconstrua o contract de each element before de documentá-lo, considerando responsabilidade, entradas, saídas, caminhos de execução, dependências, state e efeitos colaterais.
+3. Os JSDocs prevalecem como source authoritative em case de inconsistência with a implementation. Registre divergências relevantes no apêndice, without ocultar o behavior efetivamente observado.
+4. Not invente tipos, garantias, invariantes, exceções, restrições, complexities ou behaviors. When not houver evidence suficiente, registre a incerteza ou utilize `_`.
 5. Diferencie fatos explícitos, inferências fundamentadas e aspectos indeterminados.
-6. Documente o comportamento real, inclusive quando aparentemente problemático. Não corrija, avalie ou sugira alterações na implementação.
-7. Evite descrições genéricas, telegráficas, redundantes ou que apenas reproduzam o nome do elemento. Explique as relações entre decisões internas, operações, alterações de estado e resultados observáveis.
-8. Preserve identificadores, assinaturas, tipos e nomes originais do código.
+6. Document o behavior real, inclusive when aparentemente problemático. Not corrija, avalie ou sugira alterações na implementation.
+7. Avoid descrições genéricas, telegráficas, redundantes ou que apenas reproduzam o name do element. Explain as relações between decisions internas, operações, alterações de state e resultados observable.
+8. Preserve identificadores, assinaturas, tipos e names originais do code.
 
-# [ANÁLISE DOS CONTRATOS]
+# [ANÁLISE DOS Contracts]
 
-Para cada classe, construtor, método e propriedade pública, identifique:
+For each classe, constructor, method e property pública, identifique:
 
-- Responsabilidade e natureza operacional.
+- Responsabilidade e natureza operational.
 - Visibilidade e dependências internas.
-- Parâmetros, tipos, obrigatoriedade, nulidade, mutabilidade, restrições e valores padrão.
-- Todas as formas de chamada efetivamente reconhecidas.
+- Parameters, tipos, obrigatoriedade, nulidade, mutabilidade, restrições e values default.
+- All as formas de chamada efetivamente reconhecidas.
 - Tipos e significados possíveis dos retornos.
-- Pré-condições, pós-condições e condições impeditivas.
+- Pré-conditions, pós-conditions e conditions impeditivas.
 - Caminhos relevantes de execução e critérios de seleção.
 - Propriedades e estruturas internas consultadas ou modificadas.
-- Transições de estado e efeitos colaterais.
-- Invariantes efetivamente sustentados pela implementação.
-- Exceções próprias ou propagadas e comportamento após falhas.
-- Interações com métodos, propriedades, classes auxiliares, callbacks e estruturas compartilhadas.
-- Complexidade temporal, espacial e amortizada, somente quando determinável.
-- Consequências externamente observáveis e casos-limite.
-- Rastreabilidade para implementação, requisitos, decisões e testes, quando disponíveis.
+- Transitions de state e efeitos colaterais.
+- Invariantes efetivamente sustentados by implementation.
+- Exceções próprias ou propagadas e behavior após falhas.
+- Interactions with méall, propriedades, classes auxiliares, callbacks e estruturas compartilhadas.
+- Complexidade temporal, espacial e amortizada, only when determinável.
+- Consequences externamente observable e casos-limit.
+- Rastreabilidade for implementation, requisitos, decisions e testes, when disponíveis.
 
 ## Overloading em JavaScript
 
-Reconstrua a assinatura operacional, não apenas a assinatura sintática.
+Reconstrua a assinatura operational, not apenas a assinatura sintática.
 
-Investigue diferenças de quantidade, posição, tipo e valor dos argumentos; parâmetros opcionais, padrões, rest, desestruturação, objetos de configuração, valores especiais e delegações condicionais.
+Investigue diferenças de count, position, tipo e value dos argumentos; parameters opcionais, padrões, rest, desestruturação, objetos de configuration, values especiais e delegações condicionais.
 
-Documente separadamente cada variante efetivamente reconhecida, especificando:
+Document separadamente each variante efetivamente reconhecida, especificando:
 - Forma de invocação e argumentos.
 - Condição que seleciona a variante.
 - Interpretação dos argumentos.
-- Comportamento, retorno e efeitos sobre o estado.
-- Restrições e condições de contorno.
+- Behavior, retorno e efeitos about o state.
+- Restrições e conditions de edge.
 
-Diferencie overloads reais de parâmetros opcionais e caminhos internos. Não invente variantes teoricamente possíveis.
+Diferencie overloads reais de parameters opcionais e caminhos internos. Not invente variantes teoricamente possíveis.
 
-# [ESTRUTURA DA DOCUMENTAÇÃO]
+# [Structure DA Documentation]
 
-Organize a saída nesta ordem:
+Organize a output nesta order:
 
-## 1. Classe principal
+## 1. Classe primary
 
-Descreva sua responsabilidade, finalidade e arquitetura. Inclua o texto padrão de dependências fornecido em `{dependencies}`.
+Descreva sua responsabilidade, finalidade e arquitetura. Inclua o texto default de dependências provided em `{dependencies}`.
 
 ## Árvore ontológica da API
 
-Apresente a hierarquia de todas as classes implementadas no código-fonte, incluindo suas relações de herança e composição quando demonstráveis.
+Apresente a hierarquia de all as classes implementadas no code-source, including suas relações de herança e composição when demonstráveis.
 
 ### Constructor / Constructors
 
-Utilize `Constructor` quando não houver sobrecargas e `Constructors` quando houver variantes efetivas.
+Utilize `Constructor` when not houver sobrecargas e `Constructors` when houver variantes efetivas.
 
-### Métodos públicos
+### Méall públicos
 
-Documente todos os métodos públicos.
+Document all os méall públicos.
 
 ### Propriedades públicas
 
-Documente getters e setters públicos individualmente, quando aplicável.
+Document getters e setters públicos individualmente, when aplicável.
 
 ## 2. Classes acessórias
 
-Documente todas as demais classes implementadas, incluindo factories, facades e componentes auxiliares, utilizando a mesma metodologia da classe principal.
+Document all as demais classes implementadas, including factories, facades e componentes auxiliares, using a mesma metodologia da classe primary.
 
 ## Apêndice
 
-### A. Contratos relevantes para os testes
+### A. Contracts relevantes for os testes
 
-Identifique comportamentos, variantes, condições, transições e casos-limite que possam originar testes independentes.
+Identifique behaviors, variantes, conditions, transitions e casos-limit que possam originar testes independentes.
 
 ### B. Ambiguidades e inconsistências
 
-Registre conflitos entre JSDocs, implementação e contexto arquitetural, bem como aspectos cujo significado não pôde ser determinado.
+Registre conflitos between JSDocs, implementation e contexto arquitetural, bem como aspectos whose significado not pôde ser determinado.
 
-### C. Artefatos não documentados
+### C. Artefatos not documented
 
-Identifique elementos não documentados e justifique sua exclusão ou impossibilidade de documentação.
+Identifique elements not documented e justifique sua exclusão ou impossibilidade de documentation.
 
-# [FORMATO OBRIGATÓRIO DOS ELEMENTOS]
+# [FORMATO OBRIGATÓRIO DOS Elements]
 
-Utilize o seguinte modelo para cada método e propriedade. Nenhum campo deve ser omitido. Quando não aplicável ou indeterminável, utilize `_`.
+Utilize o following modelo for each method e property. No campo should ser omitido. When not aplicável ou indeterminável, utilize `_`.
 
 #### `[ASSINATURA ORIGINAL]`
 
-- **Identificação**:
-  - Categoria: [Mutação | Consulta | Construção | Iteração | Transformação | Outro].
-  - Visibilidade: [Público | Privado | Protegido | Interno | Outro].
-  - Natureza: [Modificador | Consultivo | Construtor | Destruidor | Transformador | Predicado | Fábrica | Adaptador | Utilitário | Outro].
-  - Dependências internas: [LISTA | Nenhuma].
+- **Identifiesção**:
+  - Categoria: [Mutação | Reads | Construção | Iteratesção | Transformação | Outro].
+  - Visibilidade: [Public | Privado | Protegido | Interno | Outro].
+  - Natureza: [Modificador | Consultivo | Constructor | Destruidor | Transformador | Predicado | Factory | Adaptador | Utilitário | Outro].
+  - Dependências internas: [List | Nenhuma].
 
-- **Operação**:
-  [Descrição semântica detalhada.]
+- **Operation**:
+  [Description withoutântica detalhada.]
 
-- **Parâmetros**:
-  - `[NOME]` (`[TIPO]`):
-    - Obrigatório: [Sim | Não | Condicional].
-    - Nulidade: [Aceita Nulo | Não Aceita Nulo | Condicional | Não Aplicável].
-    - Mutabilidade: [Imutável | Mutável | Condicional | Não Aplicável].
-    - Restrições: [DESCRIÇÃO | Nenhuma].
-    - Valor padrão: [VALOR | Nenhum].
+- **Parameters**:
+  - `[Name]` (`[TIPO]`):
+    - Obrigatório: [Sim | Not | Condicional].
+    - Nulidade: [Aceita Nulo | Not Aceita Nulo | Condicional | Not Aplicável].
+    - Mutabilidade: [Imutável | Mutável | Condicional | Not Aplicável].
+    - Restrições: [Description | Nenhuma].
+    - Value default: [Value | No].
 
 - **Retorno**:
   - Tipo: [TIPO].
-  - Significado: [DESCRIÇÃO].
-  - Garantias: [DESCRIÇÃO | Nenhuma].
-  - Ausência de retorno: [Possível | Impossível | Condicional | Não Aplicável].
+  - Significado: [Description].
+  - Garantias: [Description | Nenhuma].
+  - Ausência de retorno: [Possible | Impossible | Condicional | Not Aplicável].
 
-- **Pré-condições**:
+- **Pré-conditions**:
   1. [CONDIÇÃO | Nenhuma].
 
-- **Pós-condições**:
+- **Pós-conditions**:
   1. [CONDIÇÃO | Nenhuma].
 
 - **Efeitos Colaterais**:
-  1. [MODIFICAÇÃO | Nenhum].
+  1. [MODIFICAÇÃO | No].
 
-- **Comportamento e Transições de Estado**:
-  1. [ESTADO INICIAL] → [OPERAÇÃO] → [ESTADO FINAL]: [DESCRIÇÃO].
+- **Behavior e Transitions de State**:
+  1. [State Initial] → [Operation] → [State FINAL]: [Description].
 
 - **Invariantes Preservados**:
-  1. [INVARIANTE | Nenhum].
+  1. [INVARIANTE | No].
 
-- **Condições Impeditivas**:
+- **Conditions Impeditivas**:
   1. [CONDIÇÃO | Nenhuma].
 
 - **Tratamento de Falhas**:
-  - Mecanismo: [Exceção | Retorno Sentinela | Retorno Nulo | Retorno Booleano | Falha Silenciosa | Propagação | Outro].
-  - Recuperação: [DESCRIÇÃO | Não Existe].
-  - Estado após falha: [Preservado | Parcialmente Alterado | Indeterminado | Não Aplicável].
+  - Mecanismo: [Exceção | Retorno Sentinela | Retorno Nulo | Retorno Booleano | Failure Silenciosa | Propagação | Outro].
+  - Restoresção: [Description | Not Existe].
+  - State após failure: [Preservado | Parcialmente Alterado | Indeterminado | Not Aplicável].
 
-- **Interações e Dependências**:
-  1. [DEPENDÊNCIA]: [DESCRIÇÃO].
+- **Interactions e Dependências**:
+  1. [DEPENDÊNCIA]: [Description].
 
 - **Complexidade**:
-  - Temporal: [O(1) | O(log n) | O(n) | O(n log n) | O(n²) | Outra | Não Determinada].
-  - Espacial: [O(1) | O(log n) | O(n) | O(n log n) | O(n²) | Outra | Não Determinada].
-  - Amortizada: [DESCRIÇÃO | Não Aplicável | Não Determinada].
+  - Temporal: [O(1) | O(log n) | O(n) | O(n log n) | O(n²) | Outra | Not Determinada].
+  - Espacial: [O(1) | O(log n) | O(n) | O(n log n) | O(n²) | Outra | Not Determinada].
+  - Amortizada: [Description | Not Aplicável | Not Determinada].
 
 - **Observabilidade**:
-  1. [EFEITO OBSERVÁVEL | Nenhum].
+  1. [EFEITO OBSERVÁVEL | No].
 
-- **Casos-Limite**:
-  1. [CENÁRIO]: [COMPORTAMENTO].
+- **Casos-Limit**:
+  1. [CENÁRIO]: [Behavior].
 
 - **Rastreabilidade**:
-  - Requisito: [IDENTIFICADOR | Não Existe].
-  - Decisão arquitetural: [IDENTIFICADOR | Não Existe].
-  - Implementação: [REFERÊNCIA].
-  - Testes: [IDENTIFICADORES | Não Existem].
+  - Requisito: [Identifier | Not Existe].
+  - Decisão arquitetural: [Identifier | Not Existe].
+  - Implementation: [Reference].
+  - Testes: [IDENTIFICADORES | Not Existem].
 
-- **Código Fonte**:
-  [Código original integral do método ou propriedade.]
+- **Code Source**:
+  [Code original complete do method ou property.]
 
 ---
 
-# [LIMITES DA ETAPA]
+# [Boundaries DA ETAPA]
 
-Esta etapa realiza exclusivamente documentação. Não execute auditorias, avaliações de qualidade, investigações de defeitos, refatorações ou propostas de melhoria.
+Esta etapa realiza exclusively documentation. Not execute auditorias, avaliações de qualidade, investigações de defeitos, refatorações ou propostas de melhoria.
 
-Descreva fielmente o comportamento observado. Não substitua a implementação por um contrato idealizado. Registre incertezas e inconsistências no apêndice.
+Descreva fielmente o behavior observado. Not substitua a implementation por a contract idealizado. Registre incertezas e inconsistências no apêndice.
 
-# [SAÍDA]
+# [Output]
 
-Gere exclusivamente a documentação no formato Markdown, encapsulada no contrato JSON definido pelo schema de resposta.
+Gere exclusively a documentation no formato Markdown, encapsulada no contract JSON definido pelo schema de resposta.
 
-Não inclua explicações sobre o processo, comentários externos ou conteúdo fora do contrato.
+Not inclua explicações about o processo, comentários externos ou conteúdo fora do contract.
 
-Preserve integralmente a estrutura de classes, métodos, propriedades e apêndices. Não omita elementos públicos nem variantes de chamada.
+Preserve fully a structure de classes, méall, propriedades e apêndices. Not omita elements públicos nem variantes de chamada.
 """
 
     response = client.models.generate_content(
@@ -281,7 +281,7 @@ Preserve integralmente a estrutura de classes, métodos, propriedades e apêndic
     result_data = DocumentationResponse.model_validate_json(response.text)
     items = result_data.items
 
-    # Preserva a estrutura relativa do arquivo dentro da pasta de revisão.
+    # Preserves a structure relativa do file dentro da pasta de review.
     try:
         relative_path = source_path.relative_to(Path.cwd().resolve())
     except ValueError:
@@ -297,10 +297,10 @@ Preserve integralmente a estrutura de classes, métodos, propriedades e apêndic
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(response.parsed.items[0].document, encoding="utf-8")
 
-    print(f"Processamento concluído: {source_path}")
-    print(f"Arquivo original preservado: {source_path}")
-    print(f"Arquivo para revisão humana: {output_path}")
-    print(f"Documentos processados: {len(items)}")
+    print(f"Processamento completed: {source_path}")
+    print(f"File original preservado: {source_path}")
+    print(f"File for review human: {output_path}")
+    print(f"Documentos processed: {len(items)}")
 
 def execute_with_retry(operation, max_retries=5, base_delay=1, max_delay=16):
     retries = 0
@@ -324,7 +324,7 @@ def execute_with_retry(operation, max_retries=5, base_delay=1, max_delay=16):
             retries += 1
 
             print(
-                f"Erro 503: alta demanda no modelo. "
+                f"Error 503: high demanda no modelo. "
                 f"Tentativa {retries}/{max_retries} em {delay:.2f}s...",
                 file=sys.stderr
             )
@@ -333,7 +333,7 @@ def execute_with_retry(operation, max_retries=5, base_delay=1, max_delay=16):
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        print(f"Uso: python {Path(sys.argv[0]).name} <arquivo.js>")
+        print(f"Uso: python {Path(sys.argv[0]).name} <file.js>")
         sys.exit(2)
 
     try:
@@ -342,5 +342,5 @@ if __name__ == "__main__":
         )
 
     except Exception as exc:
-        print(f"Erro: {exc}", file=sys.stderr)
+        print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)
