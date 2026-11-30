@@ -696,7 +696,7 @@ export class AVLTree {
     }
 
     /**
-     * Iterador padrão da árvore.
+     * Default tree iterator.
      */
     *[Symbol.iterator]() {
         yield* this.inOrder();
@@ -828,7 +828,7 @@ export class AVLTreeDeserializationError extends Error {
     /**
      * Create an error that identifies a failure while restoring an AVL tree.
      * @param {string} message - Error message.
-     * @param {ErrorOptions} [options] - Optional error options, including the original cause.
+     * @param {ErrorOptions} [options]
      */
     constructor(message, options) {
         super(message, options);
