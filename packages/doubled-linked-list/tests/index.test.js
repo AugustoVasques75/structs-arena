@@ -40,7 +40,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(list.tail).toBeUndefined();
     });
 
-    test("o cursor default começa neutral mesmo when a list já contains elements", () => {
+    test("the default cursor starts in the neutral state even when the list already contains elements", () => {
       const list = makeList([10, 20, 30]);
       expect(list.current).toBeUndefined();
       expect(list.next()).toBe(true);
@@ -49,13 +49,13 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
   });
 
   describe("2. Navigation e topologia", () => {
-    test("next parte da head when o cursor está neutral", () => {
+    test("next starts at the head when the cursor is neutral", () => {
       const list = makeList([11, 22, 33]);
       expect(list.next()).toBe(true);
       expect(list.current).toBe(11);
     });
 
-    test("previous parte da tail when o cursor está neutral", () => {
+    test("previous starts at the tail when the cursor is neutral", () => {
       const list = makeList([11, 22, 33]);
       expect(list.previous()).toBe(true);
       expect(list.current).toBe(33);
@@ -122,7 +122,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(cyclic.peekBefore()).toBe(1);
     });
 
-    test("navigation em list empty é estável", () => {
+    test("navigation on an empty list is stable", () => {
       const list = new DoubledLinkedList();
       expect(list.next()).toBe(false);
       expect(list.previous()).toBe(false);
@@ -132,8 +132,8 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
     });
   });
 
-  describe("3. Insertion e replacesção", () => {
-    test("insertHead e insertTail preservam a order observável", () => {
+  describe("3. Insertion and replacement", () => {
+    test("insertHead and insertTail preserve the observable order", () => {
       const list = new DoubledLinkedList();
       expect(list.insertHead(20)).toBe(20);
       expect(list.insertHead(10)).toBe(10);
@@ -144,7 +144,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(readValues(list)).toEqual([10, 20, 30]);
     });
 
-    test("insertAfter inserts immediately após o cursor", () => {
+    test("insertAfter inserts immediately after the cursor", () => {
       const list = makeList([10, 30, 40]);
       list.next();
 
@@ -176,7 +176,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(readValues(list)).toEqual([5, 10, 20, 30]);
     });
 
-    test("insertAfter e insertBefore falham without cursor válido", () => {
+    test("insertAfter and insertBefore fail without a valid cursor", () => {
       const list = makeList([1, 2]);
       expect(list.insertAfter(3)).toBeUndefined();
       expect(list.insertBefore(0)).toBeUndefined();
@@ -205,7 +205,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
   });
 
   describe("4. Deletions e repositioning", () => {
-    test("delete removes o nó corrente e avança por default", () => {
+    test("delete removes the current node and advances by default", () => {
       const list = makeList([10, 20, 30]);
       list.next();
       list.next();
@@ -216,7 +216,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(readValues(list)).toEqual([10, 30]);
     });
 
-    test("delete(false) reposiciona for o nó preceding", () => {
+    test("delete(false) moves the cursor to the preceding node", () => {
       const list = makeList([10, 20, 30]);
       list.next();
       list.next();
@@ -226,7 +226,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(readValues(list)).toEqual([10, 30]);
     });
 
-    test("deleteHead e deleteTail mantêm os boundaries consistentes", () => {
+    test("deleteHead and deleteTail maintain consistent boundaries", () => {
       const list = makeList([10, 20, 30]);
       expect(list.deleteHead()).toBe(10);
       expect(list.length).toBe(2);
@@ -238,7 +238,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(readValues(list)).toEqual([20]);
     });
 
-    test.each(["delete", "deleteHead", "deleteTail"])("%s removes correctly o único nó", operation => {
+    test.each(["delete", "deleteHead", "deleteTail"])("%s correctly removes the only node", operation => {
       const list = makeList([99]);
       if (operation === "delete") {
         list.next();
@@ -286,7 +286,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(list.length).toBe(1);
     });
 
-    test("operações de exclusão em list empty not alteram o state", () => {
+    test("deletion operations on an empty list do not change the state", () => {
       const list = new DoubledLinkedList();
       expect(list.delete()).toBeUndefined();
       expect(list.deleteBefore()).toBeUndefined();
@@ -304,7 +304,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
     });
   });
 
-  describe("5. Cursores secundários", () => {
+  describe("5. Secondary cursors", () => {
     test("cursores possuem positions independentes", () => {
       const list = makeList([10, 20, 30]);
       const secondary = list.createCursor();
@@ -352,7 +352,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(list.cloneCursor(9999)).toBeUndefined();
     });
 
-    test("cursor primário not can ser removed", () => {
+    test("the primary cursor cannot be removed", () => {
       const list = makeList([7]);
       expect(list.deleteCursor(0)).toBe(false);
       expect(list.setCursor(0)).toBe(true);
@@ -360,7 +360,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(list.current).toBe(7);
     });
 
-    test("cursor removed deixa de ser selecionável ou removível novamente", () => {
+    test("a removed cursor can no longer be selected or removed again", () => {
       const list = new DoubledLinkedList();
       const cursor = list.createCursor();
 
@@ -369,7 +369,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(list.deleteCursor(cursor)).toBe(false);
     });
 
-    test("remover o cursor ativo restores o cursor primário", () => {
+    test("removing the active cursor restores the primary cursor", () => {
       const list = makeList([10, 20]);
       list.next();
 
@@ -381,7 +381,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(list.current).toBe(10);
     });
 
-    test("removal de nó updates all os cursores que apontavam for ele", () => {
+    test("removing a node updates all cursors that referenced it", () => {
       const list = makeList([10, 20, 30]);
       list.next();
       list.next();
@@ -410,7 +410,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(list.current).toBe(1);
     });
 
-    test("clear esvazia a list e mantém a topologia when omitida", () => {
+    test("clear empties the list and preserves its topology when the argument is omitted", () => {
       const list = makeList([1, 2, 3], true);
       list.next();
       list.clear();
@@ -437,7 +437,7 @@ describe("DoubledLinkedList — Black-box contract suite", () => {
       expect(list.current).toBe(4);
     });
 
-    test("list continua utilizável após clear", () => {
+    test("the list remains usable after clear", () => {
       const list = makeList([1, 2]);
       list.clear();
       list.insertTail(100);
