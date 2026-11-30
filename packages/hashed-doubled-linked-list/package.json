@@ -7,7 +7,8 @@
     ".": "./src/index.js"
   },
   "files": [
-    "src"
+    "src",
+    "LICENSE"
   ],
   "license": "MIT",
   "description": "Doubly linked list with hash-based value lookup and cursor navigation.",
@@ -33,5 +34,8 @@
   "dependencies": {
     "balloc": "^2.0.1",
     "cbor-x": "^1.6.8"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
